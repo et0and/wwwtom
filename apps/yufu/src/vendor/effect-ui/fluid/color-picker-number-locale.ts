@@ -8,7 +8,7 @@ export const displayColorNumber: (
   display: NumberDisplay,
 ) => string = function displayColorNumber(value: string, percent: boolean, display: NumberDisplay) {
   const numeric = value
-    .replace('%', '')
+    .replaceAll('%', '')
     .replace(/[0-9.]/g, (char) =>
       char === '.' ? display.decimal : (display.digits[Number(char)] ?? char),
     )
