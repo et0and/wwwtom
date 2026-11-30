@@ -16,3 +16,61 @@ body {
   background: #ffff00;
   color: #000000;
 }
+
+.language-switcher {
+  position: fixed;
+  left: max(16px, env(safe-area-inset-left));
+  bottom: max(16px, env(safe-area-inset-bottom));
+  z-index: 20;
+  border: 1px solid transparent;
+  padding: 4px 6px;
+  white-space: nowrap;
+  transition:
+    border-color 0.12s ease-out,
+    background-color 0.12s ease-out;
+}
+
+.language-switcher:hover,
+.language-switcher:focus-within {
+  border-color: #000;
+  background: #fff;
+}
+
+.language-switcher :is(button, span) {
+  display: inline-block;
+  padding: 0;
+  color: #000;
+  font: inherit;
+  text-decoration: none;
+  max-width: 0;
+  opacity: 0;
+  overflow: hidden;
+  transition:
+    max-width 0.12s ease-out,
+    opacity 0.12s ease-out;
+}
+
+.language-switcher > [aria-current="page"],
+.language-switcher:hover :is(button, span),
+.language-switcher:focus-within :is(button, span) {
+  max-width: 5em;
+  opacity: 1;
+}
+
+.language-switcher:hover [aria-current="page"],
+.language-switcher:focus-within [aria-current="page"] {
+  text-decoration: underline;
+}
+
+.language-switcher :is(button, span):hover,
+.language-switcher :is(button, span):focus-visible {
+  background: #000;
+  color: #fff;
+}
+
+.language-switcher :lang(ko),
+.language-switcher :lang(ja),
+.language-switcher :lang(zh-Hans),
+.language-switcher :lang(zh-Hant) {
+  font-size: 11px;
+}

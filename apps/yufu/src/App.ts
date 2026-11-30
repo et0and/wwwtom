@@ -1,4 +1,4 @@
-import { Command, Component, Head, Router, UiSchema } from "@effect/ui";
+import { Command, Head, Router, UiSchema } from "@effect/ui";
 import { Html, HtmlHead } from "@effect/ui/html";
 import { Effect, Schema } from "effect";
 
@@ -10,9 +10,10 @@ import { Passport } from "./passport/PassportPage";
 import { AppRoute } from "./routes";
 import { styles, sx } from "./styles.stylex";
 
-const AppMessage = UiSchema.TaggedEnum({
+export const AppMessage = UiSchema.TaggedEnum({
   ChangedRoute: { route: AppRoute },
   ChangedLocale: { locale: Locale },
+  LocaleApplied: {},
 });
 
 export const SetDocumentLang = Command.make(
@@ -21,7 +22,7 @@ export const SetDocumentLang = Command.make(
   ({ locale }) =>
     Effect.sync(() => {
       document.documentElement.lang = locale;
-    }).pipe(Effect.as(Component.noop)),
+    }).pipe(Effect.as(AppMessage.LocaleApplied())),
 );
 
 export const App = Html.component({
@@ -34,6 +35,7 @@ export const App = Html.component({
   update: {
     ChangedRoute: ($, { route }) => ({ ...$.model, route }),
     ChangedLocale: ($, { locale }) => $.evolve({ locale }).run(SetDocumentLang.make({ locale })),
+    LocaleApplied: ($) => $.model,
   },
   subscriptions: ({ model }) => [
     Router.subscription(AppRoute, model.route, (route) => AppMessage.ChangedRoute({ route })),
@@ -72,28 +74,23 @@ export const App = Html.component({
                 ),
             ),
       }),
-      h.table
-        .class(sx(styles.table))
+      h.nav
+        .class("language-switcher")
+        .attr("aria-label", "Language")
         .children(
-          h.tbody.children(
-            h.tr.children(
-              h.th.class(sx(styles.subhead)).children(t(model.locale, "language")),
-              h.td
-                .class(sx(styles.cell))
-                .children(
-                  h.div
-                    .class(sx(styles.controls))
-                    .children(
-                      ...locales.map((locale) =>
-                        h.button
-                          .class(sx(styles.button))
-                          .on("click", AppMessage.ChangedLocale({ locale }))
-                          .children(localeCodes[locale]),
-                      ),
-                    ),
-                ),
-            ),
-          ),
+          ...locales.flatMap((locale, index) => {
+            const separator = index > 0 ? [h.span.attr("aria-hidden", "true").children(" / ")] : [];
+            const control = [
+              h.button
+                .class("language-link")
+                .attr("lang", locale)
+                .attr("type", "button")
+                .attr("aria-current", locale === model.locale ? "page" : "false")
+                .on("click", AppMessage.ChangedLocale({ locale }))
+                .children(localeCodes[locale]),
+            ];
+            return [...separator, ...control];
+          }),
         ),
     ),
 });

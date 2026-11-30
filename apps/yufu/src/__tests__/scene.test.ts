@@ -1,10 +1,9 @@
-import { Component } from "@effect/ui";
 import { HtmlLocator, HtmlScene } from "@effect/ui/html/testing";
 import { Locator } from "@effect/ui/testing";
 import { Effect } from "effect";
 import { expect, test } from "vitest";
 
-import { App, SetDocumentLang } from "../App";
+import { App, AppMessage, SetDocumentLang } from "../App";
 import { stringsdict, t, type Locale } from "../i18n/stringsdict";
 import { Exam, ExamMessage, GradeExam, Home, RejectExam } from "../main";
 import { AppRoute } from "../routes";
@@ -65,18 +64,15 @@ test("language selector changes copy and records the document language", async (
         route: AppRoute.Home(),
         locale: "en",
       });
-      scene.expect(Locator.text(t("en", "language"))).toExist();
       for (const code of ["EN", "JA", "KO", "ZH-H", "ZH-T"]) {
         scene.expect(HtmlLocator.role("button", { name: code })).toExist();
       }
       scene
         .click(HtmlLocator.role("button", { name: "JA" }))
         .expectExact(SetDocumentLang.make({ locale: "ja" }))
-        .resolve(SetDocumentLang, Component.noop)
-        .expect(Locator.text(t("ja", "language")))
-        .toExist()
-        .expect(Locator.text(t("en", "language")))
-        .toBeAbsent();
+        .resolve(SetDocumentLang, AppMessage.LocaleApplied());
+      const selected = scene.get(HtmlLocator.role("button", { name: "JA" }));
+      expect(selected.attrs?.["aria-current"]).toBe("page");
     }).pipe(Effect.scoped),
   );
 });
