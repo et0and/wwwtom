@@ -11,9 +11,8 @@ type, 1px cell rules, a 720px centered column, inverted black-on-white
 hover, halftone texture, and dense bilingual corporate labels. Keep it
 fully monochrome: no color accents, no dark mode. The voice is a faux
 corporate manifesto shaped by Zizek's big Other, Mark Fisher's cancelled
-future, early CCRU hyperstition, Bauhaus primitive forms, and Baudrillard's
-simulacra. Keep the routes and the manga reader intact when changing the
-surface.
+future, and early CCRU hyperstition. Keep the routes and the manga reader
+intact when changing the surface.
 
 ## Project Notes
 

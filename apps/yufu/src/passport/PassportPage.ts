@@ -92,7 +92,7 @@ export const Passport = Html.component({
                   h.div.class(sx(styles.brandSmall)).children(t(locale, "divisionAuthority")),
                   h.div.class(sx(styles.subbrand)).children(t(locale, "passportTitle")),
                 ),
-              h.td.class(sx(styles.seal)).children("△"),
+              h.td.class(sx(styles.seal)).children("NY"),
             ),
           ),
         ),

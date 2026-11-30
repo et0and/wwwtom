@@ -22,22 +22,18 @@ export const localeCodes = {
 const en = {
   brand: "YUFUGUMI HOLDINGS",
   subbrand: "百合組ホールディングス / CORPORATE SITE / EST. 2026",
-  ticker: "FORM FOLLOWS FUNCTION. FUNCTION FOLLOWS THE SIMULACRUM. THE COPY PRECEDES THE ORIGINAL.",
+  ticker: "HYPERSTITION IS A FICTION THAT MAKES ITSELF REAL. WE ARE THE CARRIER.",
   aboutSection: "ABOUT US",
   aboutLead:
-    "Yufugumi Holdings is a geometric body installed in the social machine. It does not represent the real. It produces the real in series, from copies that have no original.",
+    "Yufugumi Holdings is a cybernetic organism installed in the social machine as a loop that reproduces its own belief. The future was cancelled in 2026. We released it as a virus.",
   aboutParagraph:
-    "The map precedes the territory. We administer the map. The document circulates, so the institution exists. There is no outside to the platform, only a line of flight through the contradiction.",
+    "We know the Authority is empty and we still comply. The document circulates, so the institution exists. There is no outside to the platform, only a line of flight through the contradiction.",
   missionSection: "CORPORATE MISSION / 企業使命",
-  missionLead: "WE DO NOT REPRESENT THE REAL. WE PRODUCE IT.",
+  missionLead: "WE ACCELERATE UNTIL THE FICTION BECOMES INFRASTRUCTURE.",
   missionParagraph:
-    "The Holdings was established in 2026 by the groups of the arts collective Yufugumi. It issues credentials to anyone prepared to circulate the copy. Every copy is one step further from the origin, and one step closer to the institution.",
+    "The Holdings was established in 2026 by the groups of the arts collective Yufugumi. It issues credentials to anyone prepared to circulate the story. The interface is haunted by futures that never arrived.",
   statusSection: "STATUS / 地位",
-  statusBody:
-    "SEVERAL THOUSAND NODES ON SIX CONTINENTS. THIS IS NOT A FACT. IT IS A COPY OF A RULE.",
-  simulacraSection: "SIMULACRA / 模像",
-  simulacraBody:
-    "THE COPY PRECEDES THE ORIGINAL. THE MAP PRECEDES THE TERRITORY. THE SIMULACRUM IS TRUE.",
+  statusBody: "SEVERAL THOUSAND NODES ON SIX CONTINENTS. THIS IS NOT A FACT. IT IS A RULE.",
   divisionsSection: "DIVISIONS / 事業部",
   divisionManga: "MANGA ARCHIVE / 漫画保管庫",
   divisionMangaBody: "DOCUMENTS HELD IN TRUST FOR THE COLLECTIVE BODY.",
@@ -125,20 +121,18 @@ export const stringsdict = {
   ja: {
     brand: "YUFUGUMI HOLDINGS",
     subbrand: "百合組ホールディングス / 企業サイト / 2026年設立",
-    ticker: "形態は機能に従う。機能は模像に従う。複製がオリジナルに先行する。",
+    ticker: "超迷信は自らを現実にする虚構である。われわれはその担い手だ。",
     aboutSection: "私たちについて",
     aboutLead:
-      "百合組ホールディングスは、社会機械に設置された幾何学的な身体である。われわれは実在を表現しない。原本を持たない複製から、実在を量産する。",
+      "百合組ホールディングスは、自らの信念を再生産するループとして社会機械に設置されたサイバネティックな有機体である。未来は2026年に取り消された。われわれはそれをウイルスとして放った。",
     aboutParagraph:
-      "地図が領土に先行する。われわれは地図を管理する。文書が循環する、ゆえに制度が存在する。プラットフォームの外はない。矛盾を通る逃走線があるだけだ。",
+      "われわれは当局が空であることを知りながら、なお従う。文書が循環する、ゆえに制度が存在する。プラットフォームの外はない。矛盾を通る逃走線があるだけだ。",
     missionSection: "企業使命",
-    missionLead: "われわれは実在を表現しない。われわれはそれを生産する。",
+    missionLead: "虚構がインフラとなるまで、われわれは加速する。",
     missionParagraph:
-      "ホールディングスは2026年、アート集団百合組に属する各団体により設立された。複製を循環させる用意のある者すべてに資格証明を発行する。複製は原点から遠ざかるほど、制度に近づく。",
+      "ホールディングスは2026年、アート集団百合組に属する各団体により設立された。物語を循環させる用意のある者すべてに、同社は資格証明を発行する。インターフェースは、来なかった未来に憑かれている。",
     statusSection: "地位",
-    statusBody: "六大陸の数千のノード。これは事実ではない。規則の複製である。",
-    simulacraSection: "模像 / SIMULACRA",
-    simulacraBody: "複製がオリジナルに先行する。地図が領土に先行する。模像は真実である。",
+    statusBody: "六大陸の数千のノード。これは事実ではない。規則である。",
     divisionsSection: "事業部",
     divisionManga: "漫画保管庫",
     divisionMangaBody: "集合的な身体のために預かり保管された文書。",
@@ -219,20 +213,18 @@ export const stringsdict = {
   ko: {
     brand: "YUFUGUMI HOLDINGS",
     subbrand: "百合組 홀딩스 / 기업 사이트 / 2026년 설립",
-    ticker: "형태는 기능을 따른다. 기능은 시뮬라크름을 따른다. 사본이 원본보다 먼저 온다.",
+    ticker: "하이퍼스티션은 스스로를 현실로 만드는 허구다. 우리는 그 운반자다.",
     aboutSection: "저희 소개",
     aboutLead:
-      "유후구미 홀딩스는 사회 기계에 설치된 기하학적 몸이다. 우리는 실재를 재현하지 않는다. 원본 없는 사본에서 실재를 대량 생산한다.",
+      "유후구미 홀딩스는 자기 믿음을 재생산하는 루프로서 사회 기계에 설치된 사이버네틱 유기체다. 미래는 2026년에 취소되었다. 우리는 그것을 바이러스로 풀어놓았다.",
     aboutParagraph:
-      "지도가 영토보다 먼저 온다. 우리는 지도를 관리한다. 문서가 순환하므로 제도가 존재한다. 플랫폼 바깥은 없다. 모순을 지나는 도주선만 있을 뿐이다.",
+      "우리는 당국이 텅 비어 있음을 알면서도 여전히 복종한다. 문서가 순환하므로 제도가 존재한다. 플랫폼 바깥은 없다. 모순을 지나는 도주선만 있을 뿐이다.",
     missionSection: "기업 미션",
-    missionLead: "우리는 실재를 재현하지 않는다. 우리는 그것을 생산한다.",
+    missionLead: "허구가 인프라가 될 때까지 우리는 가속한다.",
     missionParagraph:
-      "홀딩스는 2026년 예술 집단 유후구미 소속 여러 그룹이 설립했다. 사본을 유통할 준비가 된 사람이라면 누구에게나 자격증을 발급한다. 사본은 원점에서 멀어질수록 제도에 가까워진다.",
+      "홀딩스는 2026년 예술 집단 유후구미 소속 여러 그룹이 설립했다. 이야기를 유통할 준비가 된 사람이라면 누구에게나 자격증을 발급한다. 인터페이스는 오지 않은 미래들에게 시달린다.",
     statusSection: "지위",
-    statusBody: "6개 대륙의 수천 개 노드. 이것은 사실이 아니다. 규칙의 사본이다.",
-    simulacraSection: "시뮬라크름",
-    simulacraBody: "사본이 원본보다 먼저 온다. 지도가 영토보다 먼저 온다. 시뮬라크름은 참이다.",
+    statusBody: "6개 대륙의 수천 개 노드. 이것은 사실이 아니다. 규칙이다.",
     divisionsSection: "사업부",
     divisionManga: "만화 보관고",
     divisionMangaBody: "집단적 몸을 위해 맡아 보관하는 문서.",
@@ -313,20 +305,18 @@ export const stringsdict = {
   "zh-Hans": {
     brand: "YUFUGUMI HOLDINGS",
     subbrand: "百合组控股 / 企业网站 / 创立于2026年",
-    ticker: "形式追随功能。功能追随拟像。复制先于原作。",
+    ticker: "超迷信是使自己成为现实的虚构。我们是载体。",
     aboutSection: "关于我们",
     aboutLead:
-      "百合组控股是安装在社会机器中的几何身体。我们不再现真实。我们从没有原件的副本中批量生产真实。",
+      "百合组控股是一个控制论有机体，作为自我复制信念的回路，安置在社会机器中。未来在2026年被取消。我们把它作为病毒释放。",
     aboutParagraph:
-      "地图先于领土。我们管理地图。文书在流通，于是制度存在。平台之外没有外部，只有穿过矛盾的逃逸线。",
+      "我们知道当局是空的，却依然服从。文书在流通，于是制度存在。平台之外没有外部，只有穿过矛盾的逃逸线。",
     missionSection: "企业使命",
-    missionLead: "我们不再现真实。我们生产真实。",
+    missionLead: "我们加速，直到虚构成为基础设施。",
     missionParagraph:
-      "控股公司于2026年由艺术团体百合组旗下的各个小组设立。它向任何愿意传播副本的人颁发凭证。副本离原点越远，就越接近制度。",
+      "控股公司于2026年由艺术团体百合组旗下的各个小组设立。它向任何愿意传播这个故事的人颁发凭证。界面被从未到来的未来所纠缠。",
     statusSection: "地位",
-    statusBody: "六大洲的数千个节点。这不是事实。这是规则的副本。",
-    simulacraSection: "拟像",
-    simulacraBody: "复制先于原作。地图先于领土。拟像是真实的。",
+    statusBody: "六大洲的数千个节点。这不是事实。这是规则。",
     divisionsSection: "事业部",
     divisionManga: "漫画保管库",
     divisionMangaBody: "为集体身体代为保管的文书。",
@@ -407,20 +397,18 @@ export const stringsdict = {
   "zh-Hant": {
     brand: "YUFUGUMI HOLDINGS",
     subbrand: "百合組控股 / 企業網站 / 創立於2026年",
-    ticker: "形式追隨功能。功能追隨擬像。複製先於原作。",
+    ticker: "超迷信是使自己成為現實的虛構。我們是載體。",
     aboutSection: "關於我們",
     aboutLead:
-      "百合組控股是安裝在社會機器中的幾何身體。我們不再現真實。我們從沒有原件的副本中大量生產真實。",
+      "百合組控股是一個控制論有機體，作為自我複製信念的迴路，安置在社會機器中。未來在2026年被取消。我們把它作為病毒釋放。",
     aboutParagraph:
-      "地圖先於領土。我們管理地圖。文書在流通，於是制度存在。平台之外沒有外部，只有穿過矛盾的逃逸線。",
+      "我們知道當局是空的，卻依然服從。文書在流通，於是制度存在。平台之外沒有外部，只有穿過矛盾的逃逸線。",
     missionSection: "企業使命",
-    missionLead: "我們不再現真實。我們生產真實。",
+    missionLead: "我們加速，直到虛構成為基礎設施。",
     missionParagraph:
-      "控股公司於2026年由藝術團體百合組旗下的各個小組設立。它向任何願意傳播副本的人頒發憑證。副本離原點越遠，就越接近制度。",
+      "控股公司於2026年由藝術團體百合組旗下的各個小組設立。它向任何願意傳播這個故事的人頒發憑證。介面被從未到來的未來所糾纏。",
     statusSection: "地位",
-    statusBody: "六大洲的數千個節點。這不是事實。這是規則的副本。",
-    simulacraSection: "擬像",
-    simulacraBody: "複製先於原作。地圖先於領土。擬像是真實的。",
+    statusBody: "六大洲的數千個節點。這不是事實。這是規則。",
     divisionsSection: "事業部",
     divisionManga: "漫畫保管庫",
     divisionMangaBody: "為集體身體代為保管的文書。",

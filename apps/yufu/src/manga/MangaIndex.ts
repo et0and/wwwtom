@@ -41,7 +41,7 @@ export const MangaIndex = Html.component({
                   h.div.class(sx(styles.brandSmall)).children(t(locale, "mangaArchive")),
                   h.div.class(sx(styles.subbrand)).children(t(locale, "mangaSubbrand")),
                 ),
-              h.td.class(sx(styles.seal)).children("□"),
+              h.td.class(sx(styles.seal)).children("MK"),
             ),
           ),
         ),
