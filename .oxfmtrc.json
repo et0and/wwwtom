@@ -1,4 +1,8 @@
 {
   "$schema": "./node_modules/oxfmt/configuration_schema.json",
-  "ignorePatterns": ["packages/icons/src/[A-Z]*.tsx", "!packages/icons/src/IconBase.tsx"]
+  "ignorePatterns": [
+    "packages/icons/src/[A-Z]*.tsx",
+    "!packages/icons/src/IconBase.tsx",
+    "apps/yufu/src/vendor/**"
+  ]
 }

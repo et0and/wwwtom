@@ -6,6 +6,7 @@ import { MangaIndex } from "./manga/MangaIndex";
 import { MangaReader } from "./manga/MangaReader";
 import { Home } from "./main";
 import { AppRoute } from "./routes";
+import { Visuals } from "./visuals/Visuals";
 
 const AppMessage = UiSchema.TaggedEnum({
   ChangedRoute: { route: AppRoute },
@@ -32,6 +33,7 @@ export const App = Html.component({
         MangaIndex: () => MangaIndex(h, { key: "/manga" }),
         MangaReader: (route) =>
           MangaReader(h, { key: route.params.id, props: { id: route.params.id } }),
+        Visuals: () => Visuals(h, { key: "/visuals" }),
         NotFound: () => h.h1.children("Page not found"),
       }),
     ),

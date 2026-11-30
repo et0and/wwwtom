@@ -1,0 +1,28 @@
+/* Keep the caller's chart in the same DOM node across the native dialog boundary. */
+[data-ramka-maximize-content]:not([open]) {
+  display: contents;
+}
+[data-ramka-maximize-content]:not([open]) [data-ramka-maximize-close] {
+  display: none;
+}
+[data-ramka-maximize-content][open] {
+  position: fixed;
+  inset: 4vh 4vw;
+  width: 92vw;
+  height: 92vh;
+  max-width: none;
+  max-height: none;
+  box-sizing: border-box;
+  padding: 24px;
+  border: 0;
+  border-radius: 16px;
+  color: inherit;
+  background: Canvas;
+}
+[data-ramka-maximize-content]::backdrop {
+  background: rgb(0 0 0 / 55%);
+}
+[data-ramka-maximize-content][open] [data-ramka-maximize-stage] {
+  height: calc(100% - 44px);
+  width: 100%;
+}

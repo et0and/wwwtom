@@ -1,0 +1,11 @@
+Bklit chart definitions, styles and motion. MIT.
+https://github.com/toomingos/bklit-tanstack-charts-migration
+
+Native Effect UI adaptation from the checked Fluid Foldkit source at dbb577c.
+
+Sparkline and Radial geometry and Profit/Loss examples from Bklit UI, MIT.
+https://github.com/bklit/bklit-ui/tree/76299da6981e2494836be5ce842720a7fb057891/packages/ui
+
+Band, Weekends, Deadline and TrendLine geometry, pattern cells, date arithmetic,
+and least-squares regression adapted from Bklit UI 76299da6981e2494836be5ce842720a7fb057891 (MIT).
+https://github.com/bklit/bklit-ui/tree/76299da6981e2494836be5ce842720a7fb057891/packages/ui/src/charts

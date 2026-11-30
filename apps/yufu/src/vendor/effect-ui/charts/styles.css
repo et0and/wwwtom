@@ -1,0 +1,16 @@
+@layer theme, base, components, bklit-charts, utilities;
+@import './tailwind-tokens.css';
+@import './palette.css';
+@import './gauge-styles.css';
+@source './';
+
+@layer bklit-charts {
+  .bk-stat-value {
+    color: var(--bkm-foreground);
+    font-variant-numeric: tabular-nums;
+  }
+  .bk-stat-label {
+    margin-top: 0.125rem;
+    color: var(--chart-label);
+  }
+}

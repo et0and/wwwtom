@@ -1,0 +1,71 @@
+import * as stylex from "@stylexjs/stylex";
+
+export const styles = stylex.create({
+  page: {
+    display: "flex",
+    flexDirection: "column",
+    gap: 20,
+    maxWidth: 760,
+    marginInline: "auto",
+    padding: { default: 32, "@media (max-width: 600px)": 16 },
+    color: "var(--foreground)",
+    fontFamily: "var(--font-sans)",
+    boxSizing: "border-box",
+  },
+  heading: {
+    margin: 0,
+    fontFamily: "var(--font-sans)",
+    fontSize: 24,
+    fontWeight: 650,
+    lineHeight: "32px",
+  },
+  description: {
+    margin: 0,
+    maxWidth: 560,
+    color: "var(--muted-foreground)",
+    lineHeight: "20px",
+  },
+  toolbar: {
+    display: "flex",
+    alignItems: "center",
+    flexWrap: "wrap",
+    gap: 12,
+  },
+  panel: {
+    display: "flex",
+    flexDirection: "column",
+    gap: 12,
+    padding: 16,
+    borderWidth: 1,
+    borderStyle: "solid",
+    borderColor: "var(--border)",
+    backgroundColor: "var(--card)",
+  },
+  trigger: {
+    cursor: "pointer",
+    borderWidth: 0,
+    padding: 0,
+    backgroundColor: "transparent",
+    color: "var(--foreground)",
+    fontFamily: "inherit",
+    fontSize: "inherit",
+    textDecorationLine: "underline",
+    textUnderlineOffset: 4,
+    ":focus-visible": {
+      outlineWidth: 1,
+      outlineStyle: "solid",
+      outlineColor: "var(--focus-ring, #6B97FF)",
+      outlineOffset: 2,
+    },
+  },
+  chart: {
+    width: "100%",
+    maxWidth: 720,
+  },
+  caption: {
+    margin: 0,
+    color: "var(--muted-foreground)",
+    fontSize: 12,
+    lineHeight: "16px",
+  },
+});

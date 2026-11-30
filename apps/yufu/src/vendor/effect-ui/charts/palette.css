@@ -1,0 +1,91 @@
+/* Bklit palette from the OSS source at dbb577c. MIT. */
+@layer bklit-charts {
+  :where(.light, [data-theme='light']) {
+    color-scheme: light;
+  }
+  :where(.dark, [data-theme='dark']) {
+    color-scheme: dark;
+  }
+
+  :where(:root, .light, .dark, [data-theme='light'], [data-theme='dark']) {
+    --bkm-background: var(
+      --background,
+      light-dark(oklch(0.969998 0.0000246537 112.908), oklch(0.14 0.0047 263.79))
+    );
+    --bkm-foreground: var(
+      --foreground,
+      light-dark(oklch(0.147999 0.0039982 228.752), oklch(0.987 0.002 197.1))
+    );
+    --bkm-border: var(
+      --border,
+      light-dark(oklch(0.919998 0.0000232344 112.552), oklch(0.56 0.0195 267.65 / 0.2))
+    );
+    --bkm-muted: var(
+      --muted,
+      light-dark(oklch(0.937998 0.0000237458 112.896), oklch(0.3 0.0182 276.35))
+    );
+    --bkm-muted-foreground: var(
+      --muted-foreground,
+      light-dark(oklch(0.564 0 78.958), oklch(0.62 0.0218 270.07))
+    );
+    --bkm-popover: var(
+      --popover,
+      light-dark(oklch(0.999998 0.0000253939 112.713), oklch(0.21 0.0058 285.9))
+    );
+    --bkm-popover-foreground: var(
+      --popover-foreground,
+      light-dark(oklch(0.147999 0.0039982 228.752), oklch(0.987 0.002 197.1))
+    );
+    --bkm-ring: var(--ring, light-dark(oklch(0 0 0), oklch(0.56 0.021 213.5)));
+    /* Chart palette */
+    --chart-1: light-dark(oklch(37.4% 0.01 67.558), oklch(92% 0.004 286.32));
+    --chart-2: light-dark(oklch(55.3% 0.013 58.071), oklch(70.5% 0.015 286.067));
+    --chart-3: light-dark(oklch(70.9% 0.01 56.259), oklch(55.2% 0.016 285.938));
+    --chart-4: light-dark(oklch(86.9% 0.005 56.366), oklch(44.2% 0.017 285.786));
+    --chart-5: light-dark(oklch(97% 0.001 106.424), oklch(37% 0.013 285.805));
+    /* Chart component semantic colours */
+    --chart-background: light-dark(oklch(0.915 0 0), oklch(0.145 0 0));
+    --chart-foreground: light-dark(oklch(0.474 0 285), oklch(0.45 0 0));
+    --chart-foreground-muted: light-dark(oklch(0.862 0 260), oklch(0.65 0.01 260));
+    --chart-line-primary: var(--chart-1);
+    --chart-line-secondary: var(--chart-2);
+    --chart-crosshair: light-dark(oklch(0.677 0 72.411), oklch(0.72 0.0158 281.84));
+    --chart-grid: light-dark(oklch(0.917 0 0), oklch(0.6 0.0124 243.77 / 0.25));
+    --chart-brush-border: var(--chart-grid);
+    --chart-tooltip-background: var(--bkm-popover);
+    --chart-tooltip-foreground: var(--bkm-popover-foreground);
+    --chart-tooltip-muted: var(--bkm-muted-foreground);
+    --chart-indicator-color: light-dark(oklch(0.21 0.006 285), oklch(1 0 0));
+    --chart-indicator-secondary-color: light-dark(oklch(0.913 0 0), oklch(0.145 0 0));
+    --chart-marker-background: light-dark(oklch(0.833 0 260), oklch(0.25 0.01 260));
+    --chart-marker-border: light-dark(oklch(0.85 0.01 260), oklch(0.4 0.01 260));
+    --chart-marker-foreground: light-dark(oklch(0.3 0.01 260), oklch(0.9 0 0));
+    --chart-marker-badge-background: light-dark(oklch(0 0 0), oklch(1 0 0));
+    --chart-marker-badge-foreground: light-dark(oklch(0.84 0 0), oklch(0.15 0 0));
+    --chart-segment-background: light-dark(
+      oklch(0.756 0 0 / 0.06),
+      oklch(0.41 0.0127 248.14 / 0.25)
+    );
+    --chart-segment-line: light-dark(oklch(0.5 0 0 / 0.25), oklch(1 0 0 / 0.25));
+    --chart-label: light-dark(oklch(0.45 0.01 260), oklch(0.75 0.01 260));
+    --chart-date-pill-background: light-dark(oklch(0.21 0.006 285.885), oklch(0.967 0.001 286.375));
+    --chart-date-pill-foreground: light-dark(#fff, oklch(0.21 0.006 285.885));
+    --legend: light-dark(oklch(1 0 0), oklch(0.21 0.006 285.885));
+    --legend-foreground: light-dark(oklch(0.141 0.005 285.823), oklch(0.985 0 0));
+    --legend-muted: light-dark(oklch(0.967 0.001 286.375), oklch(0.274 0.006 286.033));
+    --legend-muted-foreground: light-dark(oklch(0.552 0.016 285.938), oklch(0.705 0.015 286.067));
+    --legend-track: light-dark(oklch(0.92 0.004 286.32), oklch(0.274 0.006 286.033));
+    /* Sequential scale for heatmaps, choropleths and binned data (01 = lowest) */
+    --chart-scale-01: light-dark(oklch(98.5% 0.001 106.423), oklch(21% 0.006 285.885));
+    --chart-scale-02: light-dark(oklch(92.3% 0.003 48.717), oklch(37% 0.013 285.805));
+    --chart-scale-03: light-dark(oklch(86.9% 0.005 56.366), oklch(55.2% 0.016 285.938));
+    --chart-scale-04: light-dark(oklch(70.9% 0.01 56.259), oklch(87.1% 0.006 286.286));
+    --chart-scale-05: light-dark(oklch(55.3% 0.013 58.071), oklch(92% 0.004 286.32));
+    --chart-scale-pattern-color: light-dark(oklch(97% 0.001 106.424), var(--bkm-background));
+    /* Keyboard focus ring (see the focus-visible rule below) */
+    --bkm-focus-ring: light-dark(
+      color-mix(in oklab, var(--bkm-ring) 55%, transparent),
+      var(--bkm-ring)
+    );
+  }
+}

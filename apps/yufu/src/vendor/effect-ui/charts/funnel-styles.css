@@ -1,0 +1,10 @@
+/* MIT; Bklit drawing classes are preserved by the checked source stylesheet. */
+@import './renderer.css';
+@media (prefers-reduced-motion: reduce) {
+  [data-bkm-chart='funnel'] *,
+  [data-bkm-chart='funnel'] *::before,
+  [data-bkm-chart='funnel'] *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

@@ -1,3 +1,8 @@
+:root {
+  --fluid-accent: #6b97ff;
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+}
+
 html {
   background-color: #f7f7f8;
 }

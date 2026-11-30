@@ -7,6 +7,9 @@ import { App } from "./App";
 import { SessionLayer } from "./auth/session";
 import { MangaManifestLayer } from "./manga/manifest";
 import { AppRoute } from "./routes";
+import "./vendor/effect-ui/fluid/styles.css";
+import "./vendor/effect-ui/charts/styles.css";
+import "./vendor/effect-ui/ramka/src/styles.css";
 
 const root = document.getElementById("root");
 
@@ -16,6 +19,7 @@ if (root === null) {
 
 const Main = BrowserHost.mount(App, Router.props(AppRoute), root).pipe(
   Layer.provide([
+    BrowserHost.layer(),
     BrowserRouter.layerHash({ routes: AppRoute }),
     SessionLayer,
     MangaManifestLayer,
