@@ -11,6 +11,10 @@ onlyBuiltDependencies:
   - "sharp"
   - "unrs-resolver"
   - "workerd"
+overrides:
+  "@effect/ui": "https://pkg.pr.new/Effect-TS/ui/@effect/ui@22128c656d2aa86ced33a2d28abe1e226de52bad"
+patchedDependencies:
+  "@effect/ui-kit@0.0.0": "patches/ui-kit-22128c6-dialog-keyboard.patch"
 catalog:
   effect: 4.1.2
   "@effect/platform-node": 4.1.2

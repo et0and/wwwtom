@@ -119,7 +119,7 @@ so a lone bump breaks at runtime, not at typecheck. In Alchemy 2.0, providers ar
 their own packages: `@alchemy.run/cloudflare`, `@alchemy.run/github`,
 `@alchemy.run/axiom`. Core (`Stack`, `Stage`, `RemovalPolicy`, `AdoptPolicy`,
 `ALCHEMY_DEV`) stays in `alchemy`. `apps/yufu` is the exception: the pinned
-Effect UI snapshot needs `effect@4.1.4`, declared in that app only.
+Effect UI preview cohort needs `effect@4.1.6`, declared in that app only.
 
 `effect/crypto`, `effect/http` and `effect/observability` are still
 `@stability unstable` in Effect 4.1, so every use warns. Every `tsconfig.json` that loads the Effect
