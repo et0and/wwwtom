@@ -14,6 +14,16 @@ corporate manifesto shaped by Zizek's big Other, Mark Fisher's cancelled
 future, and early CCRU hyperstition. Keep the routes and the manga reader
 intact when changing the surface.
 
+## Effect UI discipline
+
+- Extend the strictest TypeScript settings in `tsconfig.json`.
+- Ban casting, `// @ts-ignore`, and `throw` in source code.
+- Use one handler per message tag. No catch-all handlers.
+- Keep Model as plain Schema data. Validate incoming data at boundaries
+  with Schema.
+- Keep I/O in Commands only. Every typed failure becomes a message at an
+  explicit Effect boundary.
+
 ## Project Notes
 
 - `@tom/yufu` runs on port 3002.

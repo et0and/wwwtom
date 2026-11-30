@@ -13,7 +13,7 @@ export const SessionSchema = Schema.Struct({
 export type SessionData = typeof SessionSchema.Type;
 
 export const adapterUrl = (): string =>
-  import.meta.env.VITE_ADAPTER_URL ??
+  import.meta.env["VITE_ADAPTER_URL"] ??
   (import.meta.env.DEV ? "http://localhost:8788" : window.location.origin);
 
 /** The adapter is the only session authority; cookies ride the credentialed hop. */
