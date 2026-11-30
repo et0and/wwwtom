@@ -3,6 +3,7 @@ import { Html } from "@effect/ui/html";
 import { Effect, Schema, Stream } from "effect";
 
 import { adapterUrl } from "../auth/session";
+import { styles, sx } from "../styles.stylex";
 import { decodeArchive } from "./archive";
 import { MangaManifestSchema } from "./manifest";
 
@@ -83,16 +84,52 @@ export const MangaReader = Html.component({
   ],
   head: () => [Head.title("Reader")],
   view: (h, model) =>
-    h.main.children(
-      h.h1.children("Reader"),
-      model.error !== null && h.p.children(model.error),
-      model.pages.length === 0
-        ? h.p.children("Loading pages...")
-        : h.div.children(
-            h.img.attr("src", model.pages[model.index] ?? "").attr("alt", "Manga page"),
-            h.p.children(`Page ${model.index + 1} of ${model.pages.length}`),
-            h.button.on("click", ReaderMessage.Prev()).children("Previous"),
-            h.button.on("click", ReaderMessage.Next()).children("Next"),
+    h.main.class(sx(styles.root)).children(
+      h.table.class(sx(styles.table)).children(
+        h.tbody.children(
+          h.tr.children(
+            h.td
+              .class(sx(styles.mastheadCell))
+              .children(
+                h.div.class(sx(styles.brandSmall)).children("MANGA READER"),
+                h.div.class(sx(styles.subbrand)).children("漫画閲覧装置 / PAGE VIEWER"),
+              ),
+            h.td.class(sx(styles.seal)).children("RD"),
           ),
+          h.tr.children(
+            h.td
+              .class(sx(styles.cell))
+              .attr("colspan", "2")
+              .children(
+                model.error !== null && h.p.class(sx(styles.note)).children(model.error),
+                model.pages.length === 0
+                  ? h.p.class(sx(styles.note)).children("DECODING ARCHIVE / アーカイブを復号中...")
+                  : h.div.children(
+                      h.img
+                        .class(sx(styles.image))
+                        .attr("src", model.pages[model.index] ?? "")
+                        .attr("alt", "Manga page"),
+                      h.p
+                        .class(sx(styles.caption))
+                        .children(
+                          `PAGE ${model.index + 1} OF ${model.pages.length} / ${model.index + 1} ページ`,
+                        ),
+                      h.div
+                        .class(sx(styles.controls))
+                        .children(
+                          h.button
+                            .class(sx(styles.button))
+                            .on("click", ReaderMessage.Prev())
+                            .children("« PREV / 前へ"),
+                          h.button
+                            .class(sx(styles.button))
+                            .on("click", ReaderMessage.Next())
+                            .children("NEXT / 次へ »"),
+                        ),
+                    ),
+              ),
+          ),
+        ),
+      ),
     ),
 });

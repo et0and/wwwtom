@@ -9,7 +9,7 @@ test("renders the app heading", async () => {
   await Effect.runPromise(
     Effect.gen(function* () {
       const scene = yield* HtmlScene.make(Home, {});
-      scene.expect(Locator.text("ABOUT YUFU")).toExist();
+      scene.expect(Locator.text("ABOUT YUFUGUMI")).toExist();
     }).pipe(Effect.scoped),
   );
 });

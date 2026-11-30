@@ -1,8 +1,17 @@
 # yufu
 
-Client-rendered Effect UI SPA (Elm architecture on Effect). Reference:
+Client-rendered Effect UI SPA (Elm architecture on Effect) for the
+YUFUGUMI HOLDINGS corporate surface. Reference for the Effect UI APIs:
 `https://ui.effect.website` and the source of that page in
-`Effect-TS/ui/examples/launch`.
+`Effect-TS/ui/examples/launch`. Visual reference for the monochrome
+table layout: `https://remilia.org`.
+
+The visual language is paper white, one black ink, 12px bold grotesk
+type, 1px cell rules, a 720px centered column, inverted black-on-white
+hover, halftone texture, and dense bilingual corporate labels. Keep it
+fully monochrome: no color accents, no dark mode. The voice is a faux
+corporate, cyberpunk manifesto. Keep the routes and the manga reader
+intact when changing the surface.
 
 ## Project Notes
 

@@ -1,75 +1,196 @@
 import * as stylex from "@stylexjs/stylex";
 
-const DARK = "@media (prefers-color-scheme: dark)";
+const INK = "#000";
+const PAPER = "#fff";
+const GROTESK =
+  "'Helvetica Neue', Helvetica, Arial, 'Hiragino Kaku Gothic ProN', 'Noto Sans JP', 'Yu Gothic', sans-serif";
 
-const blink = stylex.keyframes({
-  "0%, 50%": { opacity: 1 },
-  "51%, 100%": { opacity: 0 },
-});
+export const sx = (...values: ReadonlyArray<stylex.StyleXStyles>): string =>
+  stylex.attrs(...values).class ?? "";
 
 export const styles = stylex.create({
   root: {
-    color: { default: "#0e0e0f", [DARK]: "#e8e8e8" },
-    fontFamily:
-      "'BerkeleyMono', ui-monospace, 'SF Mono', 'SFMono-Regular', Menlo, Monaco, 'Cascadia Mono', Consolas, 'Liberation Mono', monospace",
+    backgroundColor: PAPER,
+    color: INK,
+    fontFamily: GROTESK,
     fontSize: 12,
-    lineHeight: "20px",
+    fontWeight: 700,
+    lineHeight: "18px",
     minHeight: "100dvh",
+    maxWidth: 720,
+    margin: "0 auto",
     boxSizing: "border-box",
-    padding: {
-      default: 40,
-      "@media (max-width: 600px)": 20,
-    },
+    borderLeftWidth: 1,
+    borderLeftStyle: "solid",
+    borderLeftColor: INK,
+    borderRightWidth: 1,
+    borderRightStyle: "solid",
+    borderRightColor: INK,
     WebkitFontSmoothing: "antialiased",
     MozOsxFontSmoothing: "grayscale",
   },
-  document: {
-    margin: 0,
-    maxWidth: 480,
-    whiteSpace: "pre-wrap",
+  table: {
+    width: "100%",
+    borderCollapse: "collapse",
+    fontFamily: "inherit",
+    fontSize: "inherit",
+    fontWeight: "inherit",
+    lineHeight: "inherit",
+  },
+  cell: {
+    borderWidth: 1,
+    borderStyle: "solid",
+    borderColor: INK,
+    padding: "8px 10px",
+    textAlign: "left",
+    verticalAlign: "top",
     overflowWrap: "anywhere",
-    fontFamily: "inherit",
-    fontSize: "inherit",
-    lineHeight: "inherit",
   },
-  code: {
-    fontFamily: "inherit",
-    fontSize: "inherit",
-    lineHeight: "inherit",
-  },
-  header: {
-    display: "inline-block",
-    lineHeight: "18px",
-  },
-  cursor: {
-    animationName: blink,
-    animationDuration: "1s",
-    animationIterationCount: "infinite",
-  },
-  spaced: {
-    display: "inline-block",
-    marginTop: {
-      default: 80,
-      "@media (max-width: 600px)": 40,
-    },
-  },
-  h1: {
-    fontWeight: 700,
+  label: {
+    borderWidth: 1,
+    borderStyle: "solid",
+    borderColor: INK,
+    padding: "6px 10px",
+    backgroundColor: INK,
+    color: PAPER,
+    textAlign: "left",
     textTransform: "uppercase",
-    "::before": {
-      content: "'# '",
-      color: "#9b9b9f",
-    },
+    letterSpacing: "0.08em",
   },
-  h2: {
-    fontWeight: 700,
+  subhead: {
+    borderWidth: 1,
+    borderStyle: "solid",
+    borderColor: INK,
+    padding: "6px 10px",
+    width: "38%",
+    textAlign: "left",
     textTransform: "uppercase",
-    "::before": {
-      content: "'## '",
-      color: "#9b9b9f",
-    },
+    letterSpacing: "0.04em",
+    verticalAlign: "top",
+  },
+  mastheadCell: {
+    borderWidth: 1,
+    borderStyle: "solid",
+    borderColor: INK,
+    padding: "12px 10px 10px",
+    textAlign: "left",
+    verticalAlign: "middle",
+    overflowWrap: "anywhere",
+  },
+  seal: {
+    borderWidth: 1,
+    borderStyle: "solid",
+    borderColor: INK,
+    width: 72,
+    backgroundColor: INK,
+    color: PAPER,
+    backgroundImage: "radial-gradient(#fff 1px, transparent 1px)",
+    backgroundSize: "4px 4px",
+    textAlign: "center",
+    verticalAlign: "middle",
+    fontSize: 24,
+    letterSpacing: "0.04em",
+  },
+  brand: {
+    fontSize: { default: 28, "@media (max-width: 600px)": 20 },
+    lineHeight: "28px",
+    textTransform: "uppercase",
+    letterSpacing: "-0.02em",
+  },
+  brandSmall: {
+    fontSize: 20,
+    lineHeight: "22px",
+    textTransform: "uppercase",
+    letterSpacing: "-0.01em",
+  },
+  subbrand: {
+    marginTop: 4,
+    textTransform: "uppercase",
+    letterSpacing: "0.06em",
+  },
+  ticker: {
+    borderWidth: 1,
+    borderStyle: "solid",
+    borderColor: INK,
+    padding: "5px 10px",
+    backgroundColor: INK,
+    color: PAPER,
+    textTransform: "uppercase",
+    letterSpacing: "0.06em",
+    overflowWrap: "anywhere",
+  },
+  lead: {
+    margin: 0,
+    lineHeight: "20px",
+  },
+  paragraph: {
+    marginTop: 10,
+    marginBottom: 0,
+    fontWeight: 400,
+    lineHeight: "20px",
+  },
+  note: {
+    margin: 0,
+    textTransform: "uppercase",
+    letterSpacing: "0.04em",
   },
   link: {
     color: "inherit",
+    textDecoration: "none",
+    borderBottomWidth: 1,
+    borderBottomStyle: "solid",
+    borderBottomColor: INK,
+    ":hover": {
+      backgroundColor: INK,
+      color: PAPER,
+    },
+  },
+  button: {
+    backgroundColor: PAPER,
+    color: INK,
+    borderWidth: 1,
+    borderStyle: "solid",
+    borderColor: INK,
+    padding: "6px 10px",
+    fontFamily: "inherit",
+    fontSize: "inherit",
+    fontWeight: 700,
+    textTransform: "uppercase",
+    letterSpacing: "0.04em",
+    cursor: "pointer",
+    ":hover": {
+      backgroundColor: INK,
+      color: PAPER,
+    },
+  },
+  controls: {
+    display: "flex",
+    gap: 8,
+    marginTop: 10,
+  },
+  image: {
+    display: "block",
+    width: "100%",
+    height: "auto",
+    borderWidth: 1,
+    borderStyle: "solid",
+    borderColor: INK,
+  },
+  caption: {
+    marginTop: 8,
+    textAlign: "center",
+    textTransform: "uppercase",
+    letterSpacing: "0.06em",
+  },
+  stripe: {
+    height: 12,
+    borderTopWidth: 1,
+    borderTopStyle: "solid",
+    borderTopColor: INK,
+    borderBottomWidth: 1,
+    borderBottomStyle: "solid",
+    borderBottomColor: INK,
+    backgroundImage: "radial-gradient(#000 1px, transparent 1px)",
+    backgroundSize: "4px 4px",
   },
 });
