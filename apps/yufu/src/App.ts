@@ -1,38 +1,59 @@
-import { Head, Router, UiSchema } from "@effect/ui";
+import { Command, Component, Head, Router, UiSchema } from "@effect/ui";
 import { Html, HtmlHead } from "@effect/ui/html";
-import { Schema } from "effect";
+import { Effect, Schema } from "effect";
 
+import { Locale, localeCodes, locales, t } from "./i18n/stringsdict";
+import { Exam, Home } from "./main";
 import { MangaIndex } from "./manga/MangaIndex";
 import { MangaReader } from "./manga/MangaReader";
-import { Home } from "./main";
+import { Passport } from "./passport/PassportPage";
 import { AppRoute } from "./routes";
 import { styles, sx } from "./styles.stylex";
 
 const AppMessage = UiSchema.TaggedEnum({
   ChangedRoute: { route: AppRoute },
+  ChangedLocale: { locale: Locale },
 });
+
+export const SetDocumentLang = Command.make(
+  "SetDocumentLang",
+  { args: { locale: Locale } },
+  ({ locale }) =>
+    Effect.sync(() => {
+      document.documentElement.lang = locale;
+    }).pipe(Effect.as(Component.noop)),
+);
 
 export const App = Html.component({
   name: "App",
-  props: Schema.Struct({ route: AppRoute }),
-  model: Schema.Struct({ route: AppRoute }),
+  props: Schema.Struct({ route: AppRoute, locale: Locale }),
+  model: Schema.Struct({ route: AppRoute, locale: Locale }),
   message: AppMessage,
 }).make({
-  init: ($) => ({ route: $.props.route }),
+  init: ($) => ({ route: $.props.route, locale: $.props.locale }),
   update: {
-    ChangedRoute: ($, { route }) => ({ route }),
+    ChangedRoute: ($, { route }) => ({ ...$.model, route }),
+    ChangedLocale: ($, { locale }) => $.evolve({ locale }).run(SetDocumentLang.make({ locale })),
   },
   subscriptions: ({ model }) => [
     Router.subscription(AppRoute, model.route, (route) => AppMessage.ChangedRoute({ route })),
   ],
-  head: () => [Head.titleTemplate((title) => `${title} - YUFUGUMI HOLDINGS`), HtmlHead.lang("en")],
+  head: ({ model }) => [
+    Head.titleTemplate((title) => `${title} - YUFUGUMI HOLDINGS`),
+    HtmlHead.lang(model.locale),
+  ],
   view: (h, model) =>
     h.div.children(
       AppRoute.match(model.route, {
-        Home: () => Home(h, {}),
-        MangaIndex: () => MangaIndex(h, { key: "/manga" }),
+        Home: () => Home(h, { props: { locale: model.locale } }),
+        MangaIndex: () => MangaIndex(h, { key: "/manga", props: { locale: model.locale } }),
         MangaReader: (route) =>
-          MangaReader(h, { key: route.params.id, props: { id: route.params.id } }),
+          MangaReader(h, {
+            key: route.params.id,
+            props: { id: route.params.id, locale: model.locale },
+          }),
+        Passport: () => Passport(h, { key: "/passport", props: { locale: model.locale } }),
+        Exam: () => Exam(h, { key: "/exam", props: { locale: model.locale } }),
         NotFound: () =>
           h.main
             .class(sx(styles.root))
@@ -41,15 +62,38 @@ export const App = Html.component({
                 .class(sx(styles.table))
                 .children(
                   h.tbody.children(
-                    h.tr.children(h.th.class(sx(styles.label)).children("NOT FOUND / 404")),
                     h.tr.children(
-                      h.td
-                        .class(sx(styles.cell))
-                        .children("THE REQUESTED DOCUMENT IS NOT IN THE ARCHIVE."),
+                      h.th.class(sx(styles.label)).children(t(model.locale, "notFound")),
+                    ),
+                    h.tr.children(
+                      h.td.class(sx(styles.cell)).children(t(model.locale, "notFoundBody")),
                     ),
                   ),
                 ),
             ),
       }),
+      h.table
+        .class(sx(styles.table))
+        .children(
+          h.tbody.children(
+            h.tr.children(
+              h.th.class(sx(styles.subhead)).children(t(model.locale, "language")),
+              h.td
+                .class(sx(styles.cell))
+                .children(
+                  h.div
+                    .class(sx(styles.controls))
+                    .children(
+                      ...locales.map((locale) =>
+                        h.button
+                          .class(sx(styles.button))
+                          .on("click", AppMessage.ChangedLocale({ locale }))
+                          .children(localeCodes[locale]),
+                      ),
+                    ),
+                ),
+            ),
+          ),
+        ),
     ),
 });

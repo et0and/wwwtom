@@ -5,12 +5,14 @@ import { AsyncResult } from "effect/reactivity";
 
 import { Session } from "../auth/session";
 import { SignIn, SignInMessage } from "../auth/sign-in";
+import { Locale, t } from "../i18n/stringsdict";
 import { AppRoute } from "../routes";
 import { styles, sx } from "../styles.stylex";
 import { MangaManifest } from "./manifest";
 
 export const MangaIndex = Html.component({
   name: "MangaIndex",
+  props: Schema.Struct({ locale: Locale }),
   model: Schema.Struct({ error: Schema.NullOr(Schema.String) }),
   message: SignInMessage,
   queries: {
@@ -24,9 +26,10 @@ export const MangaIndex = Html.component({
     Started: () => ({ error: null }),
     Failed: () => ({ error: "Sign-in failed" }),
   },
-  head: () => [Head.title("Manga")],
-  view: (h, model) =>
-    h.main.class(sx(styles.root)).children(
+  head: ({ props }) => [Head.title(t(props.locale, "mangaArchive"))],
+  view: (h, model) => {
+    const locale = h.props.locale;
+    return h.main.class(sx(styles.root)).children(
       h.table
         .class(sx(styles.table))
         .children(
@@ -35,8 +38,8 @@ export const MangaIndex = Html.component({
               h.td
                 .class(sx(styles.mastheadCell))
                 .children(
-                  h.div.class(sx(styles.brandSmall)).children("MANGA ARCHIVE"),
-                  h.div.class(sx(styles.subbrand)).children("漫画保管庫 / READER ACCESS"),
+                  h.div.class(sx(styles.brandSmall)).children(t(locale, "mangaArchive")),
+                  h.div.class(sx(styles.subbrand)).children(t(locale, "mangaSubbrand")),
                 ),
               h.td.class(sx(styles.seal)).children("MK"),
             ),
@@ -48,9 +51,7 @@ export const MangaIndex = Html.component({
             .class(sx(styles.table))
             .children(
               h.tbody.children(
-                h.tr.children(
-                  h.td.class(sx(styles.cell)).children("VERIFYING CREDENTIALS / 認証確認中..."),
-                ),
+                h.tr.children(h.td.class(sx(styles.cell)).children(t(locale, "verifying"))),
               ),
             ),
         onFailure: () =>
@@ -58,9 +59,7 @@ export const MangaIndex = Html.component({
             .class(sx(styles.table))
             .children(
               h.tbody.children(
-                h.tr.children(
-                  h.td.class(sx(styles.cell)).children("CREDENTIAL CHECK FAILED / 認証失敗"),
-                ),
+                h.tr.children(h.td.class(sx(styles.cell)).children(t(locale, "credentialFailed"))),
               ),
             ),
         onSuccess: (session) => {
@@ -69,16 +68,8 @@ export const MangaIndex = Html.component({
               .class(sx(styles.table))
               .children(
                 h.tbody.children(
-                  h.tr.children(
-                    h.th.class(sx(styles.label)).children("ACCESS CONTROL / アクセス管理"),
-                  ),
-                  h.tr.children(
-                    h.td
-                      .class(sx(styles.cell))
-                      .children(
-                        "SIGN IN WITH GITHUB TO READ MANGA. / 漫画を読むにはログインしてください。",
-                      ),
-                  ),
+                  h.tr.children(h.th.class(sx(styles.label)).children(t(locale, "accessControl"))),
+                  h.tr.children(h.td.class(sx(styles.cell)).children(t(locale, "signInPrompt"))),
                   h.tr.children(
                     h.td
                       .class(sx(styles.cell))
@@ -86,11 +77,11 @@ export const MangaIndex = Html.component({
                         h.button
                           .class(sx(styles.button))
                           .on("click", SignInMessage.ClickedSignIn())
-                          .children("SIGN IN WITH GITHUB"),
+                          .children(t(locale, "signInButton")),
                       ),
                   ),
                   model.error !== null &&
-                    h.tr.children(h.td.class(sx(styles.cell)).children(model.error)),
+                    h.tr.children(h.td.class(sx(styles.cell)).children(t(locale, "signInFailed"))),
                 ),
               );
           }
@@ -100,9 +91,7 @@ export const MangaIndex = Html.component({
                 .class(sx(styles.table))
                 .children(
                   h.tbody.children(
-                    h.tr.children(
-                      h.td.class(sx(styles.cell)).children("LOADING TITLES / 読目を読み込み中..."),
-                    ),
+                    h.tr.children(h.td.class(sx(styles.cell)).children(t(locale, "loadingTitles"))),
                   ),
                 ),
             onFailure: () =>
@@ -111,16 +100,14 @@ export const MangaIndex = Html.component({
                 .children(
                   h.tbody.children(
                     h.tr.children(
-                      h.td.class(sx(styles.cell)).children("COULD NOT LOAD THE MANGA LIST"),
+                      h.td.class(sx(styles.cell)).children(t(locale, "titleLoadFailed")),
                     ),
                   ),
                 ),
             onSuccess: (manifest) =>
               h.table.class(sx(styles.table)).children(
                 h.tbody.children(
-                  h.tr.children(
-                    h.th.class(sx(styles.label)).children("AVAILABLE TITLES / 収録作品"),
-                  ),
+                  h.tr.children(h.th.class(sx(styles.label)).children(t(locale, "selectDocument"))),
                   manifest.value.titles.map((title) =>
                     h.tr.children(
                       h.th.class(sx(styles.subhead)).children(title.title),
@@ -131,7 +118,7 @@ export const MangaIndex = Html.component({
                             "href",
                             AppRoute.print(AppRoute.MangaReader({ params: { id: title.id } })),
                           )
-                          .children("OPEN →"),
+                          .children(t(locale, "open")),
                       ),
                     ),
                   ),
@@ -140,5 +127,6 @@ export const MangaIndex = Html.component({
           });
         },
       }),
-    ),
+    );
+  },
 });

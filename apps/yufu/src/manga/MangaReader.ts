@@ -3,6 +3,7 @@ import { Html } from "@effect/ui/html";
 import { Effect, Schema, Stream } from "effect";
 
 import { adapterUrl } from "../auth/session";
+import { Locale, t } from "../i18n/stringsdict";
 import { styles, sx } from "../styles.stylex";
 import { decodeArchive } from "./archive";
 import { MangaManifestSchema } from "./manifest";
@@ -61,7 +62,7 @@ export const LoadArchive = Command.make("LoadArchive", { args: { id: Schema.Stri
 
 export const MangaReader = Html.component({
   name: "MangaReader",
-  props: Schema.Struct({ id: Schema.String }),
+  props: Schema.Struct({ id: Schema.String, locale: Locale }),
   model: Schema.Struct({
     pages: Schema.Array(Schema.String),
     index: Schema.Number,
@@ -82,17 +83,18 @@ export const MangaReader = Html.component({
       Stream.make(ReaderMessage.LoadRequested({ id: deps[0] })),
     ),
   ],
-  head: () => [Head.title("Reader")],
-  view: (h, model) =>
-    h.main.class(sx(styles.root)).children(
+  head: ({ props }) => [Head.title(t(props.locale, "reader"))],
+  view: (h, model) => {
+    const locale = h.props.locale;
+    return h.main.class(sx(styles.root)).children(
       h.table.class(sx(styles.table)).children(
         h.tbody.children(
           h.tr.children(
             h.td
               .class(sx(styles.mastheadCell))
               .children(
-                h.div.class(sx(styles.brandSmall)).children("MANGA READER"),
-                h.div.class(sx(styles.subbrand)).children("漫画閲覧装置 / PAGE VIEWER"),
+                h.div.class(sx(styles.brandSmall)).children(t(locale, "reader")),
+                h.div.class(sx(styles.subbrand)).children(t(locale, "pageViewer")),
               ),
             h.td.class(sx(styles.seal)).children("RD"),
           ),
@@ -103,33 +105,32 @@ export const MangaReader = Html.component({
               .children(
                 model.error !== null && h.p.class(sx(styles.note)).children(model.error),
                 model.pages.length === 0
-                  ? h.p.class(sx(styles.note)).children("DECODING ARCHIVE / アーカイブを復号中...")
+                  ? h.p.class(sx(styles.note)).children(t(locale, "decoding"))
                   : h.div.children(
                       h.img
                         .class(sx(styles.image))
                         .attr("src", model.pages[model.index] ?? "")
-                        .attr("alt", "Manga page"),
+                        .attr("alt", t(locale, "pageAlt")),
                       h.p
                         .class(sx(styles.caption))
                         .children(
-                          `PAGE ${model.index + 1} OF ${model.pages.length} / ${model.index + 1} ページ`,
+                          `${t(locale, "page")} ${model.index + 1} / ${model.pages.length}`,
                         ),
-                      h.div
-                        .class(sx(styles.controls))
-                        .children(
-                          h.button
-                            .class(sx(styles.button))
-                            .on("click", ReaderMessage.Prev())
-                            .children("« PREV / 前へ"),
-                          h.button
-                            .class(sx(styles.button))
-                            .on("click", ReaderMessage.Next())
-                            .children("NEXT / 次へ »"),
-                        ),
+                      h.div.class(sx(styles.controls)).children(
+                        h.button
+                          .class(sx(styles.button))
+                          .on("click", ReaderMessage.Prev())
+                          .children(`« ${t(locale, "prev")}`),
+                        h.button
+                          .class(sx(styles.button))
+                          .on("click", ReaderMessage.Next())
+                          .children(`${t(locale, "next")} »`),
+                      ),
                     ),
               ),
           ),
         ),
       ),
-    ),
+    );
+  },
 });

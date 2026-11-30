@@ -1,19 +1,23 @@
-import { Head } from "@effect/ui";
+import { Command, Head, UiSchema } from "@effect/ui";
 import { Html } from "@effect/ui/html";
-import { Schema } from "effect";
+import { Effect, Schema } from "effect";
 
+import { Locale, t } from "./i18n/stringsdict";
+import { AppRoute } from "./routes";
 import { styles, sx } from "./styles.stylex";
 
 export const Home = Html.component({
   name: "Home",
+  props: Schema.Struct({ locale: Locale }),
   model: Schema.Null,
   message: Schema.Never,
 }).make({
   init: () => null,
   update: ($) => $.model,
-  head: () => [Head.title("CORPORATE SITE")],
-  view: (h) =>
-    h.main.class(sx(styles.root)).children(
+  head: ({ props }) => [Head.title(t(props.locale, "brand"))],
+  view: (h) => {
+    const locale = h.props.locale;
+    return h.main.class(sx(styles.root)).children(
       h.table
         .class(sx(styles.table))
         .children(
@@ -22,20 +26,13 @@ export const Home = Html.component({
               h.td
                 .class(sx(styles.mastheadCell))
                 .children(
-                  h.div.class(sx(styles.brand)).children("YUFUGUMI HOLDINGS"),
-                  h.div
-                    .class(sx(styles.subbrand))
-                    .children("百合組ホールディングス / CORPORATE SITE / EST. 2026"),
+                  h.div.class(sx(styles.brand)).children(t(locale, "brand")),
+                  h.div.class(sx(styles.subbrand)).children(t(locale, "subbrand")),
                 ),
               h.td.class(sx(styles.seal)).children("YFH"),
             ),
             h.tr.children(
-              h.td
-                .class(sx(styles.ticker))
-                .attr("colspan", "2")
-                .children(
-                  "WE ARE AN INSTITUTION. WE ARE A LIFESTYLE BRAND. WE ARE AN INVESTMENT FUND. WE ARE A MANIFESTO. WE WILL SAVE THE INTERNET.",
-                ),
+              h.td.class(sx(styles.ticker)).attr("colspan", "2").children(t(locale, "ticker")),
             ),
           ),
         ),
@@ -47,23 +44,13 @@ export const Home = Html.component({
           .class(sx(styles.table))
           .children(
             h.tbody.children(
-              h.tr.children(
-                h.th.class(sx(styles.label)).children("ABOUT YUFUGUMI / 私たちについて"),
-              ),
+              h.tr.children(h.th.class(sx(styles.label)).children(t(locale, "aboutSection"))),
               h.tr.children(
                 h.td
                   .class(sx(styles.cell))
                   .children(
-                    h.p
-                      .class(sx(styles.lead))
-                      .children(
-                        "We are an institution. We are a self-organization. We are a lifestyle brand. We are a master-planned community. We are an investment fund. We are an artist's colony. We are a crowdfunded video game. We are an autonomous smart contract. We are an independent record label. We are a community center for the digital village. We are a manifesto. We will save the internet.",
-                      ),
-                    h.p
-                      .class(sx(styles.paragraph))
-                      .children(
-                        "Yufugumi Holdings is an art-industrial planetary conglomerate operating at the boundary between corporation and artwork. We hold positions in attention, infrastructure, and narrative. We are lawyered up. We are whitepilled. We are always online. Nothing we do can be cringe, except when it is, and then we do not care.",
-                      ),
+                    h.p.class(sx(styles.lead)).children(t(locale, "aboutLead")),
+                    h.p.class(sx(styles.paragraph)).children(t(locale, "aboutParagraph")),
                   ),
               ),
             ),
@@ -75,19 +62,13 @@ export const Home = Html.component({
           .class(sx(styles.table))
           .children(
             h.tbody.children(
-              h.tr.children(h.th.class(sx(styles.label)).children("CORPORATE MISSION / 企業使命")),
+              h.tr.children(h.th.class(sx(styles.label)).children(t(locale, "missionSection"))),
               h.tr.children(
                 h.td
                   .class(sx(styles.cell))
                   .children(
-                    h.p
-                      .class(sx(styles.lead))
-                      .children("OUR CORPORATE MISSION IS SAVING THE INTERNET."),
-                    h.p
-                      .class(sx(styles.paragraph))
-                      .children(
-                        "We are building YUFUNET, a social protocol inspired by the original vision of the internet pioneered in the 1970s that the world never got to experience. The new city is the timeline. The chatroom is the contemporary third place. Curation is creative expression. Intellectualism is a group sport. The future of memory and communication is realtime, multiplayer, hypertextual.",
-                      ),
+                    h.p.class(sx(styles.lead)).children(t(locale, "missionLead")),
+                    h.p.class(sx(styles.paragraph)).children(t(locale, "missionParagraph")),
                   ),
               ),
             ),
@@ -99,28 +80,75 @@ export const Home = Html.component({
           .class(sx(styles.table))
           .children(
             h.tbody.children(
+              h.tr.children(h.th.class(sx(styles.label)).children(t(locale, "statusSection"))),
+              h.tr.children(h.td.class(sx(styles.cell)).children(t(locale, "statusBody"))),
+            ),
+          ),
+      ),
+
+      h.section.children(
+        h.table
+          .class(sx(styles.table))
+          .children(
+            h.tbody.children(
               h.tr.children(
-                h.th.class(sx(styles.label)).attr("colspan", "2").children("DIVISIONS / 事業部"),
+                h.th
+                  .class(sx(styles.label))
+                  .attr("colspan", "2")
+                  .children(t(locale, "divisionsSection")),
               ),
               h.tr.children(
-                h.th.class(sx(styles.subhead)).children("MANGA ARCHIVE / 漫画保管庫"),
+                h.th.class(sx(styles.subhead)).children(t(locale, "divisionManga")),
                 h.td
                   .class(sx(styles.cell))
                   .children(
-                    h.a.class(sx(styles.link)).attr("href", "#/manga").children("ENTER ARCHIVE →"),
+                    h.a
+                      .class(sx(styles.link))
+                      .attr("href", AppRoute.print(AppRoute.MangaIndex()))
+                      .children(t(locale, "enterArchive")),
                   ),
               ),
               h.tr.children(
-                h.th.class(sx(styles.subhead)).children("YUFUNET / 百合ネット"),
-                h.td.class(sx(styles.cell)).children("PROTOCOL UNDER CONSTRUCTION"),
+                h.th.class(sx(styles.subhead)).children(t(locale, "divisionAuthority")),
+                h.td
+                  .class(sx(styles.cell))
+                  .children(
+                    h.a
+                      .class(sx(styles.link))
+                      .attr("href", AppRoute.print(AppRoute.Passport()))
+                      .children(t(locale, "applyPassport")),
+                  ),
               ),
               h.tr.children(
-                h.th.class(sx(styles.subhead)).children("CORPORATE LITERATURE / 企業文学"),
-                h.td.class(sx(styles.cell)).children("MANIFESTOS, QUARTERLIES, MEMOS"),
+                h.th.class(sx(styles.subhead)).children(t(locale, "divisionNetwork")),
+                h.td.class(sx(styles.cell)).children(t(locale, "divisionNetwork")),
               ),
               h.tr.children(
-                h.th.class(sx(styles.subhead)).children("IMAGE & IDENTITY / 画像と識別"),
-                h.td.class(sx(styles.cell)).children("INTERNAL USE ONLY"),
+                h.th.class(sx(styles.subhead)).children(t(locale, "divisionExam")),
+                h.td
+                  .class(sx(styles.cell))
+                  .children(
+                    h.a
+                      .class(sx(styles.link))
+                      .attr("href", AppRoute.print(AppRoute.Exam()))
+                      .children(t(locale, "openExam")),
+                  ),
+              ),
+              h.tr.children(
+                h.th.class(sx(styles.subhead)).children(t(locale, "divisionLiterature")),
+                h.td.class(sx(styles.cell)).children(t(locale, "divisionLiteratureBody")),
+              ),
+              h.tr.children(
+                h.th.class(sx(styles.subhead)).children(t(locale, "divisionIdentity")),
+                h.td.class(sx(styles.cell)).children(t(locale, "divisionIdentityBody")),
+              ),
+              h.tr.children(
+                h.th.class(sx(styles.subhead)).children(t(locale, "divisionAcceleration")),
+                h.td.class(sx(styles.cell)).children(t(locale, "accelerationBody")),
+              ),
+              h.tr.children(
+                h.th.class(sx(styles.subhead)).children(t(locale, "divisionHyperstition")),
+                h.td.class(sx(styles.cell)).children(t(locale, "hyperstitionBody")),
               ),
             ),
           ),
@@ -135,19 +163,19 @@ export const Home = Html.component({
                 h.th
                   .class(sx(styles.label))
                   .attr("colspan", "2")
-                  .children("RECENT PUBLICATIONS / 最近の出版物"),
+                  .children(t(locale, "publicationsSection")),
               ),
               h.tr.children(
                 h.th.class(sx(styles.subhead)).children("2026"),
-                h.td.class(sx(styles.cell)).children("EXIT THE TIMELINE / タイムラインからの退場"),
+                h.td.class(sx(styles.cell)).children(t(locale, "publication1")),
               ),
               h.tr.children(
                 h.th.class(sx(styles.subhead)).children("2024"),
-                h.td.class(sx(styles.cell)).children("NOTES ON CORPORATE SPIRITUALITY"),
+                h.td.class(sx(styles.cell)).children(t(locale, "publication2")),
               ),
               h.tr.children(
                 h.th.class(sx(styles.subhead)).children("2021"),
-                h.td.class(sx(styles.cell)).children("A NEW NET ART MANIFESTO"),
+                h.td.class(sx(styles.cell)).children(t(locale, "publication3")),
               ),
             ),
           ),
@@ -159,19 +187,193 @@ export const Home = Html.component({
         .class(sx(styles.table))
         .children(
           h.tbody.children(
-            h.tr.children(
-              h.th.class(sx(styles.label)).children("CONTACT OUR OFFICES / お問い合わせ"),
-            ),
+            h.tr.children(h.th.class(sx(styles.label)).children(t(locale, "contactSection"))),
             h.tr.children(
               h.td
                 .class(sx(styles.cell))
                 .children(
-                  h.p.class(sx(styles.note)).children("CORPORATE@YUFUGUMI.EXAMPLE"),
-                  h.p.class(sx(styles.note)).children("WE ARE ALWAYS ONLINE AND READY TO CHAT."),
+                  h.p.class(sx(styles.note)).children(t(locale, "contactEmail")),
+                  h.p.class(sx(styles.note)).children(t(locale, "contactNote")),
                 ),
             ),
-            h.tr.children(h.td.class(sx(styles.cell)).children("EN / 日本語 / 한국어 / 中文")),
           ),
         ),
-    ),
+    );
+  },
+});
+
+export const ExamDraft = Schema.Struct({
+  q1: Schema.String,
+  q2: Schema.String,
+  q3: Schema.String,
+});
+
+export const ExamMessage = UiSchema.TaggedEnum({
+  Chose: { question: Schema.String, answer: Schema.String },
+  Submitted: {},
+  Graded: { passed: Schema.Boolean },
+  Rejected: { message: Schema.String },
+});
+
+export const GradeExam = Command.make(
+  "GradeExam",
+  { args: { passed: Schema.Boolean } },
+  ({ passed }) => Effect.succeed(ExamMessage.Graded({ passed })),
+);
+
+export const RejectExam = Command.make(
+  "RejectExam",
+  { args: { message: Schema.String } },
+  ({ message }) => Effect.succeed(ExamMessage.Rejected({ message })),
+);
+
+export const Exam = Html.component({
+  name: "Exam",
+  props: Schema.Struct({ locale: Locale }),
+  model: Schema.Struct({
+    q1: Schema.String,
+    q2: Schema.String,
+    q3: Schema.String,
+    result: Schema.NullOr(Schema.Boolean),
+    error: Schema.NullOr(Schema.String),
+  }),
+  message: ExamMessage,
+}).make({
+  init: () => ({ q1: "", q2: "", q3: "", result: null, error: null }),
+  update: {
+    Chose: ($, { question, answer }) => ({ ...$.model, [question]: answer }),
+    Submitted: ($) => {
+      const draft = { q1: $.model.q1, q2: $.model.q2, q3: $.model.q3 };
+      if (!Schema.is(ExamDraft)(draft) || Object.values(draft).some((answer) => answer === "")) {
+        return $.run(RejectExam.make({ message: "incomplete" }));
+      }
+      const score =
+        (draft.q1 === "b" ? 1 : 0) + (draft.q2 === "b" ? 1 : 0) + (draft.q3 === "b" ? 1 : 0);
+      return $.run(GradeExam.make({ passed: score >= 2 }));
+    },
+    Graded: ($, { passed }) => ({ ...$.model, result: passed, error: null }),
+    Rejected: ($, { message }) => ({ ...$.model, result: null, error: message }),
+  },
+  head: ({ props }) => [Head.title(t(props.locale, "examTitle"))],
+  view: (h, model) => {
+    const locale = h.props.locale;
+    return h.main.class(sx(styles.root)).children(
+      h.table
+        .class(sx(styles.table))
+        .children(
+          h.tbody.children(
+            h.tr.children(
+              h.td
+                .class(sx(styles.mastheadCell))
+                .children(
+                  h.div.class(sx(styles.brandSmall)).children(t(locale, "divisionExam")),
+                  h.div.class(sx(styles.subbrand)).children(t(locale, "examTitle")),
+                ),
+              h.td.class(sx(styles.seal)).children("NY"),
+            ),
+          ),
+        ),
+      h.table.class(sx(styles.table)).children(
+        h.tbody.children(
+          h.tr.children(h.th.class(sx(styles.label)).children(t(locale, "examTitle"))),
+          h.tr.children(
+            h.th.class(sx(styles.subhead)).children(t(locale, "q1")),
+            h.td.class(sx(styles.cell)).children(
+              h.div.class(sx(styles.controls)).children(
+                h.button
+                  .class(sx(styles.button))
+                  .on("click", ExamMessage.Chose({ question: "q1", answer: "a" }))
+                  .children(t(locale, "q1a")),
+                h.button
+                  .class(sx(styles.button))
+                  .on("click", ExamMessage.Chose({ question: "q1", answer: "b" }))
+                  .children(t(locale, "q1b")),
+                h.button
+                  .class(sx(styles.button))
+                  .on("click", ExamMessage.Chose({ question: "q1", answer: "c" }))
+                  .children(t(locale, "q1c")),
+              ),
+            ),
+          ),
+          h.tr.children(
+            h.th.class(sx(styles.subhead)).children(t(locale, "q2")),
+            h.td.class(sx(styles.cell)).children(
+              h.div.class(sx(styles.controls)).children(
+                h.button
+                  .class(sx(styles.button))
+                  .on("click", ExamMessage.Chose({ question: "q2", answer: "a" }))
+                  .children(t(locale, "q2a")),
+                h.button
+                  .class(sx(styles.button))
+                  .on("click", ExamMessage.Chose({ question: "q2", answer: "b" }))
+                  .children(t(locale, "q2b")),
+                h.button
+                  .class(sx(styles.button))
+                  .on("click", ExamMessage.Chose({ question: "q2", answer: "c" }))
+                  .children(t(locale, "q2c")),
+              ),
+            ),
+          ),
+          h.tr.children(
+            h.th.class(sx(styles.subhead)).children(t(locale, "q3")),
+            h.td.class(sx(styles.cell)).children(
+              h.div.class(sx(styles.controls)).children(
+                h.button
+                  .class(sx(styles.button))
+                  .on("click", ExamMessage.Chose({ question: "q3", answer: "a" }))
+                  .children(t(locale, "q3a")),
+                h.button
+                  .class(sx(styles.button))
+                  .on("click", ExamMessage.Chose({ question: "q3", answer: "b" }))
+                  .children(t(locale, "q3b")),
+                h.button
+                  .class(sx(styles.button))
+                  .on("click", ExamMessage.Chose({ question: "q3", answer: "c" }))
+                  .children(t(locale, "q3c")),
+              ),
+            ),
+          ),
+          h.tr.children(
+            h.td
+              .class(sx(styles.cell))
+              .attr("colspan", "2")
+              .children(
+                h.button
+                  .class(sx(styles.button))
+                  .on("click", ExamMessage.Submitted())
+                  .children(t(locale, "submitExam")),
+              ),
+          ),
+          model.result !== null &&
+            h.tr.children(
+              h.td
+                .class(sx(styles.cell))
+                .attr("colspan", "2")
+                .children(t(locale, model.result ? "admitted" : "notAdmitted")),
+            ),
+          model.error !== null &&
+            h.tr.children(
+              h.td.class(sx(styles.cell)).attr("colspan", "2").children(t(locale, "examRejected")),
+            ),
+        ),
+      ),
+      h.table
+        .class(sx(styles.table))
+        .children(
+          h.tbody.children(
+            h.tr.children(
+              h.th.class(sx(styles.subhead)).children(t(locale, "divisionAuthority")),
+              h.td
+                .class(sx(styles.cell))
+                .children(
+                  h.a
+                    .class(sx(styles.link))
+                    .attr("href", AppRoute.print(AppRoute.Passport()))
+                    .children(t(locale, "applyPassport")),
+                ),
+            ),
+          ),
+        ),
+    );
+  },
 });
