@@ -29,7 +29,7 @@ export const Home = Html.component({
                   h.div.class(sx(styles.brand)).children(t(locale, "brand")),
                   h.div.class(sx(styles.subbrand)).children(t(locale, "subbrand")),
                 ),
-              h.td.class(sx(styles.seal)).children("YFH"),
+              h.td.class(sx(styles.seal)).children("○□△"),
             ),
             h.tr.children(
               h.td.class(sx(styles.ticker)).attr("colspan", "2").children(t(locale, "ticker")),
@@ -82,6 +82,17 @@ export const Home = Html.component({
             h.tbody.children(
               h.tr.children(h.th.class(sx(styles.label)).children(t(locale, "statusSection"))),
               h.tr.children(h.td.class(sx(styles.cell)).children(t(locale, "statusBody"))),
+            ),
+          ),
+      ),
+
+      h.section.children(
+        h.table
+          .class(sx(styles.table))
+          .children(
+            h.tbody.children(
+              h.tr.children(h.th.class(sx(styles.label)).children(t(locale, "simulacraSection"))),
+              h.tr.children(h.td.class(sx(styles.cell)).children(t(locale, "simulacraBody"))),
             ),
           ),
       ),
@@ -269,7 +280,7 @@ export const Exam = Html.component({
                   h.div.class(sx(styles.brandSmall)).children(t(locale, "divisionExam")),
                   h.div.class(sx(styles.subbrand)).children(t(locale, "examTitle")),
                 ),
-              h.td.class(sx(styles.seal)).children("NY"),
+              h.td.class(sx(styles.seal)).children("△"),
             ),
           ),
         ),

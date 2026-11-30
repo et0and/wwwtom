@@ -96,7 +96,7 @@ export const MangaReader = Html.component({
                 h.div.class(sx(styles.brandSmall)).children(t(locale, "reader")),
                 h.div.class(sx(styles.subbrand)).children(t(locale, "pageViewer")),
               ),
-            h.td.class(sx(styles.seal)).children("RD"),
+            h.td.class(sx(styles.seal)).children("○"),
           ),
           h.tr.children(
             h.td
