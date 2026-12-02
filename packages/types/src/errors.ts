@@ -4,20 +4,20 @@ const messageFields = { message: Schema.String };
 
 const messageCauseFields = {
   message: Schema.String,
-  cause: Schema.optional(Schema.Unknown),
+  cause: Schema.optional(Schema.Defect()),
 };
 
 export class ImageError extends Schema.TaggedError<ImageError>()("ImageError", {
   status: Schema.Finite,
   message: Schema.String,
-  cause: Schema.optional(Schema.Unknown),
+  cause: Schema.optional(Schema.Defect()),
 }) {}
 
 export class CmsError extends Schema.TaggedError<CmsError>()("CmsError", {
   message: Schema.String,
   status: Schema.Finite,
   operation: Schema.String,
-  cause: Schema.optional(Schema.Unknown),
+  cause: Schema.optional(Schema.Defect()),
 }) {}
 
 export class ArenaConfigError extends Schema.TaggedError<ArenaConfigError>()("ArenaConfigError", {
@@ -29,7 +29,7 @@ export class SearchError extends Schema.TaggedError<SearchError>()("SearchError"
 export class HttpError extends Schema.TaggedError<HttpError>()("HttpError", {
   message: Schema.String,
   status: Schema.Finite,
-  cause: Schema.optional(Schema.Unknown),
+  cause: Schema.optional(Schema.Defect()),
 }) {}
 
 export class DatabaseConnectionError extends Schema.TaggedError<DatabaseConnectionError>()(
@@ -42,7 +42,7 @@ export class StoredProcedureError extends Schema.TaggedError<StoredProcedureErro
   {
     procedure: Schema.String,
     message: Schema.String,
-    cause: Schema.optional(Schema.Unknown),
+    cause: Schema.optional(Schema.Defect()),
   },
 ) {}
 
@@ -51,7 +51,7 @@ export class GuestbookValidationError extends Schema.TaggedError<GuestbookValida
   {
     message: Schema.String,
     field: Schema.optional(Schema.String),
-    cause: Schema.optional(Schema.Unknown),
+    cause: Schema.optional(Schema.Defect()),
   },
 ) {}
 
@@ -70,7 +70,7 @@ export class OAuthSessionError extends Schema.TaggedError<OAuthSessionError>()(
   {
     message: Schema.String,
     sessionToken: Schema.optional(Schema.String),
-    cause: Schema.optional(Schema.Unknown),
+    cause: Schema.optional(Schema.Defect()),
   },
 ) {}
 
@@ -121,7 +121,7 @@ export class InfrastructureConfigError extends Schema.TaggedError<Infrastructure
   {
     variable: Schema.String,
     message: Schema.String,
-    cause: Schema.optional(Schema.Unknown),
+    cause: Schema.optional(Schema.Defect()),
   },
 ) {}
 
@@ -153,7 +153,7 @@ export class RunnerError extends Schema.TaggedError<RunnerError>()(
 export class GitHubApiError extends Schema.TaggedError<GitHubApiError>()("GitHubApiError", {
   message: Schema.String,
   status: Schema.optional(Schema.Finite),
-  cause: Schema.optional(Schema.Unknown),
+  cause: Schema.optional(Schema.Defect()),
 }) {}
 
 export class TurboCacheError extends Schema.TaggedError<TurboCacheError>()(
@@ -166,7 +166,7 @@ export class WorkflowInvalidError extends Schema.TaggedError<WorkflowInvalidErro
   {
     path: Schema.String,
     message: Schema.String,
-    cause: Schema.optional(Schema.Unknown),
+    cause: Schema.optional(Schema.Defect()),
   },
 ) {}
 

@@ -160,6 +160,11 @@ export const closeDb = (connectionString: string): Effect.Effect<void, DatabaseC
  * transient failures (exponential backoff); statement failures map to the
  * contract error and fail fast — constraint violations are not retried.
  */
+const isRetryablePostgresContention = (cause: unknown): boolean => {
+  const code = (cause as { code?: unknown } | null)?.code;
+  return code === "40001" || code === "40P01" || code === 40001;
+};
+
 const query =
   (connectionString: string) =>
   <A, E extends DbFailure>(
@@ -175,15 +180,28 @@ const query =
         }),
         Effect.mapError(toError),
       );
-      return yield* Effect.tryPromise({ try: () => build(db), catch: toError });
-    }).pipe(Effect.withSpan(`db.${label}`));
+      return yield* Effect.tryPromise({ try: () => build(db), catch: toError }).pipe(
+        Effect.retry({
+          while: (error) => {
+            const cause = (error as { cause?: unknown })?.cause ?? error;
+            return isRetryablePostgresContention(cause);
+          },
+          schedule: retryPolicy,
+        }),
+      );
+    }).pipe(
+      Effect.tapError((error) =>
+        Effect.logError(`DatabaseService db query failed`).pipe(
+          Effect.annotateLogs({ service: "DatabaseService", operation: label, message: String(error) }),
+        ),
+      ),
+      Effect.withSpan(`db.${label}`),
+    );
 
 export class DatabaseService extends Context.Service<DatabaseService, DatabaseServiceContract>()(
   "DatabaseService",
-) {
-  static readonly Default = Layer.effect(
-    DatabaseService,
-    Effect.gen(function* () {
+  {
+    make: Effect.gen(function* () {
       const config = yield* AppConfig;
       const connectionString = Redacted.value(config.databaseUrl);
 
@@ -441,5 +459,8 @@ export class DatabaseService extends Context.Service<DatabaseService, DatabaseSe
         }).pipe(Effect.withSpan("DatabaseService.cleanupExpiredSessions")),
       };
     }),
-  );
+  },
+) {
+  static readonly layer = Layer.effect(this, this.make);
+  static readonly Default = this.layer;
 }

@@ -307,6 +307,46 @@ export const readCloudflareEnv = async (env: CloudflareEnv): Promise<ResolvedClo
 
 export class AppConfig extends Context.Service<AppConfig, AppConfigContract>()("AppConfig") {}
 
+/**
+ * Typed, resolved Cloudflare env as an Effect service. Construction resolves
+ * the Secrets Store bundle (TOM_SECRETS) and validates, so a misconfigured
+ * worker fails at layer build rather than mid-request. Mirrors maple's
+ * `Env` service pattern.
+ */
+export class Env extends Context.Service<Env, ResolvedCloudflareEnv>()("@tom/utils/Env") {
+  static readonly make = (raw: CloudflareEnv) =>
+    Effect.tryPromise({
+      try: () => readCloudflareEnv(raw),
+      catch: (cause) => cause,
+    });
+
+  static readonly layer = (raw: CloudflareEnv) => Layer.effect(Env, Env.make(raw));
+}
+
+/**
+ * Binding port for the CMS D1 database. Services depend on this tag instead
+ * of reading `env.CMS_D1` directly, so tests can provide a fake and hosts
+ * without the binding degrade gracefully via `Effect.serviceOption`.
+ * Mirrors maple's binding-port pattern (packages/backend/src/platform/bindings.ts).
+ */
+export class CmsD1BindingPort extends Context.Service<CmsD1BindingPort, CmsD1Binding>()(
+  "@tom/utils/CmsD1BindingPort",
+) {
+  static readonly layer = (raw: CloudflareEnv) =>
+    raw.CMS_D1
+      ? Layer.succeed(CmsD1BindingPort, raw.CMS_D1)
+      : Layer.empty;
+}
+
+export class CmsR2BindingPort extends Context.Service<CmsR2BindingPort, CmsR2Binding>()(
+  "@tom/utils/CmsR2BindingPort",
+) {
+  static readonly layer = (raw: CloudflareEnv) =>
+    raw.CMS_MEDIA
+      ? Layer.succeed(CmsR2BindingPort, raw.CMS_MEDIA)
+      : Layer.empty;
+}
+
 export type PartialCloudflareEnv = {
   [K in keyof CloudflareEnv]?: CloudflareEnv[K] | undefined;
 };
