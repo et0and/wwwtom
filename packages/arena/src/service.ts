@@ -26,5 +26,4 @@ export class ArenaService extends Context.Service<ArenaService, ArenaServiceCont
   },
 ) {
   static readonly layer = Layer.effect(this, this.make);
-  static readonly Default = this.layer;
 }

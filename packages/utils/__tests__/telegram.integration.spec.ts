@@ -16,7 +16,7 @@ const createConfigLayer = (botToken: string, chat: string) =>
   });
 
 const createLayer = (botToken: string, chat: string) =>
-  Layer.provideMerge(TelegramService.Default, createConfigLayer(botToken, chat));
+  Layer.provideMerge(TelegramService.layer, createConfigLayer(botToken, chat));
 
 const runTestResult = <A, E>(
   effect: Effect.Effect<A, E, TelegramService>,

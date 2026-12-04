@@ -27,7 +27,7 @@ const createTelegramLayer = (env: CloudflareEnv) => {
     TELEGRAM_BOT_TOKEN: env.TELEGRAM_BOT_TOKEN,
     TELEGRAM_CHAT_ID: env.TELEGRAM_CHAT_ID,
   });
-  return Layer.provide(TelegramService.Default, configLayer);
+  return Layer.provide(TelegramService.layer, configLayer);
 };
 
 export const sendErrorAlert = (

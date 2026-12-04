@@ -24,7 +24,7 @@ const createServiceLayer = <S, E, R>(
 };
 
 export const createDbLayer = (env: CloudflareEnv) =>
-  createServiceLayer(env, DatabaseService.Default);
+  createServiceLayer(env, DatabaseService.layer);
 
 /**
  * Randomness bound to the Worker's Web Crypto. `layerWebCrypto` reads

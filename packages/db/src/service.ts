@@ -459,5 +459,4 @@ export class DatabaseService extends Context.Service<DatabaseService, DatabaseSe
   },
 ) {
   static readonly layer = Layer.effect(this, this.make);
-  static readonly Default = this.layer;
 }

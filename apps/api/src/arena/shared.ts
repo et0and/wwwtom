@@ -40,7 +40,7 @@ const createServiceLayer = <S, E, R>(
   >;
 };
 
-const createArenaLayer = (env: CloudflareEnv) => createServiceLayer(env, ArenaService.Default);
+const createArenaLayer = (env: CloudflareEnv) => createServiceLayer(env, ArenaService.layer);
 
 export const ChannelSlugParamsSchema = Schema.toStandardSchemaV1(
   Schema.Struct({ slug: Schema.String }),

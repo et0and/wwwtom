@@ -167,5 +167,4 @@ export class TelegramService extends Context.Service<TelegramService, TelegramSe
   },
 ) {
   static readonly layer = Layer.effect(this, this.make);
-  static readonly Default = this.layer;
 }
