@@ -1,4 +1,4 @@
-import { Effect, Option, Predicate, Schema } from "effect";
+import { Effect, Layer, Option, Predicate, Schema } from "effect";
 import { CmsPagingSchema, CmsRestoreInputSchema } from "@tom/schemas/cms";
 import type { CmsListResponse, CmsPaging, CmsStatusFilter } from "@tom/schemas/cms";
 import { CmsError } from "@tom/types/errors";
@@ -107,6 +107,7 @@ export const requireCmsD1 = (env: CloudflareEnv): Effect.Effect<CmsD1Binding, Cm
       return requireBinding(binding, "CMS storage not configured", "require_cms_d1");
     }),
   );
+
 /** Fail closed when the CMS media bucket binding is missing. */
 export const requireCmsR2 = (env: CloudflareEnv): Effect.Effect<CmsR2Binding, CmsError> =>
   Effect.serviceOption(CmsR2BindingPort).pipe(
@@ -179,8 +180,17 @@ export const optionalSession = (
 /** Run a CMS effect with request logging. CmsError failures reject and the
  * worker onError hook maps them to RFC 9457 problem responses, so route
  * return types stay precise for treaty clients. */
-export const runCms = <A>(effect: Effect.Effect<A, CmsError>, request: Request): Promise<A> =>
-  runEffect(effect, logContextFromRequest(request, "tom-api"));
+export const runCms = <A>(effect: Effect.Effect<A, CmsError>, request: Request): Promise<A> => {
+  const env = getRequestEnv(request);
+  return runEffect(
+    effect.pipe(
+      Effect.provide(
+        Layer.mergeAll(CmsD1BindingPort.layer(env), CmsR2BindingPort.layer(env)),
+      ),
+    ),
+    logContextFromRequest(request, "tom-api"),
+  );
+};
 
 /** Run a CMS read needing D1 with request logging. */
 export const withCms = <A>(
@@ -355,8 +365,17 @@ export const withWorksAuthor = <A>(
     return yield* withAuthor(request, use);
   });
 
-export const runWrite = <A>(request: Request, effect: Effect.Effect<A, CmsError>): Promise<A> =>
-  runEffect(effect, logContextFromRequest(request, "tom-api"));
+export const runWrite = <A>(request: Request, effect: Effect.Effect<A, CmsError>): Promise<A> => {
+  const env = getRequestEnv(request);
+  return runEffect(
+    effect.pipe(
+      Effect.provide(
+        Layer.mergeAll(CmsD1BindingPort.layer(env), CmsR2BindingPort.layer(env)),
+      ),
+    ),
+    logContextFromRequest(request, "tom-api"),
+  );
+};
 
 export { decodeRestoreInput };
 

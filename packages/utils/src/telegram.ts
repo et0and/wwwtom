@@ -71,10 +71,8 @@ const formatErrorMessage = (
 
 export class TelegramService extends Context.Service<TelegramService, TelegramServiceContract>()(
   "TelegramService",
-) {
-  static readonly Default = Layer.effect(
-    TelegramService,
-    Effect.gen(function* () {
+  {
+    make: Effect.gen(function* () {
       const config = yield* AppConfig;
 
       if (!config.telegramBotToken || !config.telegramChatId) {
@@ -166,5 +164,8 @@ export class TelegramService extends Context.Service<TelegramService, TelegramSe
       };
       return service;
     }),
-  );
+  },
+) {
+  static readonly layer = Layer.effect(this, this.make);
+  static readonly Default = this.layer;
 }
