@@ -1,7 +1,7 @@
 import { Effect, Layer, Schema } from "effect";
 import { TomWorkMessage } from "@tom/schemas/queue";
 import type { TelegramError } from "@tom/types/errors";
-import { makeAppConfigLayer, readCloudflareEnv, type CloudflareEnv } from "@tom/utils/config";
+import { Env, makeAppConfigLayer, type CloudflareEnv } from "@tom/utils/config";
 import {
   logLevelFromEnv,
   otelConfigFromResolvedEnv,
@@ -70,7 +70,7 @@ const telegramLayer = (env: CloudflareEnv) => {
  * (tom-work-queue-dlq).
  */
 export const queueHandler = async (batch: MessageBatch, env: CloudflareEnv): Promise<void> => {
-  const resolved = await readCloudflareEnv(env);
+  const resolved = await Effect.runPromise(Env.make(env));
   const otel = otelConfigFromResolvedEnv(resolved);
   const context: LogContext = {
     serviceName: "tom-api",

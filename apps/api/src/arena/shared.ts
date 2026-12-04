@@ -16,8 +16,8 @@ import { retryPolicy } from "@tom/utils/retry";
 import {
   type AppConfig,
   type CloudflareEnv,
+  Env,
   makeAppConfigLayer,
-  readCloudflareEnv,
   tenantFromValue,
 } from "@tom/utils/config";
 import { getRequestEnv, logContextFromRequest, runEffect } from "@tom/utils/worker";
@@ -126,7 +126,7 @@ export const runArena = <T>(
   mode: "auth" | "public" = "auth",
 ): Promise<T> =>
   runEffect(
-    Effect.tryPromise(() => readCloudflareEnv(getRequestEnv(request))).pipe(
+    Env.make(getRequestEnv(request)).pipe(
       Effect.flatMap((resolved) =>
         arenaOperation(operation, mode).pipe(Effect.provide(createArenaLayer(resolved))),
       ),

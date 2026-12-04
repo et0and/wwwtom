@@ -2,7 +2,7 @@ import { Elysia } from "elysia";
 import { Effect } from "effect";
 import { CmsError } from "@tom/types/errors";
 import { HttpStatus } from "@tom/constants/http";
-import { readCloudflareEnv } from "@tom/utils/config";
+import { Env } from "@tom/utils/config";
 import { getRequestEnv, logContextFromRequest, runEffect } from "@tom/utils/worker";
 import { createAuthFromEnv } from "./operations";
 
@@ -14,16 +14,17 @@ import { createAuthFromEnv } from "./operations";
  */
 export const handleAuthRoute = new Elysia().all("/auth/*", ({ request }) =>
   runEffect(
-    Effect.tryPromise({
-      try: () => readCloudflareEnv(getRequestEnv(request)),
-      catch: (cause) =>
-        new CmsError({
-          message: "Failed to load configuration",
-          status: HttpStatus.InternalServerError,
-          operation: "auth_config",
-          cause,
-        }),
-    }).pipe(
+    Env.make(getRequestEnv(request)).pipe(
+      Effect.mapError(
+        (cause) =>
+          new CmsError({
+            message: "Failed to load configuration",
+            status: HttpStatus.InternalServerError,
+            operation: "auth_config",
+            cause,
+          }),
+      ),
+    ).pipe(
       Effect.flatMap((env) => createAuthFromEnv(env)),
       Effect.flatMap((auth) =>
         Effect.tryPromise({
