@@ -1,7 +1,7 @@
 import type { SecureRandom } from "effect/crypto";
 import { Effect, Layer, Match, Schema } from "effect";
 import { DatabaseService, type GuestbookEntry } from "@tom/db/service";
-import { makeTomQueueLayer, TomQueueService } from "@tom/utils/queue";
+import { TomQueueService } from "@tom/utils/queue";
 import { HttpStatus } from "@tom/constants/http";
 import { Env, type CloudflareEnv } from "@tom/utils/config";
 import type { LogContext } from "@tom/utils/logging";
@@ -96,7 +96,7 @@ export const runGuestbook = <T>(
           // No-op binding wrapper for routes that never send, and enables
           // the sign route's best-effort enqueue without blocking the reply.
           Effect.provide(
-            Layer.mergeAll(createDbLayer(resolved), makeTomQueueLayer(resolved), cryptoLayer),
+            Layer.mergeAll(createDbLayer(resolved), TomQueueService.layer(resolved), cryptoLayer),
           ),
         ),
       ),

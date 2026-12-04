@@ -10,7 +10,14 @@ export interface TomQueueServiceContract {
 
 export class TomQueueService extends Context.Service<TomQueueService, TomQueueServiceContract>()(
   "TomQueueService",
-) {}
+) {
+  static readonly layer = (env: CloudflareEnv): Layer.Layer<TomQueueService> =>
+    Layer.succeed(TomQueueService, {
+      send: Effect.fn("TomQueueService.send")((message: TomWorkMessageEncoded) =>
+        sendToQueue(env, (queue) => queue.send(message)),
+      ),
+    });
+}
 
 const resolveQueue = (
   env: CloudflareEnv,
@@ -38,15 +45,4 @@ const sendToQueue = (
     ),
   );
 
-/**
- * Build the queue service from a request's env. Bindings are per-request in
- * the Elysia workers (see `attachRequestEnv`/`getRequestEnv`), so construct
- * this layer in a handler and provide it around the effect that uses
- * {@link TomQueueService}.
- */
-export const makeTomQueueLayer = (env: CloudflareEnv): Layer.Layer<TomQueueService> =>
-  Layer.succeed(TomQueueService, {
-    send: Effect.fn("TomQueueService.send")((message: TomWorkMessageEncoded) =>
-      sendToQueue(env, (queue) => queue.send(message)),
-    ),
-  });
+

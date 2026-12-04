@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { Effect, Schema } from "effect";
 import { TomWorkMessage } from "@tom/schemas/queue";
-import { makeTomQueueLayer, TomQueueService } from "../src/queue";
+import { TomQueueService } from "../src/queue";
 import type { CloudflareEnv } from "../src/config";
 
 const guestbookSignBody = {
@@ -58,7 +58,7 @@ describe("TomQueueService", () => {
       Effect.gen(function* () {
         const queue = yield* TomQueueService;
         yield* queue.send(guestbookSignBody);
-      }).pipe(Effect.provide(makeTomQueueLayer(env))),
+      }).pipe(Effect.provide(TomQueueService.layer(env))),
     );
 
     expect(send).toHaveBeenCalledOnce();
@@ -74,7 +74,7 @@ describe("TomQueueService", () => {
         Effect.gen(function* () {
           const queue = yield* TomQueueService;
           yield* queue.send(guestbookSignBody);
-        }).pipe(Effect.provide(makeTomQueueLayer({}))),
+        }).pipe(Effect.provide(TomQueueService.layer({}))),
         {
           onFailure: (error) => ({ tag: "error" as const, error }),
           onSuccess: (value) => ({ tag: "success" as const, value }),
@@ -99,7 +99,7 @@ describe("TomQueueService", () => {
         Effect.gen(function* () {
           const queue = yield* TomQueueService;
           yield* queue.send(guestbookSignBody);
-        }).pipe(Effect.provide(makeTomQueueLayer(env))),
+        }).pipe(Effect.provide(TomQueueService.layer(env))),
         {
           onFailure: (error) => ({ tag: "error" as const, error }),
           onSuccess: (value) => ({ tag: "success" as const, value }),
