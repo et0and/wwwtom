@@ -24,7 +24,6 @@ export const handleAuthRoute = new Elysia().all("/auth/*", ({ request }) =>
             cause,
           }),
       ),
-    ).pipe(
       Effect.flatMap((env) => createAuthFromEnv(env)),
       Effect.flatMap((auth) =>
         Effect.tryPromise({

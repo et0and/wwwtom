@@ -189,7 +189,11 @@ const query =
     }).pipe(
       Effect.tapError((error) =>
         Effect.logError(`DatabaseService db query failed`).pipe(
-          Effect.annotateLogs({ service: "DatabaseService", operation: label, message: String(error) }),
+          Effect.annotateLogs({
+            service: "DatabaseService",
+            operation: label,
+            message: String(error),
+          }),
         ),
       ),
       Effect.withSpan(`db.${label}`),

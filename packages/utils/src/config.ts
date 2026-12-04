@@ -333,18 +333,14 @@ export class CmsD1BindingPort extends Context.Service<CmsD1BindingPort, CmsD1Bin
   "@tom/utils/CmsD1BindingPort",
 ) {
   static readonly layer = (raw: CloudflareEnv) =>
-    raw.CMS_D1
-      ? Layer.succeed(CmsD1BindingPort, raw.CMS_D1)
-      : Layer.empty;
+    raw.CMS_D1 ? Layer.succeed(CmsD1BindingPort, raw.CMS_D1) : Layer.empty;
 }
 
 export class CmsR2BindingPort extends Context.Service<CmsR2BindingPort, CmsR2Binding>()(
   "@tom/utils/CmsR2BindingPort",
 ) {
   static readonly layer = (raw: CloudflareEnv) =>
-    raw.CMS_MEDIA
-      ? Layer.succeed(CmsR2BindingPort, raw.CMS_MEDIA)
-      : Layer.empty;
+    raw.CMS_MEDIA ? Layer.succeed(CmsR2BindingPort, raw.CMS_MEDIA) : Layer.empty;
 }
 
 export type WorkQueueBinding = NonNullable<CloudflareEnv["WORK_QUEUE"]>;
@@ -353,9 +349,7 @@ export class WorkQueueBindingPort extends Context.Service<WorkQueueBindingPort, 
   "@tom/utils/WorkQueueBindingPort",
 ) {
   static readonly layer = (raw: CloudflareEnv) =>
-    raw.WORK_QUEUE
-      ? Layer.succeed(WorkQueueBindingPort, raw.WORK_QUEUE)
-      : Layer.empty;
+    raw.WORK_QUEUE ? Layer.succeed(WorkQueueBindingPort, raw.WORK_QUEUE) : Layer.empty;
 }
 
 export type PartialCloudflareEnv = {

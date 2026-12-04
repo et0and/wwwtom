@@ -16,9 +16,11 @@ const sharedBundle = {
 };
 
 const resolveEnv = (env: CloudflareEnv) =>
-  Effect.runPromise(Effect.gen(function* () {
-    return yield* Env;
-  }).pipe(Effect.provide(Env.layer(env))));
+  Effect.runPromise(
+    Effect.gen(function* () {
+      return yield* Env;
+    }).pipe(Effect.provide(Env.layer(env))),
+  );
 
 describe("Env tenant secrets", () => {
   it("resolves Sophie bundle keys for the Sophie tenant", async () => {
@@ -123,9 +125,9 @@ describe("Env tenant secrets", () => {
   });
 
   it("throws SecretsError when TOM_SECRETS is not valid JSON", async () => {
-    await expect(
-      readCloudflareEnv({ TOM_SECRETS: { get: async () => "not-json" } }),
-    ).rejects.toThrow(SecretsError);
+    await expect(resolveEnv({ TOM_SECRETS: { get: async () => "not-json" } })).rejects.toThrow(
+      SecretsError,
+    );
   });
 
   it("drops unknown keys from the TOM_SECRETS bundle", async () => {

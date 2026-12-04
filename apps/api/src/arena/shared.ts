@@ -1,4 +1,4 @@
-import { Effect, Layer, Schema } from "effect";
+import { Effect, Layer, Predicate, Schema } from "effect";
 import {
   getEntry,
   listEntries,
@@ -134,7 +134,7 @@ export const runArena = <T>(
         Schema.is(HttpError)(error)
           ? error
           : new HttpError({
-              message: error.message,
+              message: Predicate.isError(error) ? error.message : "Arena request failed",
               status: HttpStatus.InternalServerError,
               cause: error,
             }),

@@ -26,7 +26,9 @@ const resolveQueue = (
     Effect.flatMap((option) => {
       const queue = Option.isSome(option) ? option.value : env.WORK_QUEUE;
       if (!queue) {
-        return Effect.fail(new QueueError({ message: "WORK_QUEUE binding missing from worker env" }));
+        return Effect.fail(
+          new QueueError({ message: "WORK_QUEUE binding missing from worker env" }),
+        );
       }
       return Effect.succeed(queue);
     }),
@@ -44,5 +46,3 @@ const sendToQueue = (
       }),
     ),
   );
-
-

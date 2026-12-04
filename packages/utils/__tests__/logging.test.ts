@@ -189,9 +189,11 @@ describe("otelConfigFromResolvedEnv", () => {
 });
 
 const resolveEnv = (env: any) =>
-  Effect.runPromise(Effect.gen(function* () {
-    return yield* Env;
-  }).pipe(Effect.provide(Env.layer(env))));
+  Effect.runPromise(
+    Effect.gen(function* () {
+      return yield* Env;
+    }).pipe(Effect.provide(Env.layer(env))),
+  );
 
 describe("Env", () => {
   it("resolves the AXIOM_TOKEN Secrets Store binding to its value", async () => {

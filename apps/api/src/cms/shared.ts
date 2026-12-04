@@ -100,22 +100,30 @@ const requireBinding = <B>(
   );
 
 /** Fail closed when the CMS D1 binding is missing. */
-export const requireCmsD1 = (env: CloudflareEnv): Effect.Effect<CmsD1Binding, CmsError> =>
-  Effect.serviceOption(CmsD1BindingPort).pipe(
-    Effect.flatMap((option) => {
-      const binding = Option.isSome(option) ? option.value : env.CMS_D1;
-      return requireBinding(binding, "CMS storage not configured", "require_cms_d1");
-    }),
-  );
+export const requireCmsD1: Effect.Effect<CmsD1Binding, CmsError> = Effect.serviceOption(
+  CmsD1BindingPort,
+).pipe(
+  Effect.flatMap((option) =>
+    requireBinding(
+      Option.isSome(option) ? option.value : undefined,
+      "CMS storage not configured",
+      "require_cms_d1",
+    ),
+  ),
+);
 
 /** Fail closed when the CMS media bucket binding is missing. */
-export const requireCmsR2 = (env: CloudflareEnv): Effect.Effect<CmsR2Binding, CmsError> =>
-  Effect.serviceOption(CmsR2BindingPort).pipe(
-    Effect.flatMap((option) => {
-      const binding = Option.isSome(option) ? option.value : env.CMS_MEDIA;
-      return requireBinding(binding, "CMS media storage not configured", "require_cms_r2");
-    }),
-  );
+export const requireCmsR2: Effect.Effect<CmsR2Binding, CmsError> = Effect.serviceOption(
+  CmsR2BindingPort,
+).pipe(
+  Effect.flatMap((option) =>
+    requireBinding(
+      Option.isSome(option) ? option.value : undefined,
+      "CMS media storage not configured",
+      "require_cms_r2",
+    ),
+  ),
+);
 
 /**
  * Worker Cache API for hot media bytes. Edge CDN caching covers
@@ -184,9 +192,7 @@ export const runCms = <A>(effect: Effect.Effect<A, CmsError>, request: Request):
   const env = getRequestEnv(request);
   return runEffect(
     effect.pipe(
-      Effect.provide(
-        Layer.mergeAll(CmsD1BindingPort.layer(env), CmsR2BindingPort.layer(env)),
-      ),
+      Effect.provide(Layer.mergeAll(CmsD1BindingPort.layer(env), CmsR2BindingPort.layer(env))),
     ),
     logContextFromRequest(request, "tom-api"),
   );
@@ -196,16 +202,14 @@ export const runCms = <A>(effect: Effect.Effect<A, CmsError>, request: Request):
 export const withCms = <A>(
   request: Request,
   use: (db: CmsD1Binding) => Effect.Effect<A, CmsError>,
-): Promise<A> => {
-  const env = getRequestEnv(request);
-  return runCms(
+): Promise<A> =>
+  runCms(
     Effect.gen(function* () {
-      const db = yield* requireCmsD1(env);
+      const db = yield* requireCmsD1;
       return yield* use(db);
     }),
     request,
   );
-};
 
 /**
  * List status for the caller: a verified session (author) gets the
@@ -249,7 +253,7 @@ export const runListQuery = <T, Q>(
   const env = getRequestEnv(request);
   return runCms(
     Effect.gen(function* () {
-      const db = yield* requireCmsD1(env);
+      const db = yield* requireCmsD1;
       const paging = yield* decodePagingQuery(query, operation);
       if (
         !allowCategory &&
@@ -284,8 +288,8 @@ export type AuthorContext = {
 export const requireAuthor = (request: Request): Effect.Effect<AuthorContext, CmsError> =>
   Effect.gen(function* () {
     const env = yield* Env;
-    const db = yield* requireCmsD1(env);
-    const r2 = yield* requireCmsR2(env);
+    const db = yield* requireCmsD1;
+    const r2 = yield* requireCmsR2;
     const auth = yield* createAuthFromEnv(env);
     const author = yield* requireSession(auth, request.headers);
     // Sessions outlive allowlist edits: re-check membership on every
@@ -369,9 +373,7 @@ export const runWrite = <A>(request: Request, effect: Effect.Effect<A, CmsError>
   const env = getRequestEnv(request);
   return runEffect(
     effect.pipe(
-      Effect.provide(
-        Layer.mergeAll(CmsD1BindingPort.layer(env), CmsR2BindingPort.layer(env)),
-      ),
+      Effect.provide(Layer.mergeAll(CmsD1BindingPort.layer(env), CmsR2BindingPort.layer(env))),
     ),
     logContextFromRequest(request, "tom-api"),
   );
