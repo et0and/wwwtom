@@ -9,7 +9,7 @@ import { CmsD1BindingPort, CmsR2BindingPort, Env, tenantFromValue } from "@tom/u
 import { hasSessionCredential } from "@tom/utils/session";
 import { workerCache } from "@tom/utils/http";
 import { getRequestEnv, logContextFromRequest, runEffect } from "@tom/utils/worker";
-import { describeCause } from "@tom/utils/cause";
+
 import { toOpenApiSchema } from "../openapi";
 import { isAdminEmail, parseAdminEmails } from "@tom/utils/auth";
 import { createAuthFromEnv, requireSession } from "../auth/operations";
@@ -178,7 +178,7 @@ export const optionalSession = (
   }).pipe(
     Effect.tapError((cause) =>
       Effect.logWarning("CMS read auth unavailable; serving published-only", {
-        cause: describeCause(cause) ?? "(none)",
+        cause: cause.message,
       }),
     ),
     Effect.orElseSucceed(() => false),

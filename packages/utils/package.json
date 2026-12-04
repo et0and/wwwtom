@@ -4,7 +4,6 @@
   "private": true,
   "type": "module",
   "exports": {
-    "./cause": "./src/cause.ts",
     "./config": "./src/config.ts",
     "./auth": "./src/auth.ts",
     "./date": "./src/date.ts",
