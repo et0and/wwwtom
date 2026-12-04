@@ -52,13 +52,8 @@ export const processMessage = (
     yield* handleGuestbookSign(message);
   });
 
-const telegramLayer = (env: CloudflareEnv) => {
-  const configLayer = makeAppConfigLayer({
-    TELEGRAM_BOT_TOKEN: env.TELEGRAM_BOT_TOKEN,
-    TELEGRAM_CHAT_ID: env.TELEGRAM_CHAT_ID,
-  });
-  return Layer.provide(TelegramService.layer, configLayer);
-};
+const telegramLayer = (env: CloudflareEnv) =>
+  Layer.provide(TelegramService.layer, makeAppConfigLayer(env));
 
 /**
  * The tom work queue consumer, hosted by the api worker (the script serves

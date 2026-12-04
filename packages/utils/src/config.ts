@@ -317,7 +317,13 @@ export class Env extends Context.Service<Env, ResolvedCloudflareEnv>()("@tom/uti
   static readonly make = (raw: CloudflareEnv) =>
     Effect.tryPromise({
       try: () => readCloudflareEnv(raw),
-      catch: (cause) => cause,
+      catch: (cause) =>
+        cause instanceof SecretsError
+          ? cause
+          : new SecretsError({
+              message: cause instanceof Error ? cause.message : "Failed to read worker env",
+              cause,
+            }),
     });
 
   static readonly layer = (raw: CloudflareEnv) => Layer.effect(Env, Env.make(raw));

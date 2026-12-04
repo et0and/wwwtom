@@ -1,6 +1,5 @@
 import { Elysia } from "elysia";
 import { Effect } from "effect";
-import { getRequestEnv } from "@tom/utils/worker";
 import { getPostBySlug } from "./operations";
 import { cmsSlugParamsSchema, decodeSlugParams, optionalSession, withCms } from "./shared";
 
@@ -10,7 +9,7 @@ export const getPostRoute = new Elysia().get(
     withCms(request, (db) =>
       Effect.gen(function* () {
         const { slug } = yield* decodeSlugParams(params, "get_post");
-        const isAdmin = yield* optionalSession(request, getRequestEnv(request));
+        const isAdmin = yield* optionalSession(request);
         return yield* getPostBySlug(db, slug, isAdmin ? "all" : "published");
       }),
     ),

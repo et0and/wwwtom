@@ -1,4 +1,4 @@
-import { Effect, Layer, Predicate, Schema } from "effect";
+import { Effect, Layer, Schema } from "effect";
 import {
   getEntry,
   listEntries,
@@ -20,7 +20,7 @@ import {
   makeAppConfigLayer,
   tenantFromValue,
 } from "@tom/utils/config";
-import { getRequestEnv, logContextFromRequest, runEffect } from "@tom/utils/worker";
+import { getRequestEnv, logContextFromRequest, runEffect, toErrorMessage } from "@tom/utils/worker";
 import type { LogContext } from "@tom/utils/logging";
 /**
  * Build the are.na client layer for one request. Services are constructed
@@ -134,7 +134,7 @@ export const runArena = <T>(
         Schema.is(HttpError)(error)
           ? error
           : new HttpError({
-              message: Predicate.isError(error) ? error.message : "Arena request failed",
+              message: toErrorMessage(error),
               status: HttpStatus.InternalServerError,
               cause: error,
             }),
