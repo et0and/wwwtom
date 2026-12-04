@@ -160,12 +160,6 @@ export const closeDb = (connectionString: string): Effect.Effect<void, DatabaseC
  * transient failures (exponential backoff); statement failures map to the
  * contract error and fail fast — constraint violations are not retried.
  */
-const isRetryablePostgresContention = (cause: unknown): boolean => {
-  if (!Predicate.isRecord(cause)) return false;
-  const code = cause["code"];
-  return code === "40001" || code === "40P01" || code === 40001;
-};
-
 const query =
   (connectionString: string) =>
   <A, E extends DbFailure>(
@@ -185,7 +179,9 @@ const query =
         Effect.retry({
           while: (error) => {
             const cause = Predicate.isRecord(error) && "cause" in error ? error["cause"] : error;
-            return isRetryablePostgresContention(cause);
+            if (!Predicate.isRecord(cause)) return false;
+            const code = cause["code"];
+            return code === "40001" || code === "40P01";
           },
           schedule: retryPolicy,
         }),
