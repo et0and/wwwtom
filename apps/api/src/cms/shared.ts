@@ -1,4 +1,4 @@
-import { Effect, Option, Schema } from "effect";
+import { Effect, Option, Predicate, Schema } from "effect";
 import { CmsPagingSchema, CmsRestoreInputSchema } from "@tom/schemas/cms";
 import type { CmsListResponse, CmsPaging, CmsStatusFilter } from "@tom/schemas/cms";
 import { CmsError } from "@tom/types/errors";
@@ -158,17 +158,7 @@ export const optionalSession = (
 ): Effect.Effect<boolean, never> => {
   if (!hasSessionCredential(request)) return Effect.succeed(false);
   return Effect.gen(function* () {
-    const resolved = yield* Env.make(env).pipe(
-      Effect.mapError(
-        (cause) =>
-          new CmsError({
-            message: "Failed to read Cloudflare env for CMS read auth",
-            status: HttpStatus.InternalServerError,
-            operation: "optional_session",
-            cause,
-          }),
-      ),
-    );
+    const resolved = yield* Env;
     const auth = yield* createAuthFromEnv(resolved);
     const author = yield* requireSession(auth, request.headers);
     const email = Option.filter(Option.fromNullishOr(author.user.email), Schema.is(Schema.String));
@@ -176,9 +166,10 @@ export const optionalSession = (
       Option.isSome(email) && isAdminEmail(email.value, parseAdminEmails(resolved.CMS_ADMIN_EMAILS))
     );
   }).pipe(
+    Effect.provide(Env.layer(env)),
     Effect.tapError((cause) =>
       Effect.logWarning("CMS read auth unavailable; serving published-only", {
-        cause: cause.message,
+        cause: Predicate.isError(cause) ? cause.message : String(cause),
       }),
     ),
     Effect.orElseSucceed(() => false),
@@ -282,17 +273,7 @@ export type AuthorContext = {
  */
 export const requireAuthor = (request: Request): Effect.Effect<AuthorContext, CmsError> =>
   Effect.gen(function* () {
-    const env = yield* Env.make(getRequestEnv(request)).pipe(
-      Effect.mapError(
-        (cause) =>
-          new CmsError({
-            message: "Failed to load configuration",
-            status: HttpStatus.InternalServerError,
-            operation: "cms_auth",
-            cause,
-          }),
-      ),
-    );
+    const env = yield* Env;
     const db = yield* requireCmsD1(env);
     const r2 = yield* requireCmsR2(env);
     const auth = yield* createAuthFromEnv(env);
@@ -316,7 +297,19 @@ export const requireAuthor = (request: Request): Effect.Effect<AuthorContext, Cm
       adapterUrl: env.ADAPTER_URL ?? LOCAL_SERVICE_URLS.adapter,
       actor: email.value,
     };
-  });
+  }).pipe(
+    Effect.provide(Env.layer(getRequestEnv(request))),
+    Effect.mapError((cause) =>
+      Schema.is(CmsError)(cause)
+        ? cause
+        : new CmsError({
+            message: "Failed to load configuration",
+            status: HttpStatus.InternalServerError,
+            operation: "cms_auth",
+            cause,
+          }),
+    ),
+  );
 
 export const failInput = (message: string, operation: string): Effect.Effect<never, CmsError> =>
   Effect.fail(
