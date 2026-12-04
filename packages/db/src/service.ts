@@ -1,4 +1,4 @@
-import { Context, Effect, Layer, Redacted } from "effect";
+import { Context, Effect, Layer, Predicate, Redacted } from "effect";
 import { retryPolicy } from "@tom/utils/retry";
 import { AppConfig } from "@tom/utils/config";
 import {
@@ -161,7 +161,8 @@ export const closeDb = (connectionString: string): Effect.Effect<void, DatabaseC
  * contract error and fail fast — constraint violations are not retried.
  */
 const isRetryablePostgresContention = (cause: unknown): boolean => {
-  const code = (cause as { code?: unknown } | null)?.code;
+  if (!Predicate.isRecord(cause)) return false;
+  const code = cause["code"];
   return code === "40001" || code === "40P01" || code === 40001;
 };
 
@@ -183,7 +184,7 @@ const query =
       return yield* Effect.tryPromise({ try: () => build(db), catch: toError }).pipe(
         Effect.retry({
           while: (error) => {
-            const cause = (error as { cause?: unknown })?.cause ?? error;
+            const cause = Predicate.isRecord(error) && "cause" in error ? error["cause"] : error;
             return isRetryablePostgresContention(cause);
           },
           schedule: retryPolicy,
