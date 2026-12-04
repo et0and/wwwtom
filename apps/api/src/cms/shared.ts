@@ -192,7 +192,9 @@ export const runCms = <A>(effect: Effect.Effect<A, CmsError>, request: Request):
   const env = getRequestEnv(request);
   return runEffect(
     effect.pipe(
-      Effect.provide(Layer.mergeAll(CmsD1BindingPort.layer(env), CmsR2BindingPort.layer(env))),
+      Effect.provide(
+        Layer.mergeAll(CmsD1BindingPort.layer(env), CmsR2BindingPort.layer(env), Env.layer(env)),
+      ),
     ),
     logContextFromRequest(request, "tom-api"),
   );
@@ -373,7 +375,9 @@ export const runWrite = <A>(request: Request, effect: Effect.Effect<A, CmsError>
   const env = getRequestEnv(request);
   return runEffect(
     effect.pipe(
-      Effect.provide(Layer.mergeAll(CmsD1BindingPort.layer(env), CmsR2BindingPort.layer(env))),
+      Effect.provide(
+        Layer.mergeAll(CmsD1BindingPort.layer(env), CmsR2BindingPort.layer(env), Env.layer(env)),
+      ),
     ),
     logContextFromRequest(request, "tom-api"),
   );
