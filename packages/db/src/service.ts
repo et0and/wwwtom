@@ -178,10 +178,9 @@ const query =
       return yield* Effect.tryPromise({ try: () => build(db), catch: toError }).pipe(
         Effect.retry({
           while: (error) => {
-            const cause = Predicate.isRecord(error) && "cause" in error ? error["cause"] : error;
-            if (!Predicate.isRecord(cause)) return false;
-            const code = cause["code"];
-            return code === "40001" || code === "40P01";
+            const cause = Predicate.isObject(error) && "cause" in error ? error.cause : error;
+            if (!Predicate.isObject(cause) || !("code" in cause)) return false;
+            return cause.code === "40001" || cause.code === "40P01";
           },
           schedule: retryPolicy,
         }),
