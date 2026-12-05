@@ -3,7 +3,7 @@ import { Effect, Schema } from "effect";
 import { HttpStatus } from "@tom/constants/http";
 import { INTERNAL_TOKEN_HEADER } from "@tom/constants/headers";
 import { LOCAL_SERVICE_URLS } from "@tom/constants/service-urls";
-import { readCloudflareEnv } from "@tom/utils/config";
+import { Env } from "@tom/utils/config";
 import { getRequestEnv, logContextFromRequest } from "@tom/utils/worker";
 import { AdapterError, runAdapter } from "../runtime";
 import { simulatorEnv } from "../simulator";
@@ -30,10 +30,7 @@ const fetchFrame = (
   id: number,
 ): Effect.Effect<Response, AdapterError> =>
   Effect.gen(function* () {
-    const env = yield* Effect.tryPromise({
-      try: () => readCloudflareEnv(getRequestEnv(request)),
-      catch: unavailable,
-    });
+    const env = yield* Env.make(getRequestEnv(request)).pipe(Effect.mapError(unavailable));
     const resolved = simulatorEnv(env, request);
     const base = resolved.API_URL ?? LOCAL_SERVICE_URLS.api;
     const headers = new Headers();

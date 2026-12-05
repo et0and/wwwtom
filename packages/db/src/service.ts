@@ -1,4 +1,4 @@
-import { Context, Effect, Layer, Redacted } from "effect";
+import { Context, Effect, Layer, Predicate, Redacted } from "effect";
 import { retryPolicy } from "@tom/utils/retry";
 import { AppConfig } from "@tom/utils/config";
 import {
@@ -175,15 +175,33 @@ const query =
         }),
         Effect.mapError(toError),
       );
-      return yield* Effect.tryPromise({ try: () => build(db), catch: toError });
-    }).pipe(Effect.withSpan(`db.${label}`));
+      return yield* Effect.tryPromise({ try: () => build(db), catch: toError }).pipe(
+        Effect.retry({
+          while: (error) => {
+            const cause = Predicate.isObject(error) && "cause" in error ? error.cause : error;
+            if (!Predicate.isObject(cause) || !("code" in cause)) return false;
+            return cause.code === "40001" || cause.code === "40P01";
+          },
+          schedule: retryPolicy,
+        }),
+      );
+    }).pipe(
+      Effect.tapError((error) =>
+        Effect.logError(`DatabaseService db query failed`).pipe(
+          Effect.annotateLogs({
+            service: "DatabaseService",
+            operation: label,
+            message: String(error),
+          }),
+        ),
+      ),
+      Effect.withSpan(`db.${label}`),
+    );
 
 export class DatabaseService extends Context.Service<DatabaseService, DatabaseServiceContract>()(
   "DatabaseService",
-) {
-  static readonly Default = Layer.effect(
-    DatabaseService,
-    Effect.gen(function* () {
+  {
+    make: Effect.gen(function* () {
       const config = yield* AppConfig;
       const connectionString = Redacted.value(config.databaseUrl);
 
@@ -441,5 +459,7 @@ export class DatabaseService extends Context.Service<DatabaseService, DatabaseSe
         }).pipe(Effect.withSpan("DatabaseService.cleanupExpiredSessions")),
       };
     }),
-  );
+  },
+) {
+  static readonly layer = Layer.effect(this, this.make);
 }

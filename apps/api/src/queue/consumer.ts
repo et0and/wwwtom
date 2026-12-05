@@ -1,7 +1,7 @@
 import { Effect, Layer, Schema } from "effect";
 import { TomWorkMessage } from "@tom/schemas/queue";
 import type { TelegramError } from "@tom/types/errors";
-import { makeAppConfigLayer, readCloudflareEnv, type CloudflareEnv } from "@tom/utils/config";
+import { Env, makeAppConfigLayer, type CloudflareEnv } from "@tom/utils/config";
 import {
   logLevelFromEnv,
   otelConfigFromResolvedEnv,
@@ -52,13 +52,8 @@ export const processMessage = (
     yield* handleGuestbookSign(message);
   });
 
-const telegramLayer = (env: CloudflareEnv) => {
-  const configLayer = makeAppConfigLayer({
-    TELEGRAM_BOT_TOKEN: env.TELEGRAM_BOT_TOKEN,
-    TELEGRAM_CHAT_ID: env.TELEGRAM_CHAT_ID,
-  });
-  return Layer.provide(TelegramService.Default, configLayer);
-};
+const telegramLayer = (env: CloudflareEnv) =>
+  Layer.provide(TelegramService.layer, makeAppConfigLayer(env));
 
 /**
  * The tom work queue consumer, hosted by the api worker (the script serves
@@ -70,7 +65,7 @@ const telegramLayer = (env: CloudflareEnv) => {
  * (tom-work-queue-dlq).
  */
 export const queueHandler = async (batch: MessageBatch, env: CloudflareEnv): Promise<void> => {
-  const resolved = await readCloudflareEnv(env);
+  const resolved = await Effect.runPromise(Env.make(env));
   const otel = otelConfigFromResolvedEnv(resolved);
   const context: LogContext = {
     serviceName: "tom-api",

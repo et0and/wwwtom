@@ -2,7 +2,7 @@ import { Elysia } from "elysia";
 import { Effect, Option, Schema } from "effect";
 import { HttpStatus } from "@tom/constants/http";
 import { LOCAL_SERVICE_URLS } from "@tom/constants/service-urls";
-import { readCloudflareEnv } from "@tom/utils/config";
+import { Env } from "@tom/utils/config";
 import { getRequestEnv, logContextFromRequest } from "@tom/utils/worker";
 import { AdapterError, runAdapter } from "../runtime";
 import { requireTrustedWriteOrigin } from "../write-origin-gate";
@@ -118,7 +118,7 @@ const proxyAuth = (
 export const handleAuthRoute = new Elysia().all(
   "/auth/*",
   async ({ request }) => {
-    const env = await readCloudflareEnv(getRequestEnv(request));
+    const env = await Effect.runPromise(Env.make(getRequestEnv(request)));
     return proxyAuth(request, env.API_URL ?? LOCAL_SERVICE_URLS.api, env.INTERNAL_API_TOKEN, {
       adapterOrigin: env.ADAPTER_URL ?? LOCAL_SERVICE_URLS.adapter,
       allowLocalOrigins: allowLocalOriginsForAdapter(env.ADAPTER_URL),

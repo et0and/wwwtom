@@ -7,7 +7,7 @@ import { TelegramService } from "./telegram";
 import type { AlertLink, ErrorAlertDetails } from "@tom/schemas/telegram";
 import { withLogging } from "./logging";
 import type { LogContext, OtelConfig } from "./logging";
-import { makeAppConfigLayer, readCloudflareEnv } from "./config";
+import { Env, makeAppConfigLayer } from "./config";
 import type { CloudflareEnv } from "./config";
 
 export const runEffect = <A, E>(effect: Effect.Effect<A, E>, context: LogContext): Promise<A> =>
@@ -27,7 +27,7 @@ const createTelegramLayer = (env: CloudflareEnv) => {
     TELEGRAM_BOT_TOKEN: env.TELEGRAM_BOT_TOKEN,
     TELEGRAM_CHAT_ID: env.TELEGRAM_CHAT_ID,
   });
-  return Layer.provide(TelegramService.Default, configLayer);
+  return Layer.provide(TelegramService.layer, configLayer);
 };
 
 export const sendErrorAlert = (
@@ -36,7 +36,7 @@ export const sendErrorAlert = (
   cause?: unknown,
   details?: ErrorAlertDetails,
 ) => {
-  void readCloudflareEnv(env)
+  void Effect.runPromise(Env.make(env))
     .then((resolved) => {
       const layer = createTelegramLayer(resolved);
       const stage = details?.stage ?? resolved.TOM_STAGE;

@@ -1,9 +1,9 @@
 import { treaty } from "@elysiajs/eden";
-import { Schema } from "effect";
+import { Effect, Schema } from "effect";
 import type { ApiApp } from "@tom/api";
 import { HttpStatus, isErrorStatus } from "@tom/constants/http";
 import { LOCAL_SERVICE_URLS } from "@tom/constants/service-urls";
-import { readCloudflareEnv, tenantFromValue } from "@tom/utils/config";
+import { Env, tenantFromValue } from "@tom/utils/config";
 import { getRequestEnv } from "@tom/utils/worker";
 import { sessionHeaders } from "../auth/forward";
 import { callApi } from "../callApi";
@@ -30,7 +30,7 @@ export const requireArenaTenant = (request: Request): void => {
  * the browser.
  */
 export const arenaApi = async (request: Request): Promise<ArenaApi> => {
-  const env = simulatorEnv(await readCloudflareEnv(getRequestEnv(request)), request);
+  const env = simulatorEnv(await Effect.runPromise(Env.make(getRequestEnv(request))), request);
   const session = sessionHeaders(request);
   return callApi(env.API_URL ?? LOCAL_SERVICE_URLS.api, {
     token: env.INTERNAL_API_TOKEN,

@@ -3,7 +3,7 @@ import { HttpStatus } from "@tom/constants/http";
 import { ProblemType } from "@tom/constants/problem";
 import { INTERNAL_TOKEN_HEADER } from "@tom/constants/headers";
 import { timingSafeEqual } from "@tom/utils/auth";
-import { readCloudflareEnv } from "@tom/utils/config";
+import { Env } from "@tom/utils/config";
 import { getRequestEnv, toProblemResponse } from "@tom/utils/worker";
 
 /**
@@ -12,7 +12,7 @@ import { getRequestEnv, toProblemResponse } from "@tom/utils/worker";
  * TOM_SECRETS); fail-closed when the secret isn't configured.
  */
 export const requireInternalTokenBeforeHandle = async ({ request }: { request: Request }) => {
-  const env = await readCloudflareEnv(getRequestEnv(request));
+  const env = await Effect.runPromise(Env.make(getRequestEnv(request)));
   const expected = env.INTERNAL_API_TOKEN;
   const provided = request.headers.get(INTERNAL_TOKEN_HEADER);
   if (!expected || !provided || !timingSafeEqual(provided, expected)) {

@@ -16,11 +16,11 @@ import { retryPolicy } from "@tom/utils/retry";
 import {
   type AppConfig,
   type CloudflareEnv,
+  Env,
   makeAppConfigLayer,
-  readCloudflareEnv,
   tenantFromValue,
 } from "@tom/utils/config";
-import { getRequestEnv, logContextFromRequest, runEffect } from "@tom/utils/worker";
+import { getRequestEnv, logContextFromRequest, runEffect, toErrorMessage } from "@tom/utils/worker";
 import type { LogContext } from "@tom/utils/logging";
 /**
  * Build the are.na client layer for one request. Services are constructed
@@ -40,7 +40,7 @@ const createServiceLayer = <S, E, R>(
   >;
 };
 
-const createArenaLayer = (env: CloudflareEnv) => createServiceLayer(env, ArenaService.Default);
+const createArenaLayer = (env: CloudflareEnv) => createServiceLayer(env, ArenaService.layer);
 
 export const ChannelSlugParamsSchema = Schema.toStandardSchemaV1(
   Schema.Struct({ slug: Schema.String }),
@@ -126,7 +126,7 @@ export const runArena = <T>(
   mode: "auth" | "public" = "auth",
 ): Promise<T> =>
   runEffect(
-    Effect.tryPromise(() => readCloudflareEnv(getRequestEnv(request))).pipe(
+    Env.make(getRequestEnv(request)).pipe(
       Effect.flatMap((resolved) =>
         arenaOperation(operation, mode).pipe(Effect.provide(createArenaLayer(resolved))),
       ),
@@ -134,7 +134,7 @@ export const runArena = <T>(
         Schema.is(HttpError)(error)
           ? error
           : new HttpError({
-              message: error.message,
+              message: toErrorMessage(error),
               status: HttpStatus.InternalServerError,
               cause: error,
             }),
