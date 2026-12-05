@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { pageCacheKey, withPublicPageCache } from "~/server/public-page-cache";
+import { pageCacheKey, pageCacheTags, withPublicPageCache } from "~/server/public-page-cache";
 
 /** Minimal Cache API stand-in: one Map keyed by request URL. */
 const createCache = () => {
@@ -113,5 +113,15 @@ describe("withPublicPageCache", () => {
 
     expect(pageCacheKey(url, "deploy-a").url).not.toBe(pageCacheKey(url, "deploy-b").url);
     expect(pageCacheKey(url, "deploy-a").url).toContain("/deploy-a/posts");
+  });
+
+  it("tags the stored page so a purge can clear every data center", async () => {
+    const response = await withPublicPageCache(page("/posts"), render());
+
+    const stored = [...cache.store.values()][0];
+    expect(stored?.headers.get("cache-tag")).toBe("public-page,posts");
+    expect(pageCacheTags("/work")).toBe("public-page,work");
+    // The tag stays on the stored copy, not on the response the browser gets.
+    expect(response.headers.get("cache-tag")).toBeNull();
   });
 });
