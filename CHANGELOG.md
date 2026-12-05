@@ -1,3 +1,10 @@
+## [5.0.3](https://github.com/et0and/wwwtom/compare/v5.0.2...v5.0.3) (2026-12-05)
+
+
+### Performance Improvements
+
+* **web:** serve public index pages from the Workers Cache API ([#278](https://github.com/et0and/wwwtom/issues/278)) ([cd2e065](https://github.com/et0and/wwwtom/commit/cd2e06564a091ca8b32df99d44c7535e3cf281a0))
+
 ## [5.0.2](https://github.com/et0and/wwwtom/compare/v5.0.1...v5.0.2) (2026-11-16)
 
 
