@@ -3,6 +3,7 @@ import type { CloudflareEnv } from "@tom/utils/config";
 import { logLevelFromEnv, otelConfigFromEnv } from "@tom/utils/logging";
 import type { LogContext } from "@tom/utils/logging";
 import { createRequestQueryClient } from "~/data/query-client";
+import { withPublicPageCache } from "~/server/public-page-cache";
 import { handleFeed, handleRobots, handleSitemap } from "~/server/static-routes";
 
 /**
@@ -44,5 +45,5 @@ export default async function middleware(event: RequestEvent, next: () => Promis
   if (pathname === "/sitemap.xml") return handleSitemap();
   if (pathname === "/robots.txt") return handleRobots();
 
-  return next();
+  return withPublicPageCache(request, next);
 }
