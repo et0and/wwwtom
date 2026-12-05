@@ -49,7 +49,10 @@ icon paths. Unknown tokens from plain-JS callers fall back to defaults.
 
 ## Regenerate
 
-Re-run after a `@phosphor-icons/core` version bump:
+The `src/<Name>.tsx` components are generated, not committed. The root
+`prepare` script regenerates them on every `pnpm install`, so a fresh
+checkout is immediately usable. Re-run manually after a
+`@phosphor-icons/core` version bump:
 
 ```sh
 pnpm --filter @tom/icons generate
