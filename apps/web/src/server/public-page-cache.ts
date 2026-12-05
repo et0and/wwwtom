@@ -8,11 +8,22 @@ import { hasSessionCredential } from "@tom/utils/session";
 const PUBLIC_INDEX_PATHS: ReadonlySet<string> = new Set(["/posts", "/work"]);
 
 /**
- * The Cache API keys on the full request, so pin the key to the page URL
- * under a stable synthetic origin; the live origin differs per stage.
+ * The deploy revision, inlined at build time from the same env the footer
+ * stamps. Keying on it makes a deploy serve fresh HTML without a purge: the
+ * new bundle looks up a new key, so an entry from the previous deploy is never
+ * read. Local builds and tests fall back to a stable tag.
  */
-const cacheKey = (url: URL): Request =>
-  new Request(`https://web-cache.internal${url.pathname}${url.search}`, { method: "GET" });
+const BUILD_ID = (import.meta.env.VITE_COMMIT_HASH as string | undefined) || "dev";
+
+/**
+ * The Cache API keys on the full request, so pin the key to the page URL
+ * under a stable synthetic origin; the live origin differs per stage. The
+ * build id prefixes the path, so a deploy starts from an empty key space.
+ */
+export const pageCacheKey = (url: URL, buildId: string = BUILD_ID): Request =>
+  new Request(`https://web-cache.internal/${buildId}${url.pathname}${url.search}`, {
+    method: "GET",
+  });
 
 /**
  * Serve a public index page from the Workers Cache API before the SSR chain
@@ -35,7 +46,7 @@ export const withPublicPageCache = async (
   const cache = workerCache();
   if (cache === null) return next();
 
-  const key = cacheKey(url);
+  const key = pageCacheKey(url);
   const hit = await cache.match(key).catch(() => undefined);
   if (hit) return hit;
 

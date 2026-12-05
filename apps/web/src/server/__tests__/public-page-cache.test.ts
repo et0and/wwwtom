@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { withPublicPageCache } from "~/server/public-page-cache";
+import { pageCacheKey, withPublicPageCache } from "~/server/public-page-cache";
 
 /** Minimal Cache API stand-in: one Map keyed by request URL. */
 const createCache = () => {
@@ -106,5 +106,12 @@ describe("withPublicPageCache", () => {
     await withPublicPageCache(page("/posts"), next);
 
     expect(next).toHaveBeenCalledTimes(2);
+  });
+
+  it("keys on the build id, so a deploy reads a fresh entry", () => {
+    const url = new URL("https://tom.so/posts");
+
+    expect(pageCacheKey(url, "deploy-a").url).not.toBe(pageCacheKey(url, "deploy-b").url);
+    expect(pageCacheKey(url, "deploy-a").url).toContain("/deploy-a/posts");
   });
 });
