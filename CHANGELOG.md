@@ -1,3 +1,10 @@
+# [5.1.0](https://github.com/et0and/wwwtom/compare/v5.0.3...v5.1.0) (2026-12-05)
+
+
+### Features
+
+* **web:** tag cached public pages for purge by tag ([#279](https://github.com/et0and/wwwtom/issues/279)) ([01c5261](https://github.com/et0and/wwwtom/commit/01c526105362e5d91f86125e39723b8ca7add6ab))
+
 ## [5.0.3](https://github.com/et0and/wwwtom/compare/v5.0.2...v5.0.3) (2026-12-05)
 
 
