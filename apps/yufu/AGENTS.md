@@ -16,5 +16,6 @@ Client-rendered Effect UI SPA (Elm architecture on Effect). Reference:
   snapshot build of Effect UI, which is in public preview and not on npm yet.
   The snapshot requires Effect 4.1.4, so this app declares that version
   directly; the rest of the monorepo stays on the 4.1.2 catalog entry that
-  Alchemy needs, and `effect@4.1.4` sits in `minimumReleaseAgeExclude` so the
-  fresh release installs. Update all three URLs together when re-pinning.
+  Alchemy needs. The snapshot packages and `effect@4.1.4` sit in
+  `minimumReleaseAgeExclude` because they are not on the registry. Update all
+  three URLs together when re-pinning.
