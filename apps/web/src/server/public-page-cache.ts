@@ -26,6 +26,14 @@ export const pageCacheKey = (url: URL, buildId: string = BUILD_ID): Request =>
   });
 
 /**
+ * Tags the stored page so a content edit can clear every data center at once
+ * with "purge by tag" (`cache.delete` only clears the current one). The shared
+ * `public-page` tag purges every cached index; the path tag narrows to one.
+ * Tags survive deploys, so a purge also clears entries from older builds.
+ */
+export const pageCacheTags = (pathname: string): string => `public-page,${pathname.slice(1)}`;
+
+/**
  * Serve a public index page from the Workers Cache API before the SSR chain
  * runs. A hit skips the render and the web → adapter → api → are.na calls, so
  * a returning reader costs one cache lookup instead of three cold-capable
@@ -52,7 +60,10 @@ export const withPublicPageCache = async (
 
   const response = await next();
   if (response.status === 200 && response.headers.get("set-cookie") === null) {
-    await cache.put(key, response.clone()).catch(() => undefined);
+    const store = response.clone();
+    // Only the stored copy carries the tag; the client response stays clean.
+    store.headers.set("Cache-Tag", pageCacheTags(url.pathname));
+    await cache.put(key, store).catch(() => undefined);
   }
   return response;
 };
