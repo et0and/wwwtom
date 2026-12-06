@@ -1,17 +1,16 @@
 import { step, workflow } from "../builders";
 import { actionPins, checkout, setupStep } from "../catalog/actions";
 import { nodeHeapEnv } from "../catalog/node";
-import { secret } from "../catalog/secrets";
 
 /**
- * PR triage, done by an agent instead of classifier.dev.
+ * PR triage, done by an agent.
  *
- * classifier.dev only sorted the changed files by how much attention they
- * needed, and a sticky comment carried that verdict to a second job that ran
- * opencode over the flagged files. That handshake is what this replaces: one
- * agent reads the diff, decides what matters itself, and posts a single
+ * One agent reads the diff, decides what matters itself, and posts a single
  * review comment. The model is a cheap flash lane at low reasoning effort —
  * this is triage, not a substitute for a human review.
+ *
+ * The OpenCode key is minted per run from the job's GitHub OIDC token, so
+ * triage needs no long-lived `OPENCODE_API_KEY` secret.
  *
  * Comment only: the agent does not edit, push, approve or merge.
  *
@@ -74,6 +73,23 @@ export const prReview = workflow("pr-review", {
         // the agent's own tooling needs Node 24 and pnpm on the job PATH. It
         // installs dependencies itself; nothing here needs them.
         setupStep({ install: "false" }),
+        // GitHub's OIDC token stands in for a static key: exchange it for a
+        // short-lived OpenCode token and hand that to the action below.
+        step({
+          name: "Sign in to OpenCode",
+          env: { AUDIENCE: "https://opencode.ai/console" },
+          run: [
+            'oidc=$(curl -sSf --oauth2-bearer "$ACTIONS_ID_TOKEN_REQUEST_TOKEN" \\',
+            '  "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=$AUDIENCE" | jq -r .value)',
+            "token=$(curl -sSf https://opencode.ai/console/auth/oauth/token \\",
+            "  -d grant_type=urn:ietf:params:oauth:grant-type:token-exchange \\",
+            "  -d subject_token_type=urn:ietf:params:oauth:token-type:jwt \\",
+            "  -d client_id=sk_3b1da149-c15b-42c3-824c-f47edcf59704 \\",
+            '  -d subject_token="$oidc" | jq -r .access_token)',
+            'echo "::add-mask::$token"',
+            'echo "OPENCODE_API_KEY=$token" >> "$GITHUB_ENV"',
+          ],
+        }),
         // Headless CI has no one to answer a permission prompt. Anything that
         // reaches outside the checkout (gh's own config, /tmp caches) must fail
         // immediately instead of stalling until the job timeout.
@@ -81,7 +97,6 @@ export const prReview = workflow("pr-review", {
           name: "Triage",
           uses: actionPins.opencode,
           env: {
-            OPENCODE_API_KEY: secret("OPENCODE_API_KEY"),
             HUSKY: "0",
             OPENCODE_CONFIG_CONTENT: '{"permission":{"external_directory":"deny"}}',
           },
