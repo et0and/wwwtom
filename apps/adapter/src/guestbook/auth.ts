@@ -45,6 +45,16 @@ const issueToken = (
   });
 
 /**
+ * A bare DNS host, not a URL: no scheme, port, path, userinfo, or IP literal.
+ * The instance string becomes `https://${instance}`, so anything that can
+ * change the origin there turns the public initiate route into an SSRF.
+ */
+const INSTANCE_HOST = /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+$/;
+const IPV4 = /^\d{1,3}(?:\.\d{1,3}){3}$/;
+const isInstanceHost = (instance: string): boolean =>
+  INSTANCE_HOST.test(instance) && !IPV4.test(instance);
+
+/**
  * A `user@instance.social` handle split into its two parts. Decoding keeps
  * the previous split/filter semantics: segments around a single `@` with
  * nothing empty.
@@ -53,8 +63,14 @@ const FediverseHandleSchema = Schema.String.pipe(
   Schema.decodeTo(Schema.Struct({ username: Schema.String, instance: Schema.String }), {
     decode: SchemaGetter.transformEffect((value: string, options) => {
       const parts = value.split("@").filter(Boolean);
-      const [username, instance] = parts;
-      if (parts.length !== 2 || username === undefined || instance === undefined) {
+      const [username, rawInstance] = parts;
+      const instance = rawInstance?.toLowerCase();
+      if (
+        parts.length !== 2 ||
+        username === undefined ||
+        instance === undefined ||
+        !isInstanceHost(instance)
+      ) {
         return Effect.fail(new SchemaIssue.InvalidValue(undefined, value, options));
       }
       return Effect.succeed({ username, instance });
