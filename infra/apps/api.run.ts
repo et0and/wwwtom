@@ -18,6 +18,7 @@ import {
 import { tomQueue, tomQueueDlq } from "../queues/tom.queue.ts";
 import { cmsD1 } from "../cms/cms.storage.ts";
 import { sophieD1, sophieMediaBucket } from "../cms/sophie.storage.ts";
+import { bookmarksKv } from "../kv/bookmarks.kv.ts";
 
 const rootDir = `${import.meta.dirname}/../..`;
 
@@ -96,6 +97,8 @@ export const api = Effect.gen(function* () {
       CMS_ADMIN_EMAILS: tomAdminEmails,
       // Better Auth's session store (the frame control page uses it).
       CMS_D1: tomD1,
+      // Bookmark records and open counters. Tom only: Sophie has no bookmarks.
+      BOOKMARKS_KV: bookmarksKv,
       // Better Auth builds OAuth redirect URLs from the adapter origin and
       // only returns to trusted editor origins after sign-in.
       ADAPTER_URL: isAlchemyDev

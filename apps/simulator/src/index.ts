@@ -7,6 +7,7 @@ import type { CloudflareEnv } from "@tom/utils/config";
 import { attachRequestEnv } from "@tom/utils/worker";
 import { internalArenaRoutes } from "@tom/api/arena";
 import { arenaSimulator } from "./arena";
+import { bookmarksSimulator } from "./bookmarks";
 import { cmsSimulator } from "./cms";
 import { guestbookSimulator } from "./guestbook";
 
@@ -45,6 +46,7 @@ const env: CloudflareEnv = {
 
 const app = new Elysia({ name: "tom-simulator" })
   .use(arenaSimulator)
+  .use(bookmarksSimulator)
   .use(cmsSimulator)
   .use(guestbookSimulator)
   // The api's internal are.na routes, mounted here so the adapter talks to a
