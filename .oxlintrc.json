@@ -78,6 +78,7 @@
       }
     ],
     "landmines/strict-msw": "error",
+    "typescript/no-explicit-any": "error",
     "conventions/domain-layout": "error",
     "conventions/no-class-prop": "error",
     "conventions/no-classname": "error",
@@ -86,6 +87,7 @@
     "conventions/no-try-statement": "error",
     "conventions/route-file-verb": "error",
     "conventions/solid-2-only": "error",
+    "conventions/style-x-attrs": "error",
     "conventions/two-arg-create-effect": "error",
     "typescript/no-restricted-types": [
       "error",

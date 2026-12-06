@@ -36,7 +36,7 @@ are not repeated here.
 
 ## StyleX
 
-Styling is StyleX, not Tailwind. Use `stylex.attrs()` and spread it:
+Styling is StyleX, not Tailwind. Spread a `stylex.attrs()` result:
 `<div {...stylex.attrs(styles.root, props.style)} />`.
 
 - components take `style?: StyleXStyles`, not `class`. An inline object literal

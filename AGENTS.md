@@ -10,8 +10,17 @@ Improve existing files; do not rewrite patterns or add abstractions.
 `apps/yufu` an Effect UI SPA, `apps/api` and `apps/adapter` Elysia + Effect
 Workers (one codebase, two tenants via `TENANT`), `apps/simulator` and
 `apps/e2e` dev and test tooling. Shared code is in `packages/*`; infrastructure
-is Alchemy in `infra`. Solid rules: `apps/web/AGENTS.md`. TomUI rules:
-`packages/ui/src/AGENTS.md`.
+is Alchemy in `infra`.
+
+Long-form notes are read on demand, never kept in context:
+
+- `apps/web/SOLID.md` — Solid 2.0 reactivity, props, control flow, JSX
+- `packages/ui/src/DESIGN.md` — TomUI typography, spacing, StyleX
+- `apps/yufu/README.md` — the Effect UI snapshot pin
+- `README.md`, `infra/README.md`, `apps/e2e/README.md` — architecture and
+  deployment
+
+Read the nearest one before changing that area.
 
 ## Judgment
 
