@@ -37,9 +37,7 @@ export const initiateAuthRoute = new Elysia().post(
           yield* Effect.logInfo("guestbook:auth:initiate:success");
           return { authUrl: authResult.authUrl };
         });
-        return yield* finishInitiate.pipe(
-          Effect.annotateLogs({ sessionId: authResult.sessionToken }),
-        );
+        return yield* finishInitiate;
       }),
       logContextFromRequest(request, "tom-adapter"),
     );
