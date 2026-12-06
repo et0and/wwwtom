@@ -3,12 +3,8 @@ import * as stylex from "@stylexjs/stylex";
 import { useQuery } from "@tanstack/solid-query";
 import { Loader } from "@tom/ui/loader";
 import { errorMessage } from "@tom/utils/http";
-import {
-  FRAME_SESSION_QUERY_KEY,
-  FRAME_STATE_QUERY_KEY,
-  loadFrameSession,
-  loadFrameState,
-} from "./api";
+import { SESSION_QUERY_KEY, loadSession } from "~/data/session";
+import { FRAME_STATE_QUERY_KEY, loadFrameState } from "./api";
 import { FrameEditor } from "./FrameEditor";
 import { FrameLoadError } from "./FrameLoadError";
 import { FrameSessionBar } from "./FrameSessionBar";
@@ -30,8 +26,8 @@ export function FrameControl() {
 
 function FrameControlContent() {
   const sessionQuery = useQuery(() => ({
-    queryKey: FRAME_SESSION_QUERY_KEY,
-    queryFn: loadFrameSession,
+    queryKey: SESSION_QUERY_KEY,
+    queryFn: loadSession,
     retry: false,
   }));
 
