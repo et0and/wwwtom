@@ -1,5 +1,4 @@
-import { Effect, Option, Schema } from "effect";
-import { TomSecretsSchema } from "@tom/schemas/secrets";
+import { Effect } from "effect";
 import { InfrastructureConfigError } from "@tom/types/errors";
 import { parseCommaSeparated } from "@tom/schemas/env";
 
@@ -35,15 +34,12 @@ const adminEmails = (label: string, value: string | undefined) =>
   );
 
 const bundleSecret = (label: string, value: string | undefined) =>
-  required(label, value, (secret) => secret.trim() !== "", `${label} must be set in TOM_SECRETS`);
-
-/** Deploy-time TOM_SECRETS copy; absent or malformed bundles read as empty. */
-const parseBundle = (): Record<string, string> => {
-  const raw = process.env.TOM_SECRETS;
-  return raw === undefined
-    ? {}
-    : Option.getOrElse(Schema.decodeUnknownOption(TomSecretsSchema)(raw), () => ({}));
-};
+  required(
+    label,
+    value,
+    (secret) => secret.trim() !== "",
+    `${label} must be set in the secret bundle`,
+  );
 
 // Per-tenant keys never reach dev worker env under their package names.
 const TENANT_KEYS = ["BETTER_AUTH_SECRET", "INTERNAL_API_TOKEN", "CMS_ADMIN_EMAILS"].flatMap(
@@ -76,9 +72,9 @@ const tenantDevSecrets = (bundle: Record<string, string>, tenant: "TOM" | "SOPHI
 
 export const resolveDeploySecrets = (
   isAlchemyDev: boolean,
+  bundle: Record<string, string>,
 ): Effect.Effect<TenantDeploySecrets, InfrastructureConfigError> =>
   Effect.gen(function* () {
-    const bundle = parseBundle();
     const tomAdminEmails = yield* adminEmails(
       "TOM_CMS_ADMIN_EMAILS",
       process.env.TOM_CMS_ADMIN_EMAILS ?? bundle.TOM_CMS_ADMIN_EMAILS ?? bundle.CMS_ADMIN_EMAILS,

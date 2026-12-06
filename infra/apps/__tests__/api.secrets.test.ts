@@ -1,11 +1,9 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { Effect, Schema } from "effect";
-import { TomSecretsSchema } from "@tom/schemas/secrets";
+import { Effect } from "effect";
 import { InfrastructureConfigError } from "@tom/types/errors";
 import { resolveDeploySecrets } from "../api.secrets.ts";
 
 const MANAGED_ENV_KEYS = [
-  "TOM_SECRETS",
   "TOM_CMS_ADMIN_EMAILS",
   "SOPHIE_CMS_ADMIN_EMAILS",
   "GOOGLE_CLIENT_ID",
@@ -40,26 +38,30 @@ const bundle = {
   UNRELATED: "kept",
 } as const;
 
-/** Seed TOM_SECRETS from the bundle fixture; undefined overrides drop keys. */
+let currentBundle: Record<string, string> = {};
+
+/** Seed the deploy bundle from the fixture; undefined overrides drop keys. */
 const setBundle = (
   overrides: Partial<Record<keyof typeof bundle, string | undefined>> = {},
 ): void => {
-  const entries = Object.entries({ ...bundle, ...overrides }).filter(
-    (entry): entry is [string, string] => entry[1] !== undefined,
+  currentBundle = Object.fromEntries(
+    Object.entries({ ...bundle, ...overrides }).filter(
+      (entry): entry is [string, string] => entry[1] !== undefined,
+    ),
   );
-  setEnv({ TOM_SECRETS: Schema.encodeSync(TomSecretsSchema)(Object.fromEntries(entries)) });
 };
 
 const resolveSecrets = (isAlchemyDev: boolean) =>
-  Effect.runPromise(resolveDeploySecrets(isAlchemyDev));
+  Effect.runPromise(resolveDeploySecrets(isAlchemyDev, currentBundle));
 
 const expectFailure = async (variable: string): Promise<void> => {
-  const failure = await Effect.runPromise(Effect.flip(resolveDeploySecrets(false)));
+  const failure = await Effect.runPromise(Effect.flip(resolveDeploySecrets(false, currentBundle)));
   expect(failure).toBeInstanceOf(InfrastructureConfigError);
   expect(failure.variable).toBe(variable);
 };
 
 afterEach(() => {
+  currentBundle = {};
   for (const key of MANAGED_ENV_KEYS) {
     const value = originalEnv[key];
     if (value === undefined) delete process.env[key];
@@ -84,7 +86,6 @@ describe("resolveDeploySecrets", () => {
   it("prefers deploy-time env over the bundle", async () => {
     setBundle();
     setEnv({
-      TOM_SECRETS: process.env.TOM_SECRETS,
       TOM_CMS_ADMIN_EMAILS: "env-tom@example.com",
       GOOGLE_CLIENT_ID: "env-google-id",
     });
@@ -146,14 +147,9 @@ describe("resolveDeploySecrets", () => {
       label: "a blank env override",
       setup: () => {
         setBundle();
-        setEnv({ TOM_SECRETS: process.env.TOM_SECRETS, GOOGLE_CLIENT_ID: "   " });
+        setEnv({ GOOGLE_CLIENT_ID: "   " });
       },
       variable: "GOOGLE_CLIENT_ID",
-    },
-    {
-      label: "a malformed bundle",
-      setup: () => setEnv({ TOM_SECRETS: "not-json" }),
-      variable: "TOM_CMS_ADMIN_EMAILS",
     },
   ])("fails closed on $label", async ({ setup, variable }) => {
     setup();
