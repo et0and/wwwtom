@@ -40,6 +40,29 @@ export interface CmsD1Binding {
   readonly exec: (query: string) => Promise<unknown>;
 }
 
+// Minimal Worker-safe KV surface for bookmarks. The real KVNamespace binding
+// satisfies it structurally; the api owns the data and tests use a map.
+export interface BookmarksKvKey {
+  readonly name: string;
+}
+
+export interface BookmarksKvList {
+  readonly keys: ReadonlyArray<BookmarksKvKey>;
+  readonly list_complete?: boolean;
+  readonly cursor?: string;
+}
+
+export interface BookmarksKvBinding {
+  readonly get: (key: string) => Promise<string | null>;
+  readonly put: (key: string, value: string) => Promise<void>;
+  readonly delete: (key: string) => Promise<void>;
+  readonly list: (options?: {
+    readonly prefix?: string;
+    readonly cursor?: string;
+    readonly limit?: number;
+  }) => Promise<BookmarksKvList>;
+}
+
 // Minimal Worker-safe assets surface (Workers Static Assets ASSETS
 // binding); tests omit it and fall back to same-origin fetch.
 export interface CmsAssetsBinding {
@@ -158,6 +181,9 @@ export type CloudflareEnv = {
     readonly get: (key: string) => Promise<string | null>;
     readonly put: (key: string, value: string) => Promise<void>;
   };
+  // Bookmark records and open counters, owned by the api stack. Only the api
+  // binds it; the adapter reads bookmarks through the internal api routes.
+  BOOKMARKS_KV?: BookmarksKvBinding;
   // Workers Static Assets binding serving apps/api/public (OG fonts). Set
   // by the api stack; absent in tests, which fall back to same-origin fetch.
   ASSETS?: CmsAssetsBinding;

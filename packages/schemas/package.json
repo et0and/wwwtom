@@ -7,6 +7,7 @@
     "./arena": "./src/arena.ts",
     "./arena-content": "./src/arena-content.ts",
     "./arena-frame": "./src/arena-frame.ts",
+    "./bookmarks": "./src/bookmarks.ts",
     "./cms": "./src/cms.ts",
     "./frame-state": "./src/frame-state.ts",
     "./gavin": "./src/gavin.ts",

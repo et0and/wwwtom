@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { Effect, Layer } from "effect";
-import type { CloudflareEnv } from "@tom/utils/config";
+import type { BookmarksKvBinding, CloudflareEnv } from "@tom/utils/config";
 import { TelegramService } from "@tom/utils/telegram";
 import { buildGuestbookSignAlert, processMessage, queueHandler } from "../queue/consumer";
 import { testEnv } from "../test/helpers";
@@ -49,6 +49,26 @@ const queueMessage = <Body>(id: string, body: Body) => {
   const retry = vi.fn();
   return { message: { id, body, ack, retry }, ack, retry };
 };
+
+const createKv = (): BookmarksKvBinding & { store: Map<string, string>; puts: string[] } => {
+  const store = new Map<string, string>();
+  const puts: string[] = [];
+  return {
+    store,
+    puts,
+    get: async (key) => store.get(key) ?? null,
+    put: async (key, value) => {
+      puts.push(key);
+      store.set(key, value);
+    },
+    delete: async (key) => {
+      store.delete(key);
+    },
+    list: async () => ({ keys: [], list_complete: true }),
+  };
+};
+
+const BOOKMARK_ID = "11111111-1111-4111-8111-111111111111";
 
 describe("queueHandler", () => {
   // No Telegram credentials in the test env, so TelegramService.layer is a
@@ -111,6 +131,25 @@ describe("queueHandler", () => {
       expect(second.retry).toHaveBeenCalledOnce();
     } finally {
       vi.unstubAllGlobals();
+    }
+  });
+
+  it("counts three bookmark-open messages for one bookmark", async () => {
+    const kv = createKv();
+    const messages = ["b1", "b2", "b3"].map((id) =>
+      queueMessage(id, { kind: "bookmark-open", id: BOOKMARK_ID }),
+    );
+
+    await queueHandler(
+      { messages: messages.map((entry) => entry.message) },
+      testEnv({ BOOKMARKS_KV: kv }),
+    );
+
+    expect(await kv.get(`opens:${BOOKMARK_ID}`)).toBe("3");
+    expect(kv.puts.filter((key) => key === `opens:${BOOKMARK_ID}`)).toHaveLength(1);
+    for (const entry of messages) {
+      expect(entry.ack).toHaveBeenCalledOnce();
+      expect(entry.retry).not.toHaveBeenCalled();
     }
   });
 });
