@@ -1,3 +1,4 @@
+import { isResolved } from "alchemy/Diff";
 import * as Provider from "alchemy/Provider";
 import { Resource } from "alchemy/Resource";
 import { Config, Effect, Layer, Redacted, Schema } from "effect";
@@ -266,15 +267,28 @@ export const SecretBundleProvider = () =>
       const settings = yield* infisicalSettings.pipe(Effect.orDie);
 
       return {
+        // Props only say where to read. Contents change without them, so a
+        // deploy must re-read unless the engine has no resolved props yet.
+        // Returning noop here would freeze the bundle at its first deploy.
+        diff: ({ news }) =>
+          Effect.succeed(isResolved(news) ? ({ action: "update" } as const) : undefined),
         // Every attribute is a snapshot of the folder, so none is stable
         // across an update: a changed environment or path must expose fresh
         // downstream values, not the previous bundle.
         reconcile: Effect.fn(function* ({ news, output }) {
           const next = yield* buildAttributes(settings, news);
-          // Idempotent: an unchanged bundle reuses the stored output, so a
-          // deploy that only re-reads Infisical writes no state change.
-          if (
+          // Idempotent on both identity and contents: an unchanged source
+          // reuses the stored output, so a deploy that only re-reads
+          // Infisical writes no state change. A changed project, environment
+          // or path must still return fresh attributes even when the folder
+          // happens to hold identical values.
+          const sameSource =
             output !== undefined &&
+            output.projectId === next.projectId &&
+            output.environment === next.environment &&
+            output.secretPath === next.secretPath;
+          if (
+            sameSource &&
             output.digest === next.digest &&
             Redacted.value(output.json) === Redacted.value(next.json)
           ) {

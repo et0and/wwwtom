@@ -84,17 +84,33 @@ const stubSecrets = (secrets: ReadonlyArray<ListSecret>): void => {
 const reconcile = (
   service: Provider.ProviderService<SecretBundle>,
   output: SecretBundleAttributes | undefined,
+  news: SecretBundleProps = props,
 ) =>
   service.reconcile({
     id: "tom-secrets",
     fqn: "tom-secrets",
     instanceId: "test",
-    news: props,
+    news,
     olds: undefined,
     output,
     session: undefined as never,
     bindings: [],
   });
+
+const diff = (service: Provider.ProviderService<SecretBundle>, news: SecretBundleProps = props) => {
+  const providerDiff = service.diff;
+  if (providerDiff === undefined) return Effect.die("diff missing");
+  return providerDiff({
+    id: "tom-secrets",
+    fqn: "tom-secrets",
+    instanceId: "test",
+    olds: props,
+    news,
+    output: undefined,
+    oldBindings: [],
+    newBindings: [],
+  });
+};
 
 const runWithProvider = <A, E>(
   program: (service: Provider.ProviderService<SecretBundle>) => Effect.Effect<A, E>,
@@ -145,6 +161,12 @@ describe("Infisical.SecretBundle reconcile", () => {
     ).toBe(true);
   });
 
+  it("requests an update on every resolved plan so rotations re-read", async () => {
+    const result = await Effect.runPromise(runWithProvider((service) => diff(service)));
+
+    expect(result).toEqual({ action: "update" });
+  });
+
   it("returns the cached output when the bundle is unchanged", async () => {
     stubSecrets([{ secretKey: "ALPHA", secretValue: "1" }]);
 
@@ -154,6 +176,35 @@ describe("Infisical.SecretBundle reconcile", () => {
     const second = await Effect.runPromise(runWithProvider((service) => reconcile(service, first)));
 
     expect(second).toBe(first);
+  });
+
+  it("returns fresh attributes when a secret value changes", async () => {
+    stubSecrets([{ secretKey: "ALPHA", secretValue: "1" }]);
+    const first = await Effect.runPromise(
+      runWithProvider((service) => reconcile(service, undefined)),
+    );
+
+    stubSecrets([{ secretKey: "ALPHA", secretValue: "2" }]);
+    const second = await Effect.runPromise(runWithProvider((service) => reconcile(service, first)));
+
+    expect(second).not.toBe(first);
+    expect(Redacted.value(second.json)).toBe('{"ALPHA":"2"}');
+    expect(second.digest).not.toBe(first.digest);
+  });
+
+  it("does not reuse cached attributes when the environment changes", async () => {
+    stubSecrets([{ secretKey: "ALPHA", secretValue: "1" }]);
+    const first = await Effect.runPromise(
+      runWithProvider((service) => reconcile(service, undefined)),
+    );
+
+    const second = await Effect.runPromise(
+      runWithProvider((service) => reconcile(service, first, { ...props, environment: "staging" })),
+    );
+
+    expect(second).not.toBe(first);
+    expect(second.environment).toBe("staging");
+    expect(Redacted.value(second.json)).toBe(Redacted.value(first.json));
   });
 
   it("fails closed on an empty bundle", async () => {
