@@ -1,3 +1,10 @@
+# [5.2.0](https://github.com/et0and/wwwtom/compare/v5.1.0...v5.2.0) (2026-12-06)
+
+
+### Features
+
+* **yufu:** add the Effect UI app with PR previews ([#280](https://github.com/et0and/wwwtom/issues/280)) ([23d9ba9](https://github.com/et0and/wwwtom/commit/23d9ba939b9b52f0d9b9e68ff995d96924656c1a))
+
 # [5.1.0](https://github.com/et0and/wwwtom/compare/v5.0.3...v5.1.0) (2026-12-05)
 
 
