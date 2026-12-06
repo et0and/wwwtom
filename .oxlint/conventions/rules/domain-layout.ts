@@ -1,12 +1,32 @@
+import { existsSync } from "node:fs";
+import { basename, dirname, join, relative } from "node:path";
 import { defineRule } from "@oxlint/plugins";
 import type { ESTree } from "@oxlint/plugins";
 
 const mechanismDirectories = new Set(["config", "integrations", "routes", "services"]);
 
-/** Framework-mandated route directories, and the only places "routes" is legal. */
-const frameworkRouteDirectories = new Set(["apps/web/src/routes", "apps/sophie/src/routes"]);
+/** Packages whose `src/routes` is mandated by the framework, not chosen. */
+const frameworkRouteOwners = new Set(["sophie", "web"]);
 
 const normalize = (value: string) => value.split("\\").join("/");
+
+/**
+ * Walk up to the owning package so the rule sees package-relative segments.
+ * An absolute checkout path can itself contain `services` or `config`.
+ */
+const packageRoot = (filename: string) => {
+  let current = dirname(filename);
+
+  while (!existsSync(join(current, "package.json"))) {
+    const parent = dirname(current);
+
+    if (parent === current) return current;
+
+    current = parent;
+  }
+
+  return current;
+};
 
 /**
  * Backend domains live at `src/{domain}`, named for the area they serve, not
@@ -28,16 +48,16 @@ export const domainLayout = defineRule({
     return {
       Program(node: ESTree.Program) {
         const filename = normalize(context.physicalFilename);
-        const inFrameworkRoutes = [...frameworkRouteDirectories].some((directory) =>
-          filename.includes(`/${directory}/`),
-        );
-
-        const parts = filename.split("/");
+        const root = normalize(packageRoot(filename));
+        const parts = relative(root, filename).split("/");
 
         for (const part of parts) {
           if (!mechanismDirectories.has(part)) continue;
 
-          if (part === "routes" && inFrameworkRoutes) continue;
+          const isFrameworkRoutes =
+            part === "routes" && parts[0] === "src" && frameworkRouteOwners.has(basename(root));
+
+          if (isFrameworkRoutes) continue;
 
           context.report({
             node,

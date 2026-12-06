@@ -38,11 +38,12 @@ function walk(directory: string): string[] {
   });
 }
 
-const workspacePackages = ["apps", "packages", "infra"].flatMap((area) =>
-  readdirSync(join(root, area), { withFileTypes: true })
+const workspacePackages = ["apps", "packages", "infra"].flatMap((area) => [
+  ...(exists(`${area}/package.json`) ? [area] : []),
+  ...readdirSync(join(root, area), { withFileTypes: true })
     .filter((entry) => entry.isDirectory() && exists(`${area}/${entry.name}/package.json`))
     .map((entry) => `${area}/${entry.name}`),
-);
+]);
 
 const dependencyVersion = (path: string, name: string) => {
   const manifest = json(`${path}/package.json`);
@@ -129,8 +130,10 @@ describe("pinned versions", () => {
       url?.match(/^https:\/\/pkg\.pr\.new\/Effect-TS\/ui\/@[^@]+@([0-9a-f]+)$/u),
     );
 
-    expect(snapshots.every((match) => match !== null)).toBe(true);
-    expect(new Set(snapshots.map((match) => match?.[1])).size).toBe(1);
+    const resolved = snapshots.filter((match) => match !== null && match !== undefined);
+
+    expect(resolved).toHaveLength(3);
+    expect(new Set(resolved.map((match) => match[1])).size).toBe(1);
     expect(dependencyVersion("apps/yufu", "effect")).toBe("4.1.4");
   });
 });

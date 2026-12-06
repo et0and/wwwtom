@@ -133,7 +133,8 @@ const styles = stylex.create({
  * The StyleX babel plugin cannot statically resolve a style chosen by a
  * nested ternary (`cond ? (cond2 ? a : b) : c`) or by a derived function's
  * return value as the lookup key — only a single ternary over a direct
- * `merge()` prop, or a map indexed by one, compiles. See AGENTS.md note.
+ * `merge()` prop, or a map indexed by one, compiles. See
+ * `packages/ui/src/DESIGN.md`.
  */
 const rootSegmentedSizeStyles = { sm: styles.rootSegmentedSm, base: styles.rootSegmentedBase };
 const pillSizeStyles = { sm: styles.pillSm, base: styles.pillBase };

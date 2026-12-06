@@ -43,6 +43,9 @@ Styling is StyleX, not Tailwind. Spread a `stylex.attrs()` result:
   is silently ignored; callers pass a compiled `stylex.create` style.
 - never index a StyleX namespace at runtime: it types as one opaque object. Use
   flat keys (`sizeXs`, `bold`) or a plain record map.
+- the StyleX babel plugin resolves a style key statically. A nested ternary or
+  a derived function's return value does not compile; use one ternary over a
+  direct `merge()` prop, or a flat map indexed by one.
 - attribute states use `:is([data-state=open])`; StyleX rejects a bare
   `[data-state=open]`. Compound selectors work inside the same `:is()`.
 - ancestor states use `stylex.when.ancestor(":hover")`, not `group-*`.

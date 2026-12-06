@@ -23,6 +23,9 @@ const removedImports = new Set([
 
 const removedJsx = new Set(["ErrorBoundary", "Index", "Suspense"]);
 
+/** `produce` lives in the store entrypoint, the rest in the main one. */
+const solidSources = new Set(["solid-js", "solid-js/store"]);
+
 export const solid2Only = defineRule({
   meta: {
     type: "problem",
@@ -41,7 +44,7 @@ export const solid2Only = defineRule({
   create(context) {
     return {
       ImportDeclaration(node: ESTree.ImportDeclaration) {
-        if (node.source.value !== "solid-js") return;
+        if (!solidSources.has(node.source.value)) return;
 
         for (const specifier of node.specifiers) {
           if (
