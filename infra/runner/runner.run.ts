@@ -1,25 +1,24 @@
 import * as Cloudflare from "@alchemy.run/cloudflare";
 import { ALCHEMY_DEV } from "alchemy";
-import { Effect, Option, Schema } from "effect";
+import { Effect, Layer } from "effect";
+import { ConfigError } from "effect/Config";
+import { SourceError } from "effect/ConfigProvider";
 import { Stack } from "alchemy/Stack";
 import { Stage } from "alchemy/Stage";
 import { stageHost, tomSecrets } from "../shared.run.ts";
-import { TomSecretsSchema } from "@tom/schemas/secrets";
+import { tomSecretBundle, parseTomSecrets } from "../secrets/tom-secrets.ts";
+import * as Infisical from "../secrets/infisical.ts";
 
 export const runner = Effect.gen(function* () {
   const stage = yield* Stage;
   const isAlchemyDev = yield* ALCHEMY_DEV;
 
+  const bundle = yield* tomSecretBundle;
+  const bundleJson = yield* bundle.json;
   // Secrets Store bindings are not supported in local workerd mode, so under
-  // `alchemy dev` the TOM_SECRETS bundle is split into plain vars instead.
-  const devSecrets: Record<string, string> = {};
-  if (isAlchemyDev) {
-    const bundle = process.env.TOM_SECRETS;
-    if (bundle) {
-      const parsed = Schema.decodeUnknownOption(TomSecretsSchema)(bundle);
-      if (Option.isSome(parsed)) Object.assign(devSecrets, parsed.value);
-    }
-  }
+  // `alchemy dev` the Infisical bundle is split into plain vars instead.
+  const devSecrets = isAlchemyDev ? yield* parseTomSecrets(yield* bundleJson) : {};
+  const sharedSecrets = isAlchemyDev ? undefined : yield* tomSecrets(bundle);
 
   // The Axiom ingest token is minted by the shared stack (production only);
   // reference it there instead of re-registering, which would fight over
@@ -61,7 +60,7 @@ export const runner = Effect.gen(function* () {
       }),
       GITHUB_REPOSITORY: "et0and/wwwtom",
       RUNNER_LABELS: "cloudflare-sandbox",
-      ...(isAlchemyDev ? undefined : { TOM_SECRETS: tomSecrets }),
+      ...(sharedSecrets && { TOM_SECRETS: sharedSecrets }),
       ...(axiomToken && { AXIOM_TOKEN: axiomToken }),
     },
   });
@@ -70,7 +69,7 @@ export const runner = Effect.gen(function* () {
 export default Stack(
   "wwwtom-runner",
   {
-    providers: Cloudflare.providers(),
+    providers: Layer.mergeAll(Cloudflare.providers(), Infisical.providers()),
     state: Cloudflare.state(),
   },
   Effect.gen(function* () {
@@ -79,5 +78,9 @@ export default Stack(
     return {
       url: worker.url,
     };
-  }),
+  }).pipe(
+    Effect.mapError(
+      (error) => new ConfigError(new SourceError({ message: error.message, cause: error })),
+    ),
+  ),
 );
