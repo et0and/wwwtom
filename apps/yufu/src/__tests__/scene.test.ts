@@ -5,11 +5,11 @@ import { test } from "vitest";
 
 import { YufuPage } from "../main";
 
-test("renders the app heading", async () => {
+test("renders the studio tagline", async () => {
   await Effect.runPromise(
     Effect.gen(function* () {
       const scene = yield* HtmlScene.make(YufuPage, {});
-      scene.expect(Locator.text("ABOUT YUFU")).toExist();
+      scene.expect(Locator.text("EXPERIMENTAL CREATIVE STUDIO")).toExist();
     }).pipe(Effect.scoped),
   );
 });

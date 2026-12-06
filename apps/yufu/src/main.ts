@@ -15,41 +15,61 @@ export const YufuPage = Html.component({
 }).make({
   init: () => null,
   update: ($) => $.model,
-  head: () => [Head.title("Yufu")],
+  head: () => [Head.title("Yufugumi and Company")],
   view: (h) =>
     h.main
       .class(sx(styles.root))
       .children(
-        h.pre
-          .class(sx(styles.document))
+        h.header
+          .class(sx(styles.header))
           .children(
-            h.code
-              .class(sx(styles.code))
+            h.h1
+              .class(sx(styles.wordmark))
+              .children("YUFUGUMI AND COMPANY ", h.span.class(sx(styles.cursor)).children("█")),
+            h.p.class(sx(styles.tagline)).children("EXPERIMENTAL CREATIVE STUDIO"),
+          ),
+        h.hr.class(sx(styles.rule)),
+        h.section
+          .class(sx(styles.section))
+          .children(
+            h.h2.class(sx(styles.heading)).children("About"),
+            h.p
+              .class(sx(styles.body))
               .children(
-                h.span
-                  .class(sx(styles.header))
-                  .children(
-                    "YUFU ",
-                    h.span.class(sx(styles.cursor)).children("█"),
-                    "\nEFFECT UI WEB APP\n2026",
-                  ),
-                "\n\n",
-                h.span.class(sx(styles.spaced)).children("~*~ © Yufu ~*~"),
-                "\n\n",
-                h.span.class(sx(styles.h1)).children("ABOUT YUFU"),
-                "\n\nYufu is a blank Effect UI web app.\n\n",
-                h.span.class(sx(styles.h2)).children("STACK"),
-                "\n\nEffect UI, Effect, and StyleX.\n\n",
-                h.span.class(sx(styles.h2)).children("LINKS"),
-                "\n\n- [Effect UI](",
-                h.a
-                  .attr("href", "https://ui.effect.website")
-                  .attr("target", "_blank")
-                  .attr("rel", "noreferrer")
-                  .class(sx(styles.link))
-                  .children("https://ui.effect.website"),
-                ")\n",
+                "Yufugumi and Company is an experimental creative studio.",
+                " We make digital and physical things: small tools,",
+                " websites, interfaces, printed matter, objects, and the",
+                " occasional machine.",
               ),
+            h.p
+              .class(sx(styles.body))
+              .children(
+                "The studio is a place to try ideas in public, follow them",
+                " until they work, and keep what is useful.",
+              ),
+          ),
+        h.section
+          .class(sx(styles.section))
+          .children(
+            h.h2.class(sx(styles.heading)).children("Work"),
+            h.h3.class(sx(styles.subheading)).children("Digital"),
+            h.p
+              .class(sx(styles.body))
+              .children(
+                "Websites, tools, and interfaces, built with care and an eye",
+                " on the edges.",
+              ),
+            h.h3.class(sx(styles.subheading)).children("Physical"),
+            h.p
+              .class(sx(styles.body))
+              .children("Print, objects, and small machines. Made by hand, or close", " to it."),
+          ),
+        h.footer
+          .class(sx(styles.footer))
+          .children(
+            h.hr.class(sx(styles.rule)),
+            h.p.class(sx(styles.colophon)).children("~*~ © Yufugumi and Company ~*~"),
+            h.p.class(sx(styles.year)).children("2026"),
           ),
       ),
 });

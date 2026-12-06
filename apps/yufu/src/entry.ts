@@ -10,8 +10,12 @@ if (root === null) {
   throw new Error("Yufu: #root element is missing");
 }
 
-const Main = BrowserHost.mount(YufuPage, {}, root).pipe(
-  Layer.provide(DevTools.layer({ position: "BottomRight" })),
-);
+const Mounted = BrowserHost.mount(YufuPage, {}, root);
+
+// The devtools overlay is for local work only; the public site ships without
+// it.
+const Main = import.meta.env.DEV
+  ? Mounted.pipe(Layer.provide(DevTools.layer({ position: "BottomRight" })))
+  : Mounted;
 
 Layer.launch(Main).pipe(Effect.runFork);
