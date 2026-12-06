@@ -38,13 +38,15 @@ const bundle = {
   UNRELATED: "kept",
 } as const;
 
-let currentBundle: Record<string, string> = {};
+type DeploySecretState = { bundle: Record<string, string> };
+
+const secretState: DeploySecretState = { bundle: {} };
 
 /** Seed the deploy bundle from the fixture; undefined overrides drop keys. */
 const setBundle = (
   overrides: Partial<Record<keyof typeof bundle, string | undefined>> = {},
 ): void => {
-  currentBundle = Object.fromEntries(
+  secretState.bundle = Object.fromEntries(
     Object.entries({ ...bundle, ...overrides }).filter(
       (entry): entry is [string, string] => entry[1] !== undefined,
     ),
@@ -52,16 +54,18 @@ const setBundle = (
 };
 
 const resolveSecrets = (isAlchemyDev: boolean) =>
-  Effect.runPromise(resolveDeploySecrets(isAlchemyDev, currentBundle));
+  Effect.runPromise(resolveDeploySecrets(isAlchemyDev, secretState.bundle));
 
 const expectFailure = async (variable: string): Promise<void> => {
-  const failure = await Effect.runPromise(Effect.flip(resolveDeploySecrets(false, currentBundle)));
+  const failure = await Effect.runPromise(
+    Effect.flip(resolveDeploySecrets(false, secretState.bundle)),
+  );
   expect(failure).toBeInstanceOf(InfrastructureConfigError);
   expect(failure.variable).toBe(variable);
 };
 
 afterEach(() => {
-  currentBundle = {};
+  secretState.bundle = {};
   for (const key of MANAGED_ENV_KEYS) {
     const value = originalEnv[key];
     if (value === undefined) delete process.env[key];

@@ -202,9 +202,9 @@ const toRecord = (
     );
   }
 
-  const record: Record<string, string> = {};
+  const record = new Map<string, string>();
   for (const { secretKey, secretValue } of secrets) {
-    if (secretKey in record) {
+    if (record.has(secretKey)) {
       return Effect.fail(
         new InfrastructureConfigError({
           variable: "INFISICAL_SECRETS",
@@ -212,9 +212,9 @@ const toRecord = (
         }),
       );
     }
-    record[secretKey] = secretValue;
+    record.set(secretKey, secretValue);
   }
-  return Effect.succeed(record);
+  return Effect.succeed(Object.fromEntries(record));
 };
 
 /**
@@ -266,7 +266,9 @@ export const SecretBundleProvider = () =>
       const settings = yield* infisicalSettings.pipe(Effect.orDie);
 
       return {
-        stables: ["projectId", "environment", "secretPath"],
+        // Every attribute is a snapshot of the folder, so none is stable
+        // across an update: a changed environment or path must expose fresh
+        // downstream values, not the previous bundle.
         reconcile: Effect.fn(function* ({ news, output }) {
           const next = yield* buildAttributes(settings, news);
           // Idempotent: an unchanged bundle reuses the stored output, so a

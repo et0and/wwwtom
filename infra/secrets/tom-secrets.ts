@@ -29,12 +29,26 @@ export const tomSecretBundle = Effect.gen(function* () {
 export const parseTomSecrets = (
   json: Redacted.Redacted<string>,
 ): Effect.Effect<Record<string, string>, InfrastructureConfigError> =>
-  Effect.try({
-    try: () => Schema.decodeUnknownSync(TomSecretsSchema)(Redacted.value(json)),
-    catch: (cause) =>
-      new InfrastructureConfigError({
-        variable: "TOM_SECRETS",
-        message: "The Infisical TOM_SECRETS bundle must be a JSON object of string values",
-        cause,
-      }),
+  Schema.decodeEffect(TomSecretsSchema)(Redacted.value(json)).pipe(
+    Effect.mapError(
+      (cause) =>
+        new InfrastructureConfigError({
+          variable: "TOM_SECRETS",
+          message: "The Infisical TOM_SECRETS bundle must be a JSON object of string values",
+          cause,
+        }),
+    ),
+  );
+
+/**
+ * Resolve the resource's `json` attribute and parse it. Alchemy attributes
+ * are plan-time Outputs, so this is the one place that walks the Output
+ * accessor before the value becomes a plain record.
+ */
+export const parseSecretBundle = (
+  bundle: SecretBundle,
+): Effect.Effect<Record<string, string>, InfrastructureConfigError> =>
+  Effect.gen(function* () {
+    const json = yield* bundle.json;
+    return yield* parseTomSecrets(yield* json);
   });

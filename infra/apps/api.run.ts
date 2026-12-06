@@ -15,7 +15,7 @@ import {
   tomSecrets,
   workerObservability,
 } from "../shared.run.ts";
-import { tomSecretBundle, parseTomSecrets } from "../secrets/tom-secrets.ts";
+import { tomSecretBundle, parseSecretBundle } from "../secrets/tom-secrets.ts";
 import * as Infisical from "../secrets/infisical.ts";
 import { tomQueue, tomQueueDlq } from "../queues/tom.queue.ts";
 import { cmsD1 } from "../cms/cms.storage.ts";
@@ -35,7 +35,6 @@ export const api = Effect.gen(function* () {
   const stage = yield* Stage;
   const isAlchemyDev = yield* ALCHEMY_DEV;
   const bundle = yield* tomSecretBundle;
-  const bundleJson = yield* bundle.json;
   const {
     tomDevSecrets,
     sophieDevSecrets,
@@ -43,7 +42,7 @@ export const api = Effect.gen(function* () {
     sophieAdminEmails,
     sophieGoogleClientId,
     sophieGoogleClientSecret,
-  } = yield* resolveDeploySecrets(isAlchemyDev, yield* parseTomSecrets(yield* bundleJson));
+  } = yield* resolveDeploySecrets(isAlchemyDev, yield* parseSecretBundle(bundle));
   const sharedSecrets = isAlchemyDev ? undefined : yield* tomSecrets(bundle);
 
   // The Axiom ingest token is minted by the shared stack (production only);
