@@ -201,8 +201,11 @@ Cloudflare Secrets Store still exposes the resulting JSON to Workers as
 `TOM_SECRETS`, but no deploy reads `TOM_SECRETS` from the environment any more.
 
 Create the Infisical project and a machine identity with **Universal Auth** and
-read access to it, then set these variables wherever the deploy runs (GitHub
-environment secrets in CI, `infra/.dev.vars` locally):
+read access to it, then set these variables wherever the deploy runs. Add them
+as **repository** secrets under Settings → Secrets and variables → Actions.
+The preview workflow declares no `environment`, and the deploy workflow's
+environment secrets inherit repository secrets, so one set covers every stage.
+`infra/.dev.vars` holds the same values locally.
 
 - `INFISICAL_CLIENT_ID` / `INFISICAL_CLIENT_SECRET` — Universal Auth client
   credentials. They are held redacted and never appear in resource props or
@@ -257,6 +260,11 @@ One-time migration from the old environment-seeded secret:
 The provider fails closed: an empty folder, a duplicate secret key, a malformed
 response or a non-2xx Infisical response aborts the deploy before anything is
 written. It never deletes or updates Infisical secrets.
+
+A missing repository secret reaches the workflow as an empty string. Wait until
+the five values exist before you rerun a failed preview or deploy. The first
+symptom is `SchemaError(Expected string at ["INFISICAL_CLIENT_ID"])` while the
+shared stack resolves its services.
 
 Alchemy persists the bundle in state under a `Redacted` marker. `Redacted` hides
 it from logs, not from state: the Cloudflare state store encrypts state at rest
