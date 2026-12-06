@@ -51,11 +51,14 @@ export const domainLayout = defineRule({
         const root = normalize(packageRoot(filename));
         const parts = normalize(relative(root, filename)).split("/");
 
-        for (const part of parts) {
+        for (const [index, part] of parts.entries()) {
           if (!mechanismDirectories.has(part)) continue;
 
           const isFrameworkRoutes =
-            part === "routes" && parts[0] === "src" && frameworkRouteOwners.has(basename(root));
+            part === "routes" &&
+            index === 1 &&
+            parts[0] === "src" &&
+            frameworkRouteOwners.has(basename(root));
 
           if (isFrameworkRoutes) continue;
 

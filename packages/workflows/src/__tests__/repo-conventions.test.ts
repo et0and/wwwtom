@@ -38,12 +38,39 @@ function walk(directory: string): string[] {
   });
 }
 
-const workspacePackages = ["apps", "packages", "infra"].flatMap((area) => [
-  ...(exists(`${area}/package.json`) ? [area] : []),
-  ...readdirSync(join(root, area), { withFileTypes: true })
-    .filter((entry) => entry.isDirectory() && exists(`${area}/${entry.name}/package.json`))
-    .map((entry) => `${area}/${entry.name}`),
-]);
+const workspace = parse(read("pnpm-workspace.yaml")) as {
+  packages: string[];
+  catalog: Record<string, string>;
+};
+
+/** Expand one `pnpm-workspace.yaml` glob to the directories that own a manifest. */
+function expandPattern(pattern: string): string[] {
+  const [first, ...rest] = pattern.split("/");
+
+  if (first === undefined) return [];
+
+  const walkSegments = (current: string, remaining: string[]): string[] => {
+    const [segment, ...tail] = remaining;
+
+    if (segment === undefined) {
+      return exists(`${current}/package.json`) ? [current] : [];
+    }
+
+    if (segment !== "*") {
+      return walkSegments(`${current}/${segment}`, tail);
+    }
+
+    if (!exists(current)) return [];
+
+    return readdirSync(join(root, current), { withFileTypes: true })
+      .filter((entry) => entry.isDirectory() && entry.name !== "node_modules")
+      .flatMap((entry) => walkSegments(`${current}/${entry.name}`, tail));
+  };
+
+  return walkSegments(first, rest);
+}
+
+const workspacePackages = [...new Set(workspace.packages.flatMap(expandPattern))];
 
 const dependencyVersion = (path: string, name: string) => {
   const manifest = json(`${path}/package.json`);
@@ -55,7 +82,7 @@ const dependencyVersion = (path: string, name: string) => {
   );
 };
 
-const catalog = (parse(read("pnpm-workspace.yaml")) as { catalog: Record<string, string> }).catalog;
+const catalog = workspace.catalog;
 
 const agentDocs = walk(".").filter((path) => path.endsWith("AGENTS.md"));
 
@@ -70,6 +97,14 @@ describe("agent rule files", () => {
     const oversized = agentDocs.filter((path) => read(path).split("\n").length > 100);
 
     expect(oversized).toEqual([]);
+  });
+});
+
+describe("workspace packages", () => {
+  it("resolves nested packages and skips plain directories", () => {
+    expect(workspacePackages).toContain("infra");
+    expect(workspacePackages).toContain("packages/ui/src/storybook");
+    expect(workspacePackages).not.toContain("apps/adapter/src");
   });
 });
 
