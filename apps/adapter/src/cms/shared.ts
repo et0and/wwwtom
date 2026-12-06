@@ -2,7 +2,7 @@ import { Effect, Schema } from "effect";
 import { CmsPagingSchema, type CmsSlug, type CmsStatusFilter } from "@tom/schemas/cms";
 import { HttpStatus, isErrorStatus } from "@tom/constants/http";
 import { LOCAL_SERVICE_URLS } from "@tom/constants/service-urls";
-import { readCloudflareEnv } from "@tom/utils/config";
+import { Env } from "@tom/utils/env";
 import { getRequestEnv, logContextFromRequest } from "@tom/utils/worker";
 import type { LogContext } from "@tom/utils/logging";
 import { callApi } from "../callApi";
@@ -55,7 +55,7 @@ const proxyCms = <T>(call: TreatyCall<T>, resource: string, context: LogContext)
   );
 
 const cmsApi = async (request: Request) => {
-  const env = simulatorEnv(await readCloudflareEnv(getRequestEnv(request)), request);
+  const env = simulatorEnv(await Effect.runPromise(Env.make(getRequestEnv(request))), request);
   return {
     api: callApi(env.API_URL ?? LOCAL_SERVICE_URLS.api),
     apiUrl: env.API_URL ?? LOCAL_SERVICE_URLS.api,

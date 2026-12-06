@@ -2,7 +2,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { Effect } from "effect";
 import { otelConfigFromResolvedEnv, withLogging } from "../src/logging";
 import { attachRequestContext, getRequestContext } from "../src/worker";
-import { readCloudflareEnv } from "../src/config";
+import { type CloudflareEnv } from "../src/config";
+import { Env } from "../src/env";
 
 type ConsoleLogRecord = {
   level: string;
@@ -188,9 +189,16 @@ describe("otelConfigFromResolvedEnv", () => {
   });
 });
 
-describe("readCloudflareEnv", () => {
+const resolveEnv = (env: CloudflareEnv) =>
+  Effect.runPromise(
+    Effect.gen(function* () {
+      return yield* Env;
+    }).pipe(Effect.provide(Env.layer(env))),
+  );
+
+describe("Env", () => {
   it("resolves the AXIOM_TOKEN Secrets Store binding to its value", async () => {
-    const env = await readCloudflareEnv({
+    const env = await resolveEnv({
       AXIOM_TOKEN: { get: async () => "minted-token" },
       OTEL_TRACES_DATASET: "tom-traces",
     });
@@ -205,12 +213,12 @@ describe("readCloudflareEnv", () => {
       get: async () => "minted-token",
       somethingInternal: "present",
     } as const;
-    const env = await readCloudflareEnv({ AXIOM_TOKEN: binding });
+    const env = await resolveEnv({ AXIOM_TOKEN: binding });
     expect(env.AXIOM_TOKEN).toBe("minted-token");
   });
 
   it("keeps a plain string AXIOM_TOKEN (local dev) as-is", async () => {
-    const env = await readCloudflareEnv({ AXIOM_TOKEN: "dev-token" });
+    const env = await resolveEnv({ AXIOM_TOKEN: "dev-token" });
     expect(env.AXIOM_TOKEN).toBe("dev-token");
   });
 });

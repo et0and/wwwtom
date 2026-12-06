@@ -2,7 +2,8 @@ import { Effect, Schema } from "effect";
 import { HttpStatus } from "@tom/constants/http";
 import { LOCAL_SERVICE_URLS } from "@tom/constants/service-urls";
 import { isAdminEmail, parseAdminEmails, timingSafeEqual } from "@tom/utils/auth";
-import { readCloudflareEnv, type ResolvedCloudflareEnv } from "@tom/utils/config";
+import { type ResolvedCloudflareEnv } from "@tom/utils/config";
+import { Env } from "@tom/utils/env";
 import { getRequestEnv } from "@tom/utils/worker";
 import { forwardHeaders } from "../auth/forward";
 import { AdapterError } from "../runtime";
@@ -16,14 +17,15 @@ const SessionSchema = Schema.Struct({
 export const readFrameEnv = (
   request: Request,
 ): Effect.Effect<ResolvedCloudflareEnv, AdapterError> =>
-  Effect.tryPromise({
-    try: () => readCloudflareEnv(getRequestEnv(request)),
-    catch: () =>
-      new AdapterError({
-        status: HttpStatus.InternalServerError,
-        message: "Failed to read frame configuration",
-      }),
-  });
+  Env.make(getRequestEnv(request)).pipe(
+    Effect.mapError(
+      () =>
+        new AdapterError({
+          status: HttpStatus.InternalServerError,
+          message: "Failed to read frame configuration",
+        }),
+    ),
+  );
 
 /** Bearer token the desk frame presents; fail closed when unset. */
 export const requireDeviceToken = (

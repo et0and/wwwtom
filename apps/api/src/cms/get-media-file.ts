@@ -2,7 +2,7 @@ import { Elysia } from "elysia";
 import { Effect } from "effect";
 import { CmsError } from "@tom/types/errors";
 import { HttpStatus } from "@tom/constants/http";
-import { getRequestEnv } from "@tom/utils/worker";
+
 import { getMediaFile } from "./operations";
 import {
   cmsMediaParamsSchema,
@@ -17,15 +17,14 @@ import {
 export const mediaFileRoute = new Elysia().get(
   "/media/:id/file",
   ({ params, request }) => {
-    const env = getRequestEnv(request);
     return runCms(
       matchFileCache(request.url).pipe(
         Effect.filterOrElse(
           (cached): cached is Response => cached !== undefined,
           () =>
             Effect.gen(function* () {
-              const db = yield* requireCmsD1(env);
-              const r2 = yield* requireCmsR2(env);
+              const db = yield* requireCmsD1;
+              const r2 = yield* requireCmsR2;
               const { id } = yield* decodeMediaParams(params, "get_media_file");
               const { mime, object } = yield* getMediaFile(db, r2, id);
               // Buffered, not streamed: the best-effort workerCache write

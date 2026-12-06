@@ -90,7 +90,7 @@ describe("DatabaseService", () => {
       }).pipe(
         Effect.provide(
           Layer.provide(
-            DatabaseService.Default,
+            DatabaseService.layer,
             makeAppConfigLayer({ DATABASE_URL: connectionString }),
           ),
         ),

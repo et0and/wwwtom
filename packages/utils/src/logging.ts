@@ -1,7 +1,8 @@
 import { Effect, Layer, Logger, References, Tracer } from "effect";
 import { FetchHttpClient } from "effect/http";
 import { OtlpExporter, OtlpLogger, OtlpSerialization, OtlpTracer } from "effect/observability";
-import { readCloudflareEnv, type CloudflareEnv, type ResolvedCloudflareEnv } from "./config";
+import { type CloudflareEnv, type ResolvedCloudflareEnv } from "./config";
+import { Env } from "./env";
 
 /**
  * Structured logging standard for Effect code.
@@ -75,7 +76,7 @@ export const otelConfigFromResolvedEnv = (env: ResolvedCloudflareEnv): OtelConfi
 };
 
 export const otelConfigFromEnv = (env: CloudflareEnv): Promise<OtelConfig | undefined> =>
-  readCloudflareEnv(env).then(otelConfigFromResolvedEnv);
+  Effect.runPromise(Env.make(env)).then(otelConfigFromResolvedEnv);
 
 export const logLevelFromEnv = (env: CloudflareEnv): "Debug" | "Info" =>
   env.LOG_LEVEL === "Debug" ? "Debug" : "Info";
