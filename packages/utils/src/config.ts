@@ -349,15 +349,6 @@ export class CmsR2BindingPort extends Context.Service<CmsR2BindingPort, CmsR2Bin
     raw.CMS_MEDIA ? Layer.succeed(CmsR2BindingPort, raw.CMS_MEDIA) : Layer.empty;
 }
 
-export type WorkQueueBinding = NonNullable<CloudflareEnv["WORK_QUEUE"]>;
-
-export class WorkQueueBindingPort extends Context.Service<WorkQueueBindingPort, WorkQueueBinding>()(
-  "@tom/utils/WorkQueueBindingPort",
-) {
-  static readonly layer = (raw: CloudflareEnv) =>
-    raw.WORK_QUEUE ? Layer.succeed(WorkQueueBindingPort, raw.WORK_QUEUE) : Layer.empty;
-}
-
 export type PartialCloudflareEnv = {
   [K in keyof CloudflareEnv]?: CloudflareEnv[K] | undefined;
 };

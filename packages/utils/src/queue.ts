@@ -1,8 +1,7 @@
-import { Context, Effect, Layer, Option } from "effect";
+import { Context, Effect, Layer } from "effect";
 import type { TomWorkMessageEncoded } from "@tom/schemas/queue";
 import { QueueError } from "@tom/types/errors";
 import type { CloudflareEnv } from "./config";
-import { WorkQueueBindingPort } from "./config";
 
 export interface TomQueueServiceContract {
   readonly send: (message: TomWorkMessageEncoded) => Effect.Effect<void, QueueError>;
@@ -22,17 +21,9 @@ export class TomQueueService extends Context.Service<TomQueueService, TomQueueSe
 const resolveQueue = (
   env: CloudflareEnv,
 ): Effect.Effect<NonNullable<CloudflareEnv["WORK_QUEUE"]>, QueueError> =>
-  Effect.serviceOption(WorkQueueBindingPort).pipe(
-    Effect.flatMap((option) => {
-      const queue = Option.isSome(option) ? option.value : env.WORK_QUEUE;
-      if (!queue) {
-        return Effect.fail(
-          new QueueError({ message: "WORK_QUEUE binding missing from worker env" }),
-        );
-      }
-      return Effect.succeed(queue);
-    }),
-  );
+  env.WORK_QUEUE
+    ? Effect.succeed(env.WORK_QUEUE)
+    : Effect.fail(new QueueError({ message: "WORK_QUEUE binding missing from worker env" }));
 
 const sendToQueue = (
   env: CloudflareEnv,

@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { Effect } from "effect";
 import { otelConfigFromResolvedEnv, withLogging } from "../src/logging";
 import { attachRequestContext, getRequestContext } from "../src/worker";
-import { Env } from "../src/config";
+import { Env, type CloudflareEnv } from "../src/config";
 
 type ConsoleLogRecord = {
   level: string;
@@ -188,7 +188,7 @@ describe("otelConfigFromResolvedEnv", () => {
   });
 });
 
-const resolveEnv = (env: any) =>
+const resolveEnv = (env: CloudflareEnv) =>
   Effect.runPromise(
     Effect.gen(function* () {
       return yield* Env;

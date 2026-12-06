@@ -24,7 +24,7 @@ import { Stage } from "alchemy/Stage";
  * @example Enqueue work from the adapter guestbook route (producer)
  * ```ts
  * // infra/apps/adapter.run.ts binds WORK_QUEUE: tomQueue into the adapter env.
- * import { makeTomQueueLayer, TomQueueService } from "@tom/utils/queue";
+ * import { TomQueueService } from "@tom/utils/queue";
  *
  * const queue = yield* TomQueueService;
  * yield* queue.send({ kind: "guestbook-sign", entryId, ... });

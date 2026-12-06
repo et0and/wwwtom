@@ -150,12 +150,12 @@ export const putFileCache = (url: string, response: Response): Effect.Effect<voi
 /**
  * Best-effort admin check for reads: a live session unlocks drafts,
  * anything else falls back to published-only. Never fails, so anonymous
- * readers never see auth errors. Resolve the env first: production keeps
+ * readers never see auth errors. Read `Env` from context: production keeps
  * BETTER_AUTH_SECRET and the provider keys in the TOM_SECRETS bundle, so
  * the raw worker env cannot build an auth instance. Fast-path: without a
  * session credential (see hasSessionCredential) there is no session to
- * load, so skip the store read, auth init and the D1 lookup entirely —
- * public reads stay at 2-3 D1 queries instead of 3-4.
+ * load, so skip auth init and the D1 lookup entirely — public reads stay
+ * at 2-3 D1 queries instead of 3-4.
  *
  * A session alone is not enough: the allowlist can change after sign-in
  * (and another tenant's provider may issue sessions), so membership is

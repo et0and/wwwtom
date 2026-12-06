@@ -158,7 +158,8 @@ export const closeDb = (connectionString: string): Effect.Effect<void, DatabaseC
 /**
  * Run one statement against the shared connection. Connection setup retries
  * transient failures (exponential backoff); statement failures map to the
- * contract error and fail fast — constraint violations are not retried.
+ * contract error and retry only Postgres serialization/deadlock contention
+ * (40001 / 40P01). Every other statement failure fails fast.
  */
 const query =
   (connectionString: string) =>
