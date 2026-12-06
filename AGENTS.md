@@ -135,7 +135,7 @@ warnings visible without failing `pnpm typecheck`.
 Standard lives in `@tom/utils/logging` (`withLogging`/`LogContext`); worker entries attach context in `onRequest`.
 
 - log via `Effect.log*`; never `console.*` in app code
-- every effect run goes through `runEffect`/`runAdapter` with a `LogContext` from `logContextFromRequest(request, "<service>")` — annotations `requestId`, `sessionId` (guestbook token, else visitor `tom_session` cookie), `userId` (signed-in guestbook handle)
+- every effect run goes through `runEffect`/`runAdapter` with a `LogContext` from `logContextFromRequest(request, "<service>")` — annotations `requestId`, `sessionId` (hashed guestbook session token, else visitor `tom_session` cookie), `userId` (signed-in guestbook handle)
 - spans via `Effect.fn` (`Service.operation`) / `Effect.withSpan("<service>.<operation>")` — named effects are the span standard
 - output: `Logger.consoleStructured` always (Workers Logs); when `OTEL_ENDPOINT` + `AXIOM_TOKEN` are set, spans + logs export to Axiom (traces/logs datasets, default `tom-traces`/`tom-logs`, override with `OTEL_TRACES_DATASET`/`OTEL_LOGS_DATASET`)
 - level defaults to Info; `LOG_LEVEL=Debug` for verbose output
