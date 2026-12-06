@@ -79,6 +79,7 @@ const CREDENTIAL_PATHS = [
   "sa.json",
   "secrets.",
   "auth.json",
+  "token.json",
   ".my.cnf",
   "settings.py",
   "database.yml",
@@ -97,14 +98,19 @@ const CREDENTIAL_PATHS = [
 /**
  * Everything else no visitor or crawler requests. Matched case-insensitively
  * because scanners vary casing to dodge naive rules. This account serves no
- * WordPress, no PHP, no admin panel and no repository or agent-tooling files,
- * so any hit is a probe.
+ * WordPress, no PHP, no admin panel and no repository, IDE or build-tooling
+ * files, so any hit is a probe.
  */
 const PROBE_PATHS = [
   "/.ds_store",
   "/.dockerenv",
+  "/.hg",
+  "/.bzr",
+  "/.idea",
   "/wp-",
   ".php",
+  ".htaccess",
+  "web.config",
   "/administrator",
   "/phpmyadmin",
   "/adminer",
@@ -119,6 +125,9 @@ const PROBE_PATHS = [
   "tfstate",
   "docker-compose",
   "backup",
+  "composer.lock",
+  "pipfile.lock",
+  "@vite",
   "/claude.md",
   "/agents.md",
   "/readme.md",
