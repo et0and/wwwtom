@@ -30,7 +30,10 @@ function walk(directory: string): string[] {
   return readdirSync(join(root, directory), { withFileTypes: true }).flatMap((entry) => {
     const path = `${directory}/${entry.name}`;
 
-    if (entry.name === "node_modules") return [];
+    if (entry.name === "node_modules" || entry.name === ".git" || entry.name === "dist") {
+      return [];
+    }
+
     return entry.isDirectory() ? walk(path) : [path];
   });
 }
