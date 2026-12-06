@@ -5,7 +5,7 @@ import { INTERNAL_TOKEN_HEADER } from "@tom/constants/headers";
 import { LOCAL_SERVICE_URLS } from "@tom/constants/service-urls";
 import { commaTolerantString, joinCommaList } from "@tom/schemas/og";
 import { ImageGenerationError } from "@tom/types/errors";
-import { readCloudflareEnv } from "@tom/utils/config";
+import { Env } from "@tom/utils/env";
 import {
   getRequestEnv,
   logContextFromRequest,
@@ -28,7 +28,7 @@ const ogQuerySchema = Schema.toStandardSchemaV1(OgQuerySchema);
 export const proxyOgRoute = new Elysia().get(
   "/og",
   async ({ query, request }) => {
-    const env = await readCloudflareEnv(getRequestEnv(request));
+    const env = await Effect.runPromise(Env.make(getRequestEnv(request)));
     const apiUrl = env.API_URL ?? LOCAL_SERVICE_URLS.api;
     const title = joinCommaList(query.title);
     const summary = joinCommaList(query.summary);

@@ -8,7 +8,8 @@ import {
   type ArenaFrame,
 } from "@tom/schemas/arena-frame";
 import { logContextFromRequest, getRequestEnv } from "@tom/utils/worker";
-import { readCloudflareEnv } from "@tom/utils/config";
+import { Env } from "@tom/utils/env";
+import { Effect } from "effect";
 import { setPublicContentCache } from "./content-cache";
 import { ChannelSlugParamsSchema, runArena } from "./shared";
 
@@ -43,7 +44,7 @@ export const getArenaFrameRoute = new Elysia().get(
     // The device talks to the adapter, not this worker: its public frame
     // routes proxy back here. Build image URLs on the adapter origin so the
     // firmware never receives an internal-only host.
-    const env = await readCloudflareEnv(getRequestEnv(request));
+    const env = await Effect.runPromise(Env.make(getRequestEnv(request)));
     const origin = env.ADAPTER_URL ?? new URL(request.url).origin;
     const channel = encodeURIComponent(params.slug);
     return {

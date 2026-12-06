@@ -115,6 +115,7 @@ export const listPosts = Effect.fn("CmsService.listPosts")(function* (
   status: CmsStatusFilter,
 ) {
   const { limit, current, offset } = toPageWindow(paging);
+  yield* Effect.annotateCurrentSpan({ "cms.status": status, "cms.limit": limit });
   const { rowFilter, countFilter, params } = postListFilters(paging);
   const [rows, countRow] = yield* Effect.all(
     [
@@ -156,6 +157,7 @@ export const listPostSummaries = Effect.fn("CmsService.listPostSummaries")(funct
   status: CmsStatusFilter,
 ) {
   const { limit, current, offset } = toPageWindow(paging);
+  yield* Effect.annotateCurrentSpan({ "cms.status": status, "cms.limit": limit });
   const { rowFilter, countFilter, params } = postListFilters(paging);
   const [rows, countRow] = yield* Effect.all(
     [
