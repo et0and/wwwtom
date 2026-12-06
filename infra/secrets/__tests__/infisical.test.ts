@@ -50,16 +50,21 @@ const listResponse = (secrets: ReadonlyArray<ListSecret>) => jsonResponse({ secr
 
 const originalFetch = globalThis.fetch;
 
-/** The Fetch reference memoizes its default, so tests swap this indirection. */
-let activeFetch: typeof globalThis.fetch = originalFetch;
-let requestedUrls: string[] = [];
+/**
+ * The Fetch reference memoizes its default, so tests swap this indirection.
+ * Keep it in one mutable holder: `const` bindings, one place that changes.
+ */
+const fetchState = {
+  active: originalFetch,
+  requestedUrls: [] as string[],
+};
 
 const stubFetch = (handler: FetchHandler): void => {
-  requestedUrls = [];
-  activeFetch = ((input: string | URL | Request, init?: RequestInit) => {
+  fetchState.requestedUrls = [];
+  fetchState.active = ((input: string | URL | Request, init?: RequestInit) => {
     // The client always passes the URL as a string.
     const url = String(input);
-    requestedUrls.push(url);
+    fetchState.requestedUrls.push(url);
     return Promise.resolve(handler(url, init));
   }) as typeof globalThis.fetch;
 };
@@ -67,7 +72,7 @@ const stubFetch = (handler: FetchHandler): void => {
 const fetchLayer = Layer.succeed(FetchHttpClient.Fetch, ((
   input: Parameters<typeof globalThis.fetch>[0],
   init?: RequestInit,
-) => activeFetch(input, init)) as typeof globalThis.fetch);
+) => fetchState.active(input, init)) as typeof globalThis.fetch);
 
 /** Default handler: login succeeds, list returns the given secrets. */
 const stubSecrets = (secrets: ReadonlyArray<ListSecret>): void => {
@@ -111,8 +116,8 @@ const runWithProvider = <A, E>(
   ).pipe(Effect.provideService(ConfigProvider.ConfigProvider, configProvider));
 
 afterEach(() => {
-  activeFetch = originalFetch;
-  requestedUrls = [];
+  fetchState.active = originalFetch;
+  fetchState.requestedUrls = [];
 });
 
 describe("Infisical.SecretBundle reconcile", () => {
@@ -132,8 +137,12 @@ describe("Infisical.SecretBundle reconcile", () => {
     expect(attributes.secretCount).toBe(3);
     expect(Redacted.value(attributes.json)).toBe(json);
     expect(attributes.digest).toBe(createHash("sha256").update(json).digest("hex"));
-    expect(requestedUrls[0]).toBe("https://app.infisical.com/api/v1/auth/universal-auth/login");
-    expect(requestedUrls[1]?.startsWith("https://app.infisical.com/api/v4/secrets?")).toBe(true);
+    expect(fetchState.requestedUrls[0]).toBe(
+      "https://app.infisical.com/api/v1/auth/universal-auth/login",
+    );
+    expect(
+      fetchState.requestedUrls[1]?.startsWith("https://app.infisical.com/api/v4/secrets?"),
+    ).toBe(true);
   });
 
   it("returns the cached output when the bundle is unchanged", async () => {

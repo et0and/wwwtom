@@ -258,10 +258,12 @@ The provider fails closed: an empty folder, a duplicate secret key, a malformed
 response or a non-2xx Infisical response aborts the deploy before anything is
 written. It never deletes or updates Infisical secrets.
 
-Alchemy persists the bundle in plaintext in state under a `Redacted` marker, so
-access to the state store is equivalent to access to the secrets. Infisical's
-native Cloudflare Workers sync (secrets delivered to the Worker at runtime) is
-the follow-up that removes the value from state.
+Alchemy persists the bundle in state under a `Redacted` marker. `Redacted` hides
+it from logs, not from state: the Cloudflare state store encrypts state at rest
+with a key held in the account Secrets Store, so anyone who can read both the
+store and its key can recover the bundle. Infisical's native Cloudflare Workers
+sync (secrets delivered to the Worker at runtime) is the follow-up that removes
+the value from state.
 
 Per-tenant keys (`TOM_*`/`SOPHIE_*`) resolve under the shared names with
 shared-value fallback, so existing deploys keep working until the distinct

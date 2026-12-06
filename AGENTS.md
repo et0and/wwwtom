@@ -177,7 +177,7 @@ Never guess at Effect patterns - check the guide first.
 - Alchemy deploy order shared → turbo → api → adapter → web → sophie → yufu → storybook (then `preview` on a PR); `ALCHEMY_STAGE` required
 - PR previews skip turbo and storybook; Tom's only remaining storage is the Better Auth D1 database, isolated per stage (`wwwtom-cms-d1-pr-<n>`) and destroyed with the stage; Tom R2 is dead and no media bucket is declared; `preview` owns the single success/failure comment and no Cloudflare resource
 - production adopts existing `wwwtom`/`apitom` Workers, custom domains, `guestbook-hyperdrive`, `TOM_FRAME_KV`
-- `TOM_SECRETS` is read from Infisical by the repo-local `Infisical.SecretBundle` provider (`INFISICAL_*` env in the deploy env) and written to the account-level Cloudflare Secrets Store; Workers read the binding at runtime; no prod secrets in Wrangler config; Alchemy state holds the bundle in plaintext under a `Redacted` marker, so state access equals secret access
+- `TOM_SECRETS` is read from Infisical by the repo-local `Infisical.SecretBundle` provider (`INFISICAL_*` env in the deploy env) and written to the account-level Cloudflare Secrets Store; Workers read the binding at runtime; no prod secrets in Wrangler config; Alchemy state holds the bundle under a `Redacted` marker (log-hiding only); the state store encrypts at rest with a key in the account Secrets Store
 - per-tenant bundle keys (`TOM_*`/`SOPHIE_*`) resolve under shared names with shared-value fallback; explicit worker env wins over the bundle; Sophie allowlist + Google keys are fail-closed
 - `CMS_AUTH_PROVIDERS` enforces github-only (Tom) / google-only (Sophie) per API worker
 - Sophie binds no Hyperdrive (CMS is D1+R2; nothing reads `databaseUrl`)

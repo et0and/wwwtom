@@ -14,7 +14,7 @@ import {
   tomSecrets,
   workerObservability,
 } from "../shared.run.ts";
-import { tomSecretBundle, parseTomSecrets } from "../secrets/tom-secrets.ts";
+import { tomSecretBundle, parseSecretBundle } from "../secrets/tom-secrets.ts";
 import * as Infisical from "../secrets/infisical.ts";
 import { frameKv } from "../kv/frame.kv.ts";
 import { webHyperdrive } from "../hyperdrive/web.hyperdrive.ts";
@@ -66,8 +66,7 @@ export const adapter = Effect.gen(function* () {
   // not supported in local workerd mode, so under `alchemy dev` the bundle is
   // split into plain vars instead.
   const bundle = yield* tomSecretBundle;
-  const bundleJson = yield* bundle.json;
-  const deployBundle = yield* parseTomSecrets(yield* bundleJson);
+  const deployBundle = yield* parseSecretBundle(bundle);
   const sharedSecrets = isAlchemyDev ? undefined : yield* tomSecrets(bundle);
 
   // Per-tenant isolation for the dev split: neither adapter mints sessions,
