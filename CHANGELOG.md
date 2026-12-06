@@ -1,3 +1,10 @@
+## [5.2.1](https://github.com/et0and/wwwtom/compare/v5.2.0...v5.2.1) (2026-12-06)
+
+
+### Bug Fixes
+
+* **web:** tag the cached page response so CDN purges work ([#281](https://github.com/et0and/wwwtom/issues/281)) ([7df9676](https://github.com/et0and/wwwtom/commit/7df967666240fe675065de0241347ba97fa16286))
+
 # [5.2.0](https://github.com/et0and/wwwtom/compare/v5.1.0...v5.2.0) (2026-12-06)
 
 
