@@ -7,7 +7,8 @@ import { TelegramService } from "./telegram";
 import type { AlertLink, ErrorAlertDetails } from "@tom/schemas/telegram";
 import { withLogging } from "./logging";
 import type { LogContext, OtelConfig } from "./logging";
-import { Env, makeAppConfigLayer } from "./config";
+import { makeAppConfigLayer } from "./config";
+import { Env } from "./env";
 import type { CloudflareEnv } from "./config";
 
 export const runEffect = <A, E>(effect: Effect.Effect<A, E>, context: LogContext): Promise<A> =>

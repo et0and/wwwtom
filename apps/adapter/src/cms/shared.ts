@@ -2,7 +2,7 @@ import { Effect, Schema } from "effect";
 import { CmsPagingSchema, type CmsSlug, type CmsStatusFilter } from "@tom/schemas/cms";
 import { HttpStatus, isErrorStatus } from "@tom/constants/http";
 import { LOCAL_SERVICE_URLS } from "@tom/constants/service-urls";
-import { Env } from "@tom/utils/config";
+import { Env } from "@tom/utils/env";
 import { getRequestEnv, logContextFromRequest } from "@tom/utils/worker";
 import type { LogContext } from "@tom/utils/logging";
 import { callApi } from "../callApi";

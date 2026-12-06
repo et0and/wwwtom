@@ -1,7 +1,7 @@
 import { Elysia } from "elysia";
 import { Effect } from "effect";
 import { getWorkBySlug } from "./operations";
-import { cmsSlugParamsSchema, decodeSlugParams, optionalSession, withCms } from "./shared";
+import { cmsSlugParamsSchema, decodeSlugParams, draftsVisible, withCms } from "./shared";
 
 export const getWorkRoute = new Elysia().get(
   "/works/:slug",
@@ -9,7 +9,7 @@ export const getWorkRoute = new Elysia().get(
     withCms(request, (db) =>
       Effect.gen(function* () {
         const { slug } = yield* decodeSlugParams(params, "get_work");
-        const isAdmin = yield* optionalSession(request);
+        const isAdmin = yield* draftsVisible(request);
         return yield* getWorkBySlug(db, slug, isAdmin ? "all" : "published");
       }),
     ),

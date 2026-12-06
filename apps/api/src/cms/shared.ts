@@ -5,7 +5,10 @@ import { CmsError } from "@tom/types/errors";
 import { HttpStatus } from "@tom/constants/http";
 import { LOCAL_SERVICE_URLS } from "@tom/constants/service-urls";
 import type { CmsD1Binding, CmsR2Binding } from "@tom/utils/config";
-import { CmsD1BindingPort, CmsR2BindingPort, Env, tenantFromValue } from "@tom/utils/config";
+import { tenantFromValue } from "@tom/utils/config";
+import { CmsD1BindingPort } from "@tom/utils/cms-d1-binding-port";
+import { CmsR2BindingPort } from "@tom/utils/cms-r2-binding-port";
+import { Env } from "@tom/utils/env";
 import { hasSessionCredential } from "@tom/utils/session";
 import { workerCache } from "@tom/utils/http";
 import { getRequestEnv, logContextFromRequest, runEffect, toErrorMessage } from "@tom/utils/worker";
@@ -161,7 +164,9 @@ export const putFileCache = (url: string, response: Response): Effect.Effect<voi
  * (and another tenant's provider may issue sessions), so membership is
  * re-checked on every read, exactly as `requireAuthor` does for writes.
  */
-export const optionalSession = (request: Request): Effect.Effect<boolean, never, Env> => {
+export const draftsVisible = (request: Request): Effect.Effect<boolean> => {
+  // No session credential means no session to load. Check before building the
+  // Env layer, so an anonymous read never touches the Secrets Store.
   if (!hasSessionCredential(request)) return Effect.succeed(false);
   return Effect.gen(function* () {
     const resolved = yield* Env;
@@ -172,6 +177,7 @@ export const optionalSession = (request: Request): Effect.Effect<boolean, never,
       Option.isSome(email) && isAdminEmail(email.value, parseAdminEmails(resolved.CMS_ADMIN_EMAILS))
     );
   }).pipe(
+    Effect.provide(Env.layer(getRequestEnv(request))),
     Effect.tapError((cause) =>
       Effect.logWarning("CMS read auth unavailable; serving published-only", {
         cause: toErrorMessage(cause),
@@ -194,17 +200,11 @@ const cmsConfigError = (cause: unknown): CmsError =>
         cause,
       });
 
-export const runCms = <A>(
-  effect: Effect.Effect<A, CmsError, Env>,
-  request: Request,
-): Promise<A> => {
+export const runCms = <A>(effect: Effect.Effect<A, CmsError>, request: Request): Promise<A> => {
   const env = getRequestEnv(request);
   return runEffect(
     effect.pipe(
-      Effect.provide(
-        Layer.mergeAll(CmsD1BindingPort.layer(env), CmsR2BindingPort.layer(env), Env.layer(env)),
-      ),
-      Effect.mapError(cmsConfigError),
+      Effect.provide(Layer.mergeAll(CmsD1BindingPort.layer(env), CmsR2BindingPort.layer(env))),
     ),
     logContextFromRequest(request, "tom-api"),
   );
@@ -213,7 +213,7 @@ export const runCms = <A>(
 /** Run a CMS read needing D1 with request logging. */
 export const withCms = <A>(
   request: Request,
-  use: (db: CmsD1Binding) => Effect.Effect<A, CmsError, Env>,
+  use: (db: CmsD1Binding) => Effect.Effect<A, CmsError>,
 ): Promise<A> =>
   runCms(
     Effect.gen(function* () {
@@ -260,7 +260,7 @@ export const runListQuery = <T, Q>(
     db: CmsD1Binding,
     paging: CmsPaging,
     status: CmsStatusFilter,
-  ) => Effect.Effect<CmsListResponse<T>, CmsError, Env>,
+  ) => Effect.Effect<CmsListResponse<T>, CmsError>,
 ): Promise<CmsListResponse<T>> => {
   return runCms(
     Effect.gen(function* () {
@@ -276,7 +276,7 @@ export const runListQuery = <T, Q>(
           operation,
         });
       }
-      const hasSession = yield* optionalSession(request);
+      const hasSession = yield* draftsVisible(request);
       const status = yield* listStatus(paging.status, hasSession, operation);
       return yield* list(db, paging, status);
     }),

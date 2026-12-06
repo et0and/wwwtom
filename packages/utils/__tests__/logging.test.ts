@@ -2,7 +2,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { Effect } from "effect";
 import { otelConfigFromResolvedEnv, withLogging } from "../src/logging";
 import { attachRequestContext, getRequestContext } from "../src/worker";
-import { Env, type CloudflareEnv } from "../src/config";
+import { type CloudflareEnv } from "../src/config";
+import { Env } from "../src/env";
 
 type ConsoleLogRecord = {
   level: string;

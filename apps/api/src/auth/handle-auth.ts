@@ -2,7 +2,7 @@ import { Elysia } from "elysia";
 import { Effect } from "effect";
 import { CmsError } from "@tom/types/errors";
 import { HttpStatus } from "@tom/constants/http";
-import { Env } from "@tom/utils/config";
+import { Env } from "@tom/utils/env";
 import { getRequestEnv, logContextFromRequest, runEffect } from "@tom/utils/worker";
 import { createAuthFromEnv } from "./operations";
 

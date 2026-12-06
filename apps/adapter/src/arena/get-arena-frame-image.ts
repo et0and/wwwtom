@@ -3,7 +3,7 @@ import { Effect, Schema } from "effect";
 import { HttpStatus } from "@tom/constants/http";
 import { INTERNAL_TOKEN_HEADER } from "@tom/constants/headers";
 import { LOCAL_SERVICE_URLS } from "@tom/constants/service-urls";
-import { Env } from "@tom/utils/config";
+import { Env } from "@tom/utils/env";
 import { getRequestEnv, logContextFromRequest } from "@tom/utils/worker";
 import { AdapterError, runAdapter } from "../runtime";
 import { simulatorEnv } from "../simulator";

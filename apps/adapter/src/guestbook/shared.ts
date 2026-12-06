@@ -3,7 +3,8 @@ import { Effect, Layer, Match, Schema } from "effect";
 import { DatabaseService, type GuestbookEntry } from "@tom/db/service";
 import { TomQueueService } from "@tom/utils/queue";
 import { HttpStatus } from "@tom/constants/http";
-import { Env, type CloudflareEnv } from "@tom/utils/config";
+import { type CloudflareEnv } from "@tom/utils/config";
+import { Env } from "@tom/utils/env";
 import type { LogContext } from "@tom/utils/logging";
 import {
   DatabaseConnectionError,

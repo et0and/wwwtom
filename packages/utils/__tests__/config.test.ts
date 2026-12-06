@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { Effect, Redacted } from "effect";
 import type { CloudflareEnv, PartialCloudflareEnv } from "../src/config";
-import { AppConfig, Env, makeAppConfigLayer } from "../src/config";
+import { AppConfig, makeAppConfigLayer } from "../src/config";
+import { Env } from "../src/env";
 import { SecretsError } from "@tom/types/errors";
 
 const bundleEnv = (bundle: Record<string, string>, overrides: Partial<CloudflareEnv> = {}) => ({

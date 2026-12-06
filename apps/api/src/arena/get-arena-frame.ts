@@ -8,7 +8,7 @@ import {
   type ArenaFrame,
 } from "@tom/schemas/arena-frame";
 import { logContextFromRequest, getRequestEnv } from "@tom/utils/worker";
-import { Env } from "@tom/utils/config";
+import { Env } from "@tom/utils/env";
 import { Effect } from "effect";
 import { setPublicContentCache } from "./content-cache";
 import { ChannelSlugParamsSchema, runArena } from "./shared";

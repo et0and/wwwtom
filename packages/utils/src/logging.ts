@@ -1,7 +1,8 @@
 import { Effect, Layer, Logger, References, Tracer } from "effect";
 import { FetchHttpClient } from "effect/http";
 import { OtlpExporter, OtlpLogger, OtlpSerialization, OtlpTracer } from "effect/observability";
-import { Env, type CloudflareEnv, type ResolvedCloudflareEnv } from "./config";
+import { type CloudflareEnv, type ResolvedCloudflareEnv } from "./config";
+import { Env } from "./env";
 
 /**
  * Structured logging standard for Effect code.

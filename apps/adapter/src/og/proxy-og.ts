@@ -5,7 +5,7 @@ import { INTERNAL_TOKEN_HEADER } from "@tom/constants/headers";
 import { LOCAL_SERVICE_URLS } from "@tom/constants/service-urls";
 import { commaTolerantString, joinCommaList } from "@tom/schemas/og";
 import { ImageGenerationError } from "@tom/types/errors";
-import { Env } from "@tom/utils/config";
+import { Env } from "@tom/utils/env";
 import {
   getRequestEnv,
   logContextFromRequest,

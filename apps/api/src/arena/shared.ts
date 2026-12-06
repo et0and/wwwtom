@@ -16,10 +16,10 @@ import { retryPolicy } from "@tom/utils/retry";
 import {
   type AppConfig,
   type CloudflareEnv,
-  Env,
   makeAppConfigLayer,
   tenantFromValue,
 } from "@tom/utils/config";
+import { Env } from "@tom/utils/env";
 import { getRequestEnv, logContextFromRequest, runEffect, toErrorMessage } from "@tom/utils/worker";
 import type { LogContext } from "@tom/utils/logging";
 /**

@@ -1,7 +1,8 @@
 import { Effect, Layer, Schema } from "effect";
 import { TomWorkMessage } from "@tom/schemas/queue";
 import type { TelegramError } from "@tom/types/errors";
-import { Env, makeAppConfigLayer, type CloudflareEnv } from "@tom/utils/config";
+import { makeAppConfigLayer, type CloudflareEnv } from "@tom/utils/config";
+import { Env } from "@tom/utils/env";
 import {
   logLevelFromEnv,
   otelConfigFromResolvedEnv,

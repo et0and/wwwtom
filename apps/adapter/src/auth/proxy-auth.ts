@@ -2,7 +2,7 @@ import { Elysia } from "elysia";
 import { Effect, Option, Schema } from "effect";
 import { HttpStatus } from "@tom/constants/http";
 import { LOCAL_SERVICE_URLS } from "@tom/constants/service-urls";
-import { Env } from "@tom/utils/config";
+import { Env } from "@tom/utils/env";
 import { getRequestEnv, logContextFromRequest } from "@tom/utils/worker";
 import { AdapterError, runAdapter } from "../runtime";
 import { requireTrustedWriteOrigin } from "../write-origin-gate";

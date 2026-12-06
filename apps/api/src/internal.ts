@@ -3,7 +3,7 @@ import { HttpStatus } from "@tom/constants/http";
 import { ProblemType } from "@tom/constants/problem";
 import { INTERNAL_TOKEN_HEADER } from "@tom/constants/headers";
 import { timingSafeEqual } from "@tom/utils/auth";
-import { Env } from "@tom/utils/config";
+import { Env } from "@tom/utils/env";
 import { getRequestEnv, toProblemResponse } from "@tom/utils/worker";
 
 /**
