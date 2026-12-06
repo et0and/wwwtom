@@ -16,6 +16,7 @@ import BookmarksHome from "~/routes/bookmarks";
 import FrameControl from "~/routes/frame";
 import Guestbook, { fetchEntries } from "~/routes/guestbook";
 import Home from "~/routes/index";
+import LinkPage from "~/routes/link";
 import PostPage from "~/routes/posts/[slug]";
 import PostsHome from "~/routes/posts/index";
 import WorkPage from "~/routes/work/[slug]";
@@ -37,6 +38,7 @@ export const Router = createRouter({
     { path: "/about", component: About },
     { path: "/accessibility", component: Accessibility },
     { path: "/frame", component: FrameControl },
+    { path: "/link", component: LinkPage },
     {
       path: "/guestbook",
       component: Guestbook,

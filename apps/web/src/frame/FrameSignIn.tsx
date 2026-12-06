@@ -5,11 +5,11 @@ import { Banner } from "@tom/ui/banner";
 import { Button } from "@tom/ui/button";
 import { Text } from "@tom/ui/text";
 import { errorMessage } from "@tom/utils/http";
-import { startSignIn } from "./api";
+import { startSignIn } from "~/data/session";
 import { styles } from "./frame.stylex";
 
 export function FrameSignIn() {
-  const signInMutation = useMutation(() => ({ mutationFn: startSignIn }));
+  const signInMutation = useMutation(() => ({ mutationFn: () => startSignIn("/frame") }));
 
   return (
     <div {...stylex.attrs(styles.stack)}>

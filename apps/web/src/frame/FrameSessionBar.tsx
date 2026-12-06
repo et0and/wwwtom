@@ -6,7 +6,8 @@ import { Button } from "@tom/ui/button";
 import { Text } from "@tom/ui/text";
 import { errorMessage } from "@tom/utils/http";
 import { queryClient } from "~/data/query-client";
-import { FRAME_SESSION_QUERY_KEY, FRAME_STATE_QUERY_KEY, signOut } from "./api";
+import { SESSION_QUERY_KEY, signOut } from "~/data/session";
+import { FRAME_STATE_QUERY_KEY } from "./api";
 import { styles } from "./frame.stylex";
 
 export interface FrameSessionBarProps {
@@ -17,7 +18,7 @@ export function FrameSessionBar(props: FrameSessionBarProps) {
   const signOutMutation = useMutation(() => ({
     mutationFn: signOut,
     onSuccess: () => {
-      queryClient.setQueryData(FRAME_SESSION_QUERY_KEY, null);
+      queryClient.setQueryData(SESSION_QUERY_KEY, null);
       queryClient.removeQueries({ queryKey: FRAME_STATE_QUERY_KEY });
     },
   }));
