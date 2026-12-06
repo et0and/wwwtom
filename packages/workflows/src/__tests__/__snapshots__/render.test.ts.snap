@@ -480,6 +480,19 @@ jobs:
       - uses: ./.github/actions/setup
         with:
           install: "false"
+      - name: Sign in to OpenCode
+        run: |-
+          oidc=$(curl -sSf --oauth2-bearer "$ACTIONS_ID_TOKEN_REQUEST_TOKEN" \\
+            "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=$AUDIENCE" | jq -r .value)
+          token=$(curl -sSf https://opencode.ai/console/auth/oauth/token \\
+            -d grant_type=urn:ietf:params:oauth:grant-type:token-exchange \\
+            -d subject_token_type=urn:ietf:params:oauth:token-type:jwt \\
+            -d client_id=sk_3b1da149-c15b-42c3-824c-f47edcf59704 \\
+            -d subject_token="$oidc" | jq -r .access_token)
+          echo "::add-mask::$token"
+          echo "OPENCODE_API_KEY=$token" >> "$GITHUB_ENV"
+        env:
+          AUDIENCE: https://opencode.ai/console
       - name: Triage
         uses: anomalyco/opencode/github@latest
         with:
@@ -506,7 +519,6 @@ jobs:
             Do not edit files, do not push, do not approve, and do not
             merge — this run must not change the branch it reviews.
         env:
-          OPENCODE_API_KEY: \${{ secrets.OPENCODE_API_KEY }}
           HUSKY: "0"
           OPENCODE_CONFIG_CONTENT: '{"permission":{"external_directory":"deny"}}'
 "
