@@ -26,9 +26,7 @@ export const YufuPage = Html.component({
             h.h1
               .class(sx(styles.wordmark))
               .children("YUFUGUMI AND COMPANY ", h.span.class(sx(styles.cursor)).children("█")),
-            h.p.class(sx(styles.tagline)).children("EXPERIMENTAL CREATIVE STUDIO"),
           ),
-        h.hr.class(sx(styles.rule)),
         h.section
           .class(sx(styles.section))
           .children(

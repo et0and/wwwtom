@@ -38,12 +38,6 @@ export const styles = stylex.create({
     lineHeight: "24px",
     letterSpacing: "0.08em",
   },
-  tagline: {
-    margin: 0,
-    color: muted,
-    fontSize: 11,
-    letterSpacing: "0.16em",
-  },
   cursor: {
     animationName: blink,
     animationDuration: "1s",
