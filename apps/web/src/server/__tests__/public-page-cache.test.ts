@@ -6,7 +6,12 @@ const createCache = () => {
   const store = new Map<string, Response>();
   return {
     store,
-    match: vi.fn(async (request: Request) => store.get(request.url)?.clone()),
+    match: vi.fn(async (request: Request) => {
+      const hit = store.get(request.url)?.clone();
+      // Cloudflare strips Cache-Tag from a matched response.
+      hit?.headers.delete("cache-tag");
+      return hit;
+    }),
     put: vi.fn(async (request: Request, response: Response) => {
       store.set(request.url, response.clone());
     }),
@@ -115,13 +120,19 @@ describe("withPublicPageCache", () => {
     expect(pageCacheKey(url, "deploy-a").url).toContain("/deploy-a/posts");
   });
 
-  it("tags the stored page so a purge can clear every data center", async () => {
+  it("tags the stored page and the client response so one purge clears both caches", async () => {
     const response = await withPublicPageCache(page("/posts"), render());
 
     const stored = [...cache.store.values()][0];
     expect(stored?.headers.get("cache-tag")).toBe("public-page,posts");
+    expect(response.headers.get("cache-tag")).toBe("public-page,posts");
     expect(pageCacheTags("/work")).toBe("public-page,work");
-    // The tag stays on the stored copy, not on the response the browser gets.
-    expect(response.headers.get("cache-tag")).toBeNull();
+  });
+
+  it("re-applies the tag on a cache hit, where the Cache API strips it", async () => {
+    await withPublicPageCache(page("/work"), render());
+    const hit = await withPublicPageCache(page("/work"), render());
+
+    expect(hit.headers.get("cache-tag")).toBe("public-page,work");
   });
 });
