@@ -1,3 +1,10 @@
+## [5.2.2](https://github.com/et0and/wwwtom/compare/v5.2.1...v5.2.2) (2026-12-06)
+
+
+### Bug Fixes
+
+* **security:** block remaining VCS, IDE and build metadata probes at the edge ([#282](https://github.com/et0and/wwwtom/issues/282)) ([86020d9](https://github.com/et0and/wwwtom/commit/86020d9ccb5be84cf807434a4975737bf7ba6ab0))
+
 ## [5.2.1](https://github.com/et0and/wwwtom/compare/v5.2.0...v5.2.1) (2026-12-06)
 
 
