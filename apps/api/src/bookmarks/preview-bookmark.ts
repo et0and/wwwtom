@@ -63,14 +63,21 @@ export const isPreviewTargetAllowed = (value: string): boolean => {
   return true;
 };
 
+const ENTITIES = new Map([
+  ["amp", "&"],
+  ["lt", "<"],
+  ["gt", ">"],
+  ["quot", '"'],
+  ["#39", "'"],
+  ["nbsp", " "],
+]);
+
+/** Decode the handful of entities a page title uses, in one pass. */
 const decodeEntities = (value: string): string =>
-  value
-    .replaceAll("&amp;", "&")
-    .replaceAll("&lt;", "<")
-    .replaceAll("&gt;", ">")
-    .replaceAll("&quot;", '"')
-    .replaceAll("&#39;", "'")
-    .replaceAll("&nbsp;", " ");
+  value.replace(
+    /&(amp|lt|gt|quot|#39|nbsp);/gu,
+    (match, entity: string) => ENTITIES.get(entity) ?? match,
+  );
 
 const cleanText = (value: string): string =>
   decodeEntities(
