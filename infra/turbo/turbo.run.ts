@@ -1,9 +1,11 @@
 import * as Cloudflare from "@alchemy.run/cloudflare";
 import { ALCHEMY_DEV } from "alchemy";
 import { Effect, Option, Schema } from "effect";
+import { ConfigError } from "effect/Config";
+import { SourceError } from "effect/ConfigProvider";
 import { Stack } from "alchemy/Stack";
 import { Stage } from "alchemy/Stage";
-import { stageHost, tomSecrets, workerObservability } from "../shared.run.ts";
+import { secretBundleForStage, stageHost, workerObservability } from "../shared.run.ts";
 import { turboKv } from "../kv/turbo.kv.ts";
 import { TomSecretsSchema } from "@tom/schemas/secrets";
 
@@ -57,7 +59,7 @@ export const turbo = Effect.gen(function* () {
       NODE_ENV: "production",
       ...devSecrets,
       TURBO_CACHE_KV: turboKv,
-      ...(isAlchemyDev ? undefined : { TOM_SECRETS: tomSecrets }),
+      ...(isAlchemyDev ? undefined : { TOM_SECRETS: yield* secretBundleForStage(stage) }),
     },
   });
 });
@@ -74,5 +76,9 @@ export default Stack(
     return {
       url: worker.url,
     };
-  }),
+  }).pipe(
+    Effect.mapError(
+      (error) => new ConfigError(new SourceError({ message: error.message, cause: error })),
+    ),
+  ),
 );

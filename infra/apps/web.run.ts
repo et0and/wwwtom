@@ -1,13 +1,15 @@
 import * as Cloudflare from "@alchemy.run/cloudflare";
 import { ALCHEMY_DEV } from "alchemy";
 import { Effect } from "effect";
+import { ConfigError } from "effect/Config";
+import { SourceError } from "effect/ConfigProvider";
 import { Stack } from "alchemy/Stack";
 import { Stage } from "alchemy/Stage";
 import {
   releaseVersion,
+  secretBundleForStage,
   stageHost,
   stageWebHost,
-  tomSecrets,
   workerObservability,
 } from "../shared.run.ts";
 
@@ -45,7 +47,7 @@ export const web = Effect.gen(function* () {
       // without this the web bundle is a noop and the footer keeps the old
       // version stamp. Also inlined into the client bundle (VITE_ prefix).
       VITE_APP_VERSION: appVersion,
-      TOM_SECRETS: tomSecrets,
+      TOM_SECRETS: yield* secretBundleForStage(stage),
       ...(axiomToken && { AXIOM_TOKEN: axiomToken }),
       ADAPTER_URL: isAlchemyDev ? "http://localhost:8788" : `https://${adapterHost}`,
       // Inlined into the client bundle at build time (Alchemy VITE_ prefix).
@@ -66,5 +68,9 @@ export default Stack(
     return {
       url: app.url,
     };
-  }),
+  }).pipe(
+    Effect.mapError(
+      (error) => new ConfigError(new SourceError({ message: error.message, cause: error })),
+    ),
+  ),
 );

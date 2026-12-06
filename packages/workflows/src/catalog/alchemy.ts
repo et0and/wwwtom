@@ -168,6 +168,9 @@ export const alchemyEnv = (stage: Expression): Env => ({
   CLOUDFLARE_ACCOUNT_ID: secret("CLOUDFLARE_DEFAULT_ACCOUNT_ID"),
   CLOUDFLARE_API_TOKEN: secret("CLOUDFLARE_API_TOKEN"),
   TOM_SECRETS: secret("TOM_SECRETS"),
+  // Production seeds the preview-only bundle once; preview stages only
+  // reference it and never receive this value.
+  TOM_SECRETS_PREVIEW: secret("TOM_SECRETS_PREVIEW"),
   AXIOM_TOKEN: secret("AXIOM_TOKEN"),
   ALCHEMY_ENV_FILE: "/dev/null",
 });

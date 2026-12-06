@@ -1,9 +1,11 @@
 import * as Cloudflare from "@alchemy.run/cloudflare";
 import { ALCHEMY_DEV } from "alchemy";
 import { Effect, Option, Schema } from "effect";
+import { ConfigError } from "effect/Config";
+import { SourceError } from "effect/ConfigProvider";
 import { Stack } from "alchemy/Stack";
 import { Stage } from "alchemy/Stage";
-import { stageHost, tomSecrets } from "../shared.run.ts";
+import { secretBundleForStage, stageHost } from "../shared.run.ts";
 import { TomSecretsSchema } from "@tom/schemas/secrets";
 
 export const runner = Effect.gen(function* () {
@@ -61,7 +63,7 @@ export const runner = Effect.gen(function* () {
       }),
       GITHUB_REPOSITORY: "et0and/wwwtom",
       RUNNER_LABELS: "cloudflare-sandbox",
-      ...(isAlchemyDev ? undefined : { TOM_SECRETS: tomSecrets }),
+      ...(isAlchemyDev ? undefined : { TOM_SECRETS: yield* secretBundleForStage(stage) }),
       ...(axiomToken && { AXIOM_TOKEN: axiomToken }),
     },
   });
@@ -79,5 +81,9 @@ export default Stack(
     return {
       url: worker.url,
     };
-  }),
+  }).pipe(
+    Effect.mapError(
+      (error) => new ConfigError(new SourceError({ message: error.message, cause: error })),
+    ),
+  ),
 );

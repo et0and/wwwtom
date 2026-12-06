@@ -176,6 +176,7 @@ Never guess at Effect patterns - check the guide first.
 
 - Alchemy deploy order shared → turbo → api → adapter → web → sophie → yufu → storybook (then `preview` on a PR); `ALCHEMY_STAGE` required
 - PR previews skip turbo and storybook; Tom's only remaining storage is the Better Auth D1 database, isolated per stage (`wwwtom-cms-d1-pr-<n>`) and destroyed with the stage; Tom R2 is dead and no media bucket is declared; `preview` owns the single success/failure comment and no Cloudflare resource
+- PR previews bind `TOM_SECRETS_PREVIEW` and `CLOUDFLARE_PREVIEW_API_TOKEN` (least privilege), never the production bundle or production token; production secrets belong to the protected `production` environment
 - production adopts existing `wwwtom`/`apitom` Workers, custom domains, `guestbook-hyperdrive`, `TOM_FRAME_KV`
 - `TOM_SECRETS` = JSON bundle in account-level Cloudflare Secrets Store; Workers read binding at runtime; no prod secrets in Wrangler config
 - per-tenant bundle keys (`TOM_*`/`SOPHIE_*`) resolve under shared names with shared-value fallback; explicit worker env wins over the bundle; Sophie allowlist + Google keys are fail-closed

@@ -8,11 +8,12 @@ import { Stage } from "alchemy/Stage";
 import { retain } from "alchemy/RemovalPolicy";
 import { resolveDeploySecrets } from "./api.secrets.ts";
 import {
+  isPreviewStage,
+  secretBundleForStage,
   sophieStageHost,
   sophieWebHost,
   stageHost,
   stageWebHost,
-  tomSecrets,
   workerObservability,
 } from "../shared.run.ts";
 import { tomQueue, tomQueueDlq } from "../queues/tom.queue.ts";
@@ -39,7 +40,7 @@ export const api = Effect.gen(function* () {
     sophieAdminEmails,
     sophieGoogleClientId,
     sophieGoogleClientSecret,
-  } = yield* resolveDeploySecrets(isAlchemyDev);
+  } = yield* resolveDeploySecrets(isAlchemyDev, isPreviewStage(stage));
 
   // The Axiom ingest token is minted by the shared stack (production only);
   // reference it there instead of re-registering, which would fight over
@@ -89,7 +90,7 @@ export const api = Effect.gen(function* () {
       // GitHub-only OAuth for this worker (runtime-enforced allowlist).
       CMS_AUTH_PROVIDERS: "github",
       ...tomDevSecrets,
-      ...(isAlchemyDev ? undefined : { TOM_SECRETS: tomSecrets }),
+      ...(isAlchemyDev ? undefined : { TOM_SECRETS: yield* secretBundleForStage(stage) }),
       ...(axiomToken && { AXIOM_TOKEN: axiomToken }),
       // Admin allowlist as explicit stage config (deploy-time env or
       // bundle, never code): it wins over the opaque shared bundle value.
@@ -147,7 +148,7 @@ export const api = Effect.gen(function* () {
       // Google-only OAuth for this worker (runtime-enforced allowlist).
       CMS_AUTH_PROVIDERS: "google",
       ...sophieDevSecrets,
-      ...(isAlchemyDev ? undefined : { TOM_SECRETS: tomSecrets }),
+      ...(isAlchemyDev ? undefined : { TOM_SECRETS: yield* secretBundleForStage(stage) }),
       ...(axiomToken && { AXIOM_TOKEN: axiomToken }),
       CMS_D1: sophieDb,
       CMS_MEDIA: sophieMedia,
