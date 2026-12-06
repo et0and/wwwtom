@@ -111,20 +111,16 @@ const PROBE_PATHS = [
   ".php",
   ".htaccess",
   "web.config",
-  "/administrator",
-  "/phpmyadmin",
-  "/adminer",
-  "/admin",
-  "/phpinfo",
-  "/server-status",
-  "/actuator",
   "/config.json",
   ".sql",
   ".bak",
   ".old",
   "tfstate",
   "docker-compose",
-  "backup",
+  "backup.",
+  "/backup/",
+  "/backups",
+  ".backup",
   "composer.lock",
   "pipfile.lock",
   "@vite",
@@ -137,8 +133,33 @@ const PROBE_PATHS = [
   "claude.json",
 ] as const;
 
+/**
+ * Probe names that only make sense at the path root. Matching these as bare
+ * substrings blocked legitimate slugs such as `/posts/admin-guide` and
+ * `/posts/backup-strategies`, so anchor them to the start of the path
+ * instead: exact, under a slash, or followed by an extension.
+ */
+const ROOT_PROBE_PATHS = [
+  "/admin",
+  "/administrator",
+  "/phpmyadmin",
+  "/adminer",
+  "/phpinfo",
+  "/server-status",
+  "/actuator",
+  "/backup",
+] as const;
+
 const pathContains = (paths: ReadonlyArray<string>): string =>
   paths.map((path) => `lower(http.request.uri.path) contains "${path}"`).join(" or ");
+
+const pathStarts = (paths: ReadonlyArray<string>): string =>
+  paths
+    .map(
+      (path) =>
+        `lower(http.request.uri.path) eq "${path}" or starts_with(lower(http.request.uri.path), "${path}/") or starts_with(lower(http.request.uri.path), "${path}.")`,
+    )
+    .join(" or ");
 
 /**
  * Static assets are excluded from the rate limit: one page view pulls many,
@@ -202,7 +223,7 @@ const probeRuleset = (zone: Cloudflare.Zone.Zone, zoneId: string) =>
       },
       {
         description: "Block the remaining probe surface",
-        expression: pathContains(PROBE_PATHS),
+        expression: `${pathContains(PROBE_PATHS)} or ${pathStarts(ROOT_PROBE_PATHS)}`,
         action: "block",
       },
       {
