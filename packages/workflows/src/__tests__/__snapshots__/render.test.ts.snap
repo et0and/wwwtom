@@ -237,7 +237,11 @@ jobs:
       ALCHEMY_STAGE: \${{ github.event_name == 'push' && 'staging' || inputs.stage }}
       CLOUDFLARE_ACCOUNT_ID: \${{ secrets.CLOUDFLARE_DEFAULT_ACCOUNT_ID }}
       CLOUDFLARE_API_TOKEN: \${{ secrets.CLOUDFLARE_API_TOKEN }}
-      TOM_SECRETS: \${{ secrets.TOM_SECRETS }}
+      INFISICAL_CLIENT_ID: \${{ secrets.INFISICAL_CLIENT_ID }}
+      INFISICAL_CLIENT_SECRET: \${{ secrets.INFISICAL_CLIENT_SECRET }}
+      INFISICAL_PROJECT_ID: \${{ secrets.INFISICAL_PROJECT_ID }}
+      INFISICAL_ENVIRONMENT: \${{ secrets.INFISICAL_ENVIRONMENT }}
+      INFISICAL_SITE_URL: \${{ secrets.INFISICAL_SITE_URL }}
       AXIOM_TOKEN: \${{ secrets.AXIOM_TOKEN }}
       ALCHEMY_ENV_FILE: /dev/null
     steps:
@@ -556,7 +560,11 @@ jobs:
       PULL_REQUEST: \${{ github.event.pull_request.number }}
       CLOUDFLARE_ACCOUNT_ID: \${{ secrets.CLOUDFLARE_DEFAULT_ACCOUNT_ID }}
       CLOUDFLARE_API_TOKEN: \${{ secrets.CLOUDFLARE_API_TOKEN }}
-      TOM_SECRETS: \${{ secrets.TOM_SECRETS }}
+      INFISICAL_CLIENT_ID: \${{ secrets.INFISICAL_CLIENT_ID }}
+      INFISICAL_CLIENT_SECRET: \${{ secrets.INFISICAL_CLIENT_SECRET }}
+      INFISICAL_PROJECT_ID: \${{ secrets.INFISICAL_PROJECT_ID }}
+      INFISICAL_ENVIRONMENT: \${{ secrets.INFISICAL_ENVIRONMENT }}
+      INFISICAL_SITE_URL: \${{ secrets.INFISICAL_SITE_URL }}
       AXIOM_TOKEN: \${{ secrets.AXIOM_TOKEN }}
       ALCHEMY_ENV_FILE: /dev/null
       GITHUB_TOKEN: \${{ github.token }}
@@ -592,7 +600,11 @@ jobs:
       PULL_REQUEST: \${{ github.event.pull_request.number }}
       CLOUDFLARE_ACCOUNT_ID: \${{ secrets.CLOUDFLARE_DEFAULT_ACCOUNT_ID }}
       CLOUDFLARE_API_TOKEN: \${{ secrets.CLOUDFLARE_API_TOKEN }}
-      TOM_SECRETS: \${{ secrets.TOM_SECRETS }}
+      INFISICAL_CLIENT_ID: \${{ secrets.INFISICAL_CLIENT_ID }}
+      INFISICAL_CLIENT_SECRET: \${{ secrets.INFISICAL_CLIENT_SECRET }}
+      INFISICAL_PROJECT_ID: \${{ secrets.INFISICAL_PROJECT_ID }}
+      INFISICAL_ENVIRONMENT: \${{ secrets.INFISICAL_ENVIRONMENT }}
+      INFISICAL_SITE_URL: \${{ secrets.INFISICAL_SITE_URL }}
       AXIOM_TOKEN: \${{ secrets.AXIOM_TOKEN }}
       ALCHEMY_ENV_FILE: /dev/null
       GITHUB_TOKEN: \${{ github.token }}
@@ -710,7 +722,11 @@ jobs:
     env:
       CLOUDFLARE_ACCOUNT_ID: \${{ secrets.CLOUDFLARE_DEFAULT_ACCOUNT_ID }}
       CLOUDFLARE_API_TOKEN: \${{ secrets.CLOUDFLARE_API_TOKEN }}
-      TOM_SECRETS: \${{ secrets.TOM_SECRETS }}
+      INFISICAL_CLIENT_ID: \${{ secrets.INFISICAL_CLIENT_ID }}
+      INFISICAL_CLIENT_SECRET: \${{ secrets.INFISICAL_CLIENT_SECRET }}
+      INFISICAL_PROJECT_ID: \${{ secrets.INFISICAL_PROJECT_ID }}
+      INFISICAL_ENVIRONMENT: \${{ secrets.INFISICAL_ENVIRONMENT }}
+      INFISICAL_SITE_URL: \${{ secrets.INFISICAL_SITE_URL }}
       AXIOM_TOKEN: \${{ secrets.AXIOM_TOKEN }}
       ALCHEMY_ENV_FILE: /dev/null
       GITHUB_TOKEN: \${{ github.token }}
