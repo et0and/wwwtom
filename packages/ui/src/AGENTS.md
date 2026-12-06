@@ -1,70 +1,55 @@
 # TomUI
 
-Design rules. Follow always when building or reviewing TomUI.
+Design rules. `class` props and React-style attributes are lint errors, so they
+are not repeated here.
 
 ## Components
 
-- no escape-hatch props. No `DANGEROUS_*`, no "merge last, bypasses the
-  cascade" variants. A caller that needs a one-off class uses `class` or
-  `style`, which go through `cn()` like every other override. Zero callers
-  means delete the prop outright
+- no escape-hatch props: no `DANGEROUS_*`, no "merge last, bypasses the
+  cascade" variant. A caller with a one-off need passes `style`, which goes
+  through `cn()` like every other override. Zero callers means delete the prop.
 
 ## Text
 
-- content text 14px. 16px+ headings only.
-- sizes come from `styles/typography.stylex.ts`. body Text inherits line height
-  from its block, so set spacing on the parent rather than on the Text itself
-- headings sentence case. product names title case.
-- never `tracking-*`.
-- never `font-bold`. headings `font-semibold`. inline bold `font-medium`.
-- inline mono `text-[0.9em]`.
+- content 14px; headings 16px and up. Sizes come from
+  `styles/typography.stylex.ts`.
+- body text inherits line height from its block: set spacing on the parent.
+- headings sentence case; product names title case. Headings `font-semibold`,
+  inline emphasis `font-medium`, inline mono `text-[0.9em]`.
 
-## Spacing
+## Spacing, borders, radius
 
-- related text tight (`gap-1.5` in `gap-6` group).
+- related text tight (`gap-1.5` inside a `gap-6` group).
 - vertical padding smaller than horizontal (`px-5 py-4`, not `p-5`).
 - sticky elements get `border-b border-tomui-line`.
-
-## Hover, borders, radius
-
-- no color transitions on hover. hover change immediate.
-- no `border` + shadow. use `ring ring-tomui-line`.
-- concentric radii: outer = inner + padding.
+- no color transitions on hover. No `border` plus shadow: use
+  `ring ring-tomui-line`. Concentric radii: outer = inner + padding.
 - never nest `LayerCard` in `LayerCard`.
 
-## Icons
+## Icons, collapse, dialog
 
-- inline icon same size as text, center on first line.
-- wrap: `<span class="h-lh flex items-center"><Icon /></span>`.
-- never bare `<Icon />` next to wrapping text.
-
-## Collapse, dialog
-
-- collapse keeps content size while closing. fixed inner width, not `w-full`.
-- never conditionally render dialogs. always mount, control with `open`.
+- an inline icon matches the text size and centers on the first line; wrap it
+  in `<span class="h-lh flex items-center">`.
+- a collapse keeps its content size while closing: fixed inner width.
+- dialogs are always mounted and controlled by `open`, never conditionally
+  rendered.
 
 ## StyleX
 
-Styling is StyleX, not Tailwind. Use `stylex.attrs()` (not `stylex.props()`):
-Solid reads `class`, React reads `className`. Apply with a spread:
+Styling is StyleX, not Tailwind. Use `stylex.attrs()` and spread it:
 `<div {...stylex.attrs(styles.root, props.style)} />`.
 
-- `class?: string` is gone. Components take `style?: StyleXStyles`. A caller
-  passes a compiled style from `stylex.create`; an inline object literal is
-  silently ignored.
-- never nest a namespace you index at runtime. StyleX types a namespace as one
-  opaque object, so use flat keys (`sizeXs`, `bold`) or a plain `Record` map.
-- attribute states: `:is([data-state=open])`. StyleX rejects a bare
-  `[data-state=open]` as an invalid pseudo-class. It compiles the `:is()`
-  wrapper down to a plain attribute selector, and compound selectors such as
-  `:is([data-state=open][data-pending])` work.
-- ancestor states: `stylex.when.ancestor(":hover")`, not `group-*`.
-- `:has()` is supported and preferred over `has-[...]`.
-- extra custom properties go through the `cssVars` prop, not `style`.
-  A `defineVars` key resolves to the value `var(--x123)`, not a property
-  name, so it cannot be used as an object key. Use `customPropertyName()`.
-- `defineVars` must be a named export in a `.stylex.ts` file.
+- components take `style?: StyleXStyles`, not `class`. An inline object literal
+  is silently ignored; callers pass a compiled `stylex.create` style.
+- never index a StyleX namespace at runtime: it types as one opaque object. Use
+  flat keys (`sizeXs`, `bold`) or a plain record map.
+- attribute states use `:is([data-state=open])`; StyleX rejects a bare
+  `[data-state=open]`. Compound selectors work inside the same `:is()`.
+- ancestor states use `stylex.when.ancestor(":hover")`, not `group-*`.
+- `:has()` is preferred over `has-[...]`.
+- extra custom properties go through `cssVars`, not `style`. A `defineVars` key
+  resolves to a value, so use `customPropertyName()` when you need a property
+  name. `defineVars` must be a named export in a `.stylex.ts` file.
 
-Tests cannot assert computed style: jsdom loads no stylesheet, so
-`getComputedStyle` returns empty. Assert the class list, the `style`
-attribute, and behaviour instead.
+Tests cannot assert computed style: jsdom loads no stylesheet. Assert the class
+list, the `style` attribute, and behaviour.
