@@ -49,7 +49,7 @@ export const domainLayout = defineRule({
       Program(node: ESTree.Program) {
         const filename = normalize(context.physicalFilename);
         const root = normalize(packageRoot(filename));
-        const parts = relative(root, filename).split("/");
+        const parts = normalize(relative(root, filename)).split("/");
 
         for (const part of parts) {
           if (!mechanismDirectories.has(part)) continue;

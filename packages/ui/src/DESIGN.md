@@ -6,8 +6,9 @@ are not repeated here.
 ## Components
 
 - no escape-hatch props: no `DANGEROUS_*`, no "merge last, bypasses the
-  cascade" variant. A caller with a one-off need passes `style`, which goes
-  through `cn()` like every other override. Zero callers means delete the prop.
+  cascade" variant. A caller with a one-off need passes `style`, which merges
+  with the component's own `stylex.create` styles. Zero callers means delete
+  the prop.
 
 ## Text
 
