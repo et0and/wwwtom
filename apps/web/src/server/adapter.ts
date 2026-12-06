@@ -5,9 +5,20 @@ import {
   runAdapterRequestOrNull,
 } from "~/data/adapter";
 import type { ArenaEntry, ArenaEntryList } from "@tom/schemas/arena-content";
+import type { PublicBookmark } from "@tom/schemas/bookmarks";
 
 /** Posts index page size, shared by the route and its router preload. */
 export const POSTS_PAGE_SIZE = 5;
+
+/** The public bookmark library, already sorted pinned-first then newest. */
+export type BookmarkList = {
+  bookmarks: ReadonlyArray<PublicBookmark>;
+  truncated: boolean;
+};
+
+export function fetchBookmarks(): Promise<BookmarkList> {
+  return runAdapterRequest(() => callAdapter().bookmarks.get());
+}
 
 /** One page of the are.na master channel: title, summary, and order. */
 export function fetchPosts(page: number, pageSize: number): Promise<ArenaEntryList> {

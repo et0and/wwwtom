@@ -3,6 +3,7 @@ import { getQueryClient } from "~/data/query-client";
 import { parsePageNumber } from "@tom/utils/page";
 import {
   POSTS_PAGE_SIZE,
+  fetchBookmarks,
   fetchPostBySlug,
   fetchPosts,
   fetchWorkBySlug,
@@ -11,6 +12,7 @@ import {
 import NotFound from "~/routes/[...404]";
 import About from "~/routes/about";
 import Accessibility from "~/routes/accessibility";
+import BookmarksHome from "~/routes/bookmarks";
 import FrameControl from "~/routes/frame";
 import Guestbook, { fetchEntries } from "~/routes/guestbook";
 import Home from "~/routes/index";
@@ -41,6 +43,14 @@ export const Router = createRouter({
       preload: () =>
         getQueryClient()
           .prefetchQuery({ queryKey: ["guestbook-entries"], queryFn: fetchEntries })
+          .catch(ignoredPrefetchError),
+    },
+    {
+      path: "/bookmarks",
+      component: BookmarksHome,
+      preload: () =>
+        getQueryClient()
+          .prefetchQuery({ queryKey: ["bookmarks"], queryFn: fetchBookmarks })
           .catch(ignoredPrefetchError),
     },
     {

@@ -21,3 +21,14 @@ test("a private bookmark answers 404", async ({ request }) => {
 
   expect(response.status()).toBe(404);
 });
+
+test("the library lists the public fixture", async ({ page }) => {
+  await page.goto("/bookmarks");
+
+  await expect(page.getByRole("heading", { name: "Bookmarks", level: 1 })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Fixture" })).toHaveAttribute(
+    "href",
+    `/b/${PUBLIC_ID}`,
+  );
+  await expect(page.getByRole("button", { name: "test" }).first()).toBeVisible();
+});
