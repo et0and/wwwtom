@@ -38,8 +38,8 @@ const bundleSecret = (label: string, value: string | undefined) =>
   required(label, value, (secret) => secret.trim() !== "", `${label} must be set in TOM_SECRETS`);
 
 /** Deploy-time TOM_SECRETS copy; absent or malformed bundles read as empty. */
-const parseBundle = (): Record<string, string> => {
-  const raw = process.env.TOM_SECRETS;
+const parseBundle = (name: string): Record<string, string> => {
+  const raw = process.env[name];
   return raw === undefined
     ? {}
     : Option.getOrElse(Schema.decodeUnknownOption(TomSecretsSchema)(raw), () => ({}));
@@ -76,9 +76,11 @@ const tenantDevSecrets = (bundle: Record<string, string>, tenant: "TOM" | "SOPHI
 
 export const resolveDeploySecrets = (
   isAlchemyDev: boolean,
+  isPreview = false,
 ): Effect.Effect<TenantDeploySecrets, InfrastructureConfigError> =>
   Effect.gen(function* () {
-    const bundle = parseBundle();
+    // Preview deploys read only the throwaway bundle, never production values.
+    const bundle = parseBundle(isPreview ? "TOM_SECRETS_PREVIEW" : "TOM_SECRETS");
     const tomAdminEmails = yield* adminEmails(
       "TOM_CMS_ADMIN_EMAILS",
       process.env.TOM_CMS_ADMIN_EMAILS ?? bundle.TOM_CMS_ADMIN_EMAILS ?? bundle.CMS_ADMIN_EMAILS,

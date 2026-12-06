@@ -165,6 +165,38 @@ export const tomSecrets = Effect.gen(function* () {
   adopt(true),
 );
 
+/** PR preview stages run branch code: they must never see production secrets. */
+export const isPreviewStage = (stage: string): boolean => stage.startsWith("pr-");
+
+/**
+ * Preview-only bundle. It is seeded from `TOM_SECRETS_PREVIEW` (a separate
+ * repository/environment secret) and must contain throwaway values: its own
+ * session and internal tokens, a preview allowlist, and preview OAuth apps.
+ * It must never copy a production database URL, admin token, or control PAT.
+ *
+ * Only production creates it. Preview stages reference it read-only, so a
+ * branch cannot overwrite it even if the deploy token keeps Secrets Store
+ * access.
+ */
+export const previewSecrets = Effect.gen(function* () {
+  const store = yield* secretsStore;
+  return yield* Cloudflare.SecretsStore.Secret("TOM_SECRETS_PREVIEW", {
+    store,
+    value: Redacted.make(yield* requireJsonSecret("TOM_SECRETS_PREVIEW")),
+    comment: "Preview-only secret bundle; must not contain production credentials",
+  }).pipe(retain());
+}).pipe(adopt(true));
+
+/**
+ * The bundle a stage binds as `TOM_SECRETS`. Production, dev and staging own
+ * the account bundle; previews only reference the preview bundle, so their
+ * deploys are read-only with respect to the Secrets Store.
+ */
+export const secretBundleForStage = (stage: string) =>
+  isPreviewStage(stage)
+    ? Cloudflare.SecretsStore.Secret.ref("TOM_SECRETS_PREVIEW", { stack: "wwwtom" })
+    : tomSecrets;
+
 export default Stack(
   "wwwtom",
   {
@@ -175,10 +207,17 @@ export default Stack(
     const stage = yield* Stage;
     const [store, secrets, queue, dlq] = yield* Effect.all([
       secretsStore,
-      tomSecrets,
+      secretBundleForStage(stage),
       tomQueue,
       tomQueueDlq,
     ]);
+
+    // Production seeds the preview bundle once. Preview stages only reference
+    // it, so an `alchemy destroy` or a branch deploy cannot change it.
+    const preview =
+      stage === "production" && process.env.TOM_SECRETS_PREVIEW !== undefined
+        ? yield* previewSecrets
+        : undefined;
 
     // The Axiom resources are org-level and can only have one owner, so only
     // production registers them; other stages would fight over ownership on
@@ -189,6 +228,7 @@ export default Stack(
     return {
       secretsStore: store.storeName,
       tomSecrets: secrets.secretName,
+      ...(preview && { previewSecrets: preview.secretName }),
       tomQueue: queue.queueName,
       tomQueueDlq: dlq.queueName,
       ...(axiom && {

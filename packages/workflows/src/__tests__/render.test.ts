@@ -7,6 +7,7 @@ import { ocGate } from "../definitions/actions/oc-gate";
 import { setup } from "../definitions/actions/setup";
 import { ci } from "../definitions/ci";
 import { deploy } from "../definitions/deploy";
+import { preview } from "../definitions/preview";
 import { CompositeAction } from "../model";
 import { renderDefinition } from "../render";
 import { definitions } from "../registry";
@@ -101,5 +102,17 @@ describe("renderDefinition", () => {
     });
     expect(Result.isFailure(withoutShell)).toBe(true);
     expect(Result.isSuccess(withShell)).toBe(true);
+  });
+
+  it("keeps preview deploys off production credentials", async () => {
+    const contents = await render(preview);
+    const jobs = (parse(contents) as { jobs: Record<string, { environment?: string }> }).jobs;
+
+    expect(jobs.deploy?.environment).toBe("preview");
+    expect(contents).toContain("secrets.CLOUDFLARE_PREVIEW_API_TOKEN");
+    expect(contents).toContain("secrets.TOM_SECRETS_PREVIEW");
+    expect(contents).not.toContain("secrets.CLOUDFLARE_API_TOKEN }}");
+    expect(contents).not.toContain("TOM_SECRETS: ${{ secrets.TOM_SECRETS }}");
+    expect(contents).toContain("head.repo.full_name == github.repository");
   });
 });

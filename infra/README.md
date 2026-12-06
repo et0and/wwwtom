@@ -290,6 +290,27 @@ registered. The dev APIs trust each PR's editor origin
 (`pr-<n>-cms.tom.so`, `pr-<n>-cms.sophie.st`). Isolating the per-stage
 database does not change those origins or the OAuth callbacks.
 
+### Preview credentials
+
+Previews run branch code, so they never receive production credentials.
+
+- `pr-*` workers bind `TOM_SECRETS_PREVIEW`, not `TOM_SECRETS`. Production
+  seeds that secret from the `TOM_SECRETS_PREVIEW` repository/environment
+  secret; preview stages only reference it. The bundle must contain throwaway
+  values (its own `BETTER_AUTH_SECRET` and `INTERNAL_API_TOKEN`, a preview
+  admin allowlist, preview OAuth apps) and must not contain the production
+  `DATABASE_URL`, `GITHUB_TOKEN`, `CONTROL_TOKEN`, or cache tokens.
+- The preview workflow uses `CLOUDFLARE_PREVIEW_API_TOKEN`, not
+  `CLOUDFLARE_API_TOKEN`. Grant it the preview resources it needs (Workers,
+  D1, R2, KV, Queues, Hyperdrive, Secrets Store **read**) and never Secrets
+  Store write or production resource edit.
+- Preview stages bind no Hyperdrive, so guestbook routes fail there. Use a
+  preview database if that surface needs a working preview.
+- Move the production deploy secrets (`CLOUDFLARE_API_TOKEN`, `TOM_SECRETS`,
+  `AXIOM_TOKEN`) into the protected `production` environment and remove any
+  repository-level copies. A same-repository branch can edit a workflow file;
+  environment protection is what keeps it away from production secrets.
+
 ## Retired hosts
 
 `preview.tom.so` is **not** a preview host, despite the name. It is served
