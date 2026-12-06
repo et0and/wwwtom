@@ -12,6 +12,10 @@ import { ProblemType } from "@tom/constants/problem";
 
 const ALLOWED_DOMAINS = ["cdn.tom.so"];
 
+/** Photon allocates width x height x 4 bytes, so an unbounded width is an OOM. */
+const MAX_WIDTH = 2048;
+const MIN_WIDTH = 1;
+
 const ImageQuerySchema = Schema.Struct({
   url: Schema.String,
   width: Schema.optional(Schema.FiniteFromString),
@@ -31,8 +35,8 @@ const toImageError = (status: number, message: string, cause?: unknown): ImageEr
 export const resizeImageRoute = new Elysia().get(
   "/image",
   ({ query, request }) => {
-    const width = query.width ?? 800;
-    const quality = query.quality ?? 85;
+    const width = Math.min(Math.max(Math.round(query.width ?? 800), MIN_WIDTH), MAX_WIDTH);
+    const quality = Math.min(Math.max(Math.round(query.quality ?? 85), 1), 100);
     const requestedFormat = query.format;
 
     const validateUrl = (urlStr: string): Effect.Effect<URL, ImageError> =>
@@ -42,7 +46,11 @@ export const resizeImageRoute = new Elysia().get(
           () => toImageError(HttpStatus.BadRequest, "Invalid URL"),
         );
 
-        if (!ALLOWED_DOMAINS.includes(parsed.hostname)) {
+        if (
+          !ALLOWED_DOMAINS.includes(parsed.hostname) ||
+          parsed.protocol !== "https:" ||
+          parsed.port !== ""
+        ) {
           return yield* toImageError(HttpStatus.Forbidden, "Domain not allowed");
         }
 
@@ -51,7 +59,7 @@ export const resizeImageRoute = new Elysia().get(
 
     const fetchImage = (validUrl: URL) =>
       Effect.tryPromise({
-        try: () => fetch(validUrl),
+        try: () => fetch(validUrl, { redirect: "manual" }),
         catch: (cause) =>
           toImageError(HttpStatus.InternalServerError, "Failed to fetch image", cause),
       }).pipe(
