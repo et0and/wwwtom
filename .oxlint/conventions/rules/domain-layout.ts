@@ -5,6 +5,9 @@ import type { ESTree } from "@oxlint/plugins";
 
 const mechanismDirectories = new Set(["config", "integrations", "routes", "services"]);
 
+/** Backend apps, the only places the domain layout applies. */
+const backendRoot = /\/apps\/(?:adapter|api|simulator)\/src\//u;
+
 /** Packages whose `src/routes` is mandated by the framework, not chosen. */
 const frameworkRouteOwners = new Set(["sophie", "web"]);
 
@@ -48,6 +51,9 @@ export const domainLayout = defineRule({
     return {
       Program(node: ESTree.Program) {
         const filename = normalize(context.physicalFilename);
+
+        if (!backendRoot.test(filename)) return;
+
         const root = normalize(packageRoot(filename));
         const parts = normalize(relative(root, filename)).split("/");
 

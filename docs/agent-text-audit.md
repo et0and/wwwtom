@@ -6,11 +6,11 @@ Date: 2026-12-06. Base: `origin/dev` at `2435485f45`.
 
 |                                  |                        before |                             after |
 | -------------------------------- | ----------------------------: | --------------------------------: |
-| agent-facing bytes               |                     2,076,080 | 1,897 always-on + 4,214 on-demand |
+| agent-facing bytes               |                     2,076,080 | 1,897 always-on + 4,436 on-demand |
 | AGENTS.md files                  |              4 (21,557 bytes) |                   1 (1,897 bytes) |
 | vendored skills                  | 10 skills, 442 files, 2.05 MB |                                 0 |
 | lint rules specific to this repo |                             0 |                                10 |
-| repo-invariant tests             |                             0 |                                 7 |
+| repo-invariant tests             |                             0 |                                 8 |
 
 The always-on instruction set is 0.09% of its former size. Everything removed
 is either enforced by a check, restated by code, or moved to a document an

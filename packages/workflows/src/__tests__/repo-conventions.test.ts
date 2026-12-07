@@ -109,7 +109,7 @@ describe("workspace packages", () => {
 });
 
 describe("agent skills", () => {
-  const skillFiles = walk(".agents/skills").filter((path) => path.endsWith("SKILL.md"));
+  const skillFiles = walk(".agents/skills");
   const bytes = skillFiles.reduce((total, path) => total + statSync(join(root, path)).size, 0);
 
   it("keeps the skill surface small", () => {
