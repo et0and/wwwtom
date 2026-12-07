@@ -17,6 +17,7 @@ import {
   PRESETS,
   ShaderValues,
 } from "../shader/presets";
+import demoPainting from "../shader/demo-renaissance.jpg";
 import { RenderShader, ShaderRenderEvent } from "../shader/RenderShader";
 import { Button } from "../ui/uicontext/Button";
 import { Slider } from "../ui/uicontext/Slider";
@@ -130,6 +131,9 @@ const makeLayer = (
 const selectedLayer = (model: ShaderPageModel): Layer =>
   model.layers.find((layer) => layer.id === model.selected) ?? model.layers[0]!;
 
+const motionAllowed = () =>
+  window.matchMedia?.("(prefers-reduced-motion: reduce)").matches !== true;
+
 const LoadImage = Command.make(
   "shader/LoadImage",
   { args: { layer: Schema.String, file: Schema.instanceOf(File) } },
@@ -226,14 +230,7 @@ export const ShaderPage = Html.component({
   restore: false,
 }).make({
   init: () => {
-    const first = makeLayer(
-      "layer-1",
-      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches !== true,
-      "ripple",
-      1,
-      "normal",
-      "Layer 1",
-    );
+    const first = makeLayer("layer-1", motionAllowed(), "ripple", 1, "normal", "Layer 1");
     return { layers: [first], selected: first.id, nextLayer: 2, imageUrls: [] };
   },
   update: ($, message) =>
@@ -242,7 +239,7 @@ export const ShaderPage = Html.component({
         if ($.model.layers.length >= MAX_LAYERS) return $.model;
         const layer = makeLayer(
           `layer-${$.model.nextLayer}`,
-          true,
+          motionAllowed(),
           "bloom",
           0.65,
           "screen",
@@ -323,6 +320,7 @@ export const ShaderPage = Html.component({
             preset,
             values: defaultsFor(preset),
             draftSource: next.source,
+            notice: null,
           },
           next.source,
         );
@@ -404,16 +402,15 @@ export const ShaderPage = Html.component({
       Reset: () => {
         const layer = selectedLayer($.model);
         const preset = presetById(layer.preset);
-        const updated = withLayerSource(
-          {
-            ...layer,
-            values: defaultsFor(layer.preset),
-            draftSource: preset.source,
-            notice: null,
-            error: null,
-          },
-          preset.source,
-        );
+        const updated: Layer = {
+          ...layer,
+          values: defaultsFor(layer.preset),
+          draftSource: preset.source,
+          source: preset.source,
+          status: preset.source === layer.source ? layer.status : "pending",
+          notice: null,
+          error: null,
+        };
         return $.evolve({
           layers: $.model.layers.map((candidate) =>
             candidate.id === layer.id ? updated : candidate,
@@ -578,7 +575,17 @@ export const ShaderPage = Html.component({
                             : styles.layerButton,
                         })
                           .on("click", ShaderPageMessage.PickedLayer({ layer: candidate.id }))
-                          .children(`${name} · ${presetById(candidate.preset).label}`),
+                          .children(
+                            h.img.attrs({
+                              src: candidate.image?.url ?? demoPainting,
+                              alt: "",
+                              "aria-hidden": "true",
+                              ...sx(styles.layerThumb),
+                            }),
+                            h.span
+                              .attrs({ ...sx(styles.layerName) })
+                              .children(`${name} · ${presetById(candidate.preset).label}`),
+                          ),
                         index < model.layers.length - 1
                           ? Button(h, {
                               size: "sm",

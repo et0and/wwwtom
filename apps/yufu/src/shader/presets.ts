@@ -36,6 +36,8 @@ export const PresetId = Schema.Literals([
   "slice",
   "echo",
   "thermal",
+  "collapse",
+  "sift",
   "custom",
 ]);
 export type PresetId = typeof PresetId.Type;
@@ -643,6 +645,83 @@ void main() {
 }
 `;
 
+const COLLAPSE_SOURCE = `${PRELUDE}
+float collapseHash(vec2 point) {
+  return fract(sin(dot(point, vec2(127.1, 311.7))) * 43758.5453);
+}
+
+float collapseDetail(vec2 uv, vec2 texel) {
+  float left = dot(source(uv - vec2(texel.x, 0.0)).rgb, vec3(0.299, 0.587, 0.114));
+  float right = dot(source(uv + vec2(texel.x, 0.0)).rgb, vec3(0.299, 0.587, 0.114));
+  float up = dot(source(uv + vec2(0.0, texel.y)).rgb, vec3(0.299, 0.587, 0.114));
+  float down = dot(source(uv - vec2(0.0, texel.y)).rgb, vec3(0.299, 0.587, 0.114));
+  return clamp((abs(left - right) + abs(up - down)) * 8.0, 0.0, 1.0);
+}
+
+void main() {
+  vec2 screenUv = gl_FragCoord.xy / u_resolution;
+  vec2 uv = sceneUv(screenUv);
+  float aspect = u_resolution.x / max(u_resolution.y, 1.0);
+  float cells = mix(16.0, 44.0, clamp(u_frequency / 8.0, 0.0, 1.0));
+  vec2 grid = vec2(cells * aspect, cells);
+  vec2 id = floor(uv * grid);
+  vec2 local = fract(uv * grid) - 0.5;
+  vec2 home = (id + 0.5) / grid;
+  vec2 texel = 1.0 / grid;
+  vec2 direction = home - 0.5;
+  float radius = length(direction);
+
+  float cycle = fract(0.5 + u_time * 0.08 * u_speed);
+  float pull = cycle < 0.44
+    ? smoothstep(0.0, 1.0, cycle / 0.44)
+    : cycle < 0.6
+      ? 1.0
+      : smoothstep(0.0, 1.0, (1.0 - cycle) / 0.4);
+
+  float delay = collapseHash(id) * 0.3;
+  float cellPull = smoothstep(delay, 1.0, pull);
+  float alive = step(cellPull * 0.85, collapseDetail(home, texel) + 0.18);
+
+  // Ranked tiles stream inward in a square lattice; detail-rich tiles survive
+  // longest, so the image collapses into a small, broken clump.
+  float reach = radius * (1.0 + cellPull * (0.6 + u_intensity * 2.4));
+  vec2 radial = radius > 0.0001 ? direction / radius : vec2(1.0, 0.0);
+  vec2 pulled = 0.5 + rotate2d(cellPull * 0.4) * radial * reach;
+  vec2 jitter =
+    (vec2(collapseHash(id + 4.7), collapseHash(id + 9.1)) - 0.5) * cellPull * 1.6 / grid;
+  vec2 sampleUv = pulled + local / grid + jitter;
+  vec4 pixel = source(sampleUv);
+  vec2 inside = step(vec2(0.0), sampleUv) * step(sampleUv, vec2(1.0));
+  float keeps = inside.x * inside.y * alive;
+  vec3 color = mix(vec3(0.02, 0.02, 0.025), pixel.rgb, keeps);
+  color += vec3(0.62, 0.56, 0.46) * exp(-radius * mix(16.0, 7.0, cellPull)) * cellPull * 0.06;
+  fragColor = finish(vec4(color, 1.0), screenUv);
+}
+`;
+
+const SIFT_SOURCE = `${PRELUDE}
+void main() {
+  vec2 screenUv = gl_FragCoord.xy / u_resolution;
+  vec2 uv = sceneUv(screenUv);
+  float layers = floor(mix(4.0, 24.0, clamp(u_intensity, 0.0, 1.0)));
+  float angle = u_shift * 6.2831853 + u_time * u_speed * 0.3;
+  vec2 direction = vec2(cos(angle), sin(angle));
+  float spread = mix(0.01, 0.16, clamp(u_frequency / 8.0, 0.0, 1.0));
+
+  // Split the image into luminance layers, offset each one further along the
+  // direction and add them back, so the channels sift into interference bands.
+  vec3 color = vec3(0.0);
+  for (int i = 0; i < 24; i++) {
+    if (float(i) >= layers) break;
+    float offset = (float(i) / max(layers - 1.0, 1.0)) - 0.5;
+    vec3 pixel = clamp(source(uv + direction * spread * offset).rgb, 0.0, 1.0);
+    vec3 band = floor(pixel * layers);
+    color += step(vec3(float(i) + 1.0), band) / layers;
+  }
+  fragColor = finish(vec4(color * 1.08, 1.0), screenUv);
+}
+`;
+
 export const CUSTOM_SOURCE = `${PRELUDE}
 void main() {
   vec2 screenUv = gl_FragCoord.xy / u_resolution;
@@ -827,6 +906,22 @@ const thermal: Preset = {
   defaults: { intensity: 0.7, shift: 0.8, speed: 0.5 },
 };
 
+const collapse: Preset = {
+  id: "collapse",
+  label: "Collapse",
+  source: COLLAPSE_SOURCE,
+  params: ["intensity", "frequency", "speed"],
+  defaults: { intensity: 0.7, frequency: 4.5, speed: 0.7 },
+};
+
+const sift: Preset = {
+  id: "sift",
+  label: "Sift",
+  source: SIFT_SOURCE,
+  params: ["intensity", "frequency", "shift", "speed"],
+  defaults: { intensity: 0.7, frequency: 4, shift: 0.6, speed: 0.5 },
+};
+
 export const PRESETS: ReadonlyArray<Preset> = [
   ripple,
   kaleido,
@@ -846,6 +941,8 @@ export const PRESETS: ReadonlyArray<Preset> = [
   slice,
   echo,
   thermal,
+  collapse,
+  sift,
 ];
 
 const custom: Preset = {
@@ -889,6 +986,8 @@ const presetIndex = {
   slice,
   echo,
   thermal,
+  collapse,
+  sift,
   custom,
 } satisfies Readonly<Record<PresetId, Preset>>;
 
