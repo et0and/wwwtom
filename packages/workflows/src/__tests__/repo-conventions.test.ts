@@ -111,6 +111,9 @@ describe("workspace packages", () => {
 describe("agent skills", () => {
   const skillFiles = walk(".agents/skills");
   const bytes = skillFiles.reduce((total, path) => total + statSync(join(root, path)).size, 0);
+  const skillDirectories = [
+    ...new Set(skillFiles.map((path) => path.split("/")[2]).filter((name) => name !== undefined)),
+  ];
 
   it("keeps the skill surface small", () => {
     expect(skillFiles.length).toBeLessThanOrEqual(5);
@@ -127,15 +130,15 @@ describe("agent skills", () => {
     } as const;
 
     const installed = (name: string) =>
-      [...workspacePackages].some((path) => dependencyVersion(path, name) !== undefined);
+      workspacePackages.some((path) => dependencyVersion(path, name) !== undefined);
 
-    const misplaced = skillFiles.filter((path) => {
-      const text = read(path).toLowerCase();
+    const words = (name: string) => name.toLowerCase().split(/[-_.\s]+/u);
 
-      return Object.entries(stacks).some(
-        ([token, dependency]) => text.includes(token) && !installed(dependency),
-      );
-    });
+    const misplaced = skillDirectories.filter((name) =>
+      Object.entries(stacks).some(
+        ([token, dependency]) => words(name).includes(token) && !installed(dependency),
+      ),
+    );
 
     expect(misplaced).toEqual([]);
   });

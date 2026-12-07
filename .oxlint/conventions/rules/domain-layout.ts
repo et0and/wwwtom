@@ -1,5 +1,5 @@
 import { existsSync } from "node:fs";
-import { basename, dirname, join, relative } from "node:path";
+import { dirname, join, relative } from "node:path";
 import { defineRule } from "@oxlint/plugins";
 import type { ESTree } from "@oxlint/plugins";
 
@@ -7,9 +7,6 @@ const mechanismDirectories = new Set(["config", "integrations", "routes", "servi
 
 /** Backend apps, the only places the domain layout applies. */
 const backendRoot = /\/apps\/(?:adapter|api|simulator)\/src\//u;
-
-/** Packages whose `src/routes` is mandated by the framework, not chosen. */
-const frameworkRouteOwners = new Set(["sophie", "web"]);
 
 const normalize = (value: string) => value.split("\\").join("/");
 
@@ -33,8 +30,7 @@ const packageRoot = (filename: string) => {
 
 /**
  * Backend domains live at `src/{domain}`, named for the area they serve, not
- * the mechanism they use. Only the framework route directories may use
- * `routes`.
+ * the mechanism they use.
  */
 export const domainLayout = defineRule({
   meta: {
@@ -57,16 +53,8 @@ export const domainLayout = defineRule({
         const root = normalize(packageRoot(filename));
         const parts = normalize(relative(root, filename)).split("/");
 
-        for (const [index, part] of parts.entries()) {
+        for (const part of parts) {
           if (!mechanismDirectories.has(part)) continue;
-
-          const isFrameworkRoutes =
-            part === "routes" &&
-            index === 1 &&
-            parts[0] === "src" &&
-            frameworkRouteOwners.has(basename(root));
-
-          if (isFrameworkRoutes) continue;
 
           context.report({
             node,

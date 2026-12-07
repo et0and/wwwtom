@@ -20,17 +20,26 @@ are not repeated here.
 
 ## Spacing, borders, radius
 
-- related text tight (`gap-1.5` inside a `gap-6` group).
-- vertical padding smaller than horizontal (`px-5 py-4`, not `p-5`).
-- sticky elements get `border-b border-tomui-line`.
-- no color transitions on hover. No `border` plus shadow: use
-  `ring ring-tomui-line`. Concentric radii: outer = inner + padding.
+Spacing comes from `layout` and `spacing` in `styles/primitives.stylex.ts`.
+Compose those styles instead of restating values, since StyleX cannot merge a
+runtime class string.
+
+- related text tight: `layout.gap1_5` inside a `layout.gap6` group.
+- vertical padding smaller than horizontal: `spacing.px5` with `spacing.py4`,
+  never one uniform padding.
+- a sticky element gets a bottom hairline: `borderBottomWidth: 1`,
+  `borderBottomStyle: "solid"`, `borderColor: colors["--color-tomui-line"]`.
+- no color transitions on hover; the change is immediate.
+- never a border plus a shadow. A ring is
+  `boxShadow: "0 0 0 1px " + colors["--color-tomui-line"]`.
+- concentric radii: outer = inner + padding. Steps come from `radius` in
+  `primitives.stylex.ts`.
 - never nest `LayerCard` in `LayerCard`.
 
 ## Icons, collapse, dialog
 
-- an inline icon matches the text size and centers on the first line; wrap it
-  in `<span class="h-lh flex items-center">`.
+- an inline icon matches the text size and centers on the first line: wrap it
+  in `layout.inlineFlexRowCentered` and give the icon `overflow.noShrink`.
 - a collapse keeps its content size while closing: fixed inner width.
 - dialogs are always mounted and controlled by `open`, never conditionally
   rendered.
