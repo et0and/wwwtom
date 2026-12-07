@@ -1,0 +1,136 @@
+import { Effect, Option, Schema } from "effect";
+import { HttpStatus } from "@tom/constants/http";
+import { ProblemType } from "@tom/constants/problem";
+import { toErrorMessage, toProblemResponse } from "@tom/utils/worker";
+import { botLayer, runTurn } from "./assistant.ts";
+import type { BotEnv } from "./env.ts";
+import { Turn } from "./photon.ts";
+
+const TURN_PREFIX = "turn:";
+const NEXT_SEQ_KEY = "nextSeq";
+/** A failed turn retries soon, but not in a hot loop against Photon. */
+const RETRY_DELAY_MS = 30_000;
+
+const turnKey = (seq: number) => `${TURN_PREFIX}${seq}`;
+const seenKey = (eventId: string) => `seen:${eventId}`;
+
+type QueuedTurn = {
+  readonly seq: number;
+  readonly turn: Turn;
+};
+
+const decodeTurn = Schema.decodeUnknownOption(Schema.fromJsonString(Turn));
+
+/**
+ * Oldest first. The queue is small (one object per space, drained on every
+ * alarm), so a list plus a sort beats a cursor key.
+ */
+const pendingTurns = (storage: DurableObjectStorage): Effect.Effect<ReadonlyArray<QueuedTurn>> =>
+  Effect.promise(async () => {
+    const stored = await storage.list<Turn>({ prefix: TURN_PREFIX });
+    return [...stored.entries()]
+      .map(([key, turn]) => ({ seq: Number(key.slice(TURN_PREFIX.length)), turn }))
+      .sort((left, right) => left.seq - right.seq);
+  });
+
+/**
+ * One transaction, so a Photon retry of the same `webhook-id` never enqueues a
+ * second turn: the dedupe read and the queue write commit together.
+ */
+const enqueue = (
+  storage: DurableObjectStorage,
+  turn: Turn,
+): Effect.Effect<"queued" | "duplicate"> =>
+  Effect.promise(() =>
+    storage.transaction(async (txn): Promise<"queued" | "duplicate"> => {
+      if ((await txn.get(seenKey(turn.eventId))) !== undefined) return "duplicate";
+
+      const seq = (await txn.get<number>(NEXT_SEQ_KEY)) ?? 0;
+      await txn.put({
+        [NEXT_SEQ_KEY]: seq + 1,
+        [turnKey(seq)]: turn,
+        [seenKey(turn.eventId)]: true,
+      });
+      return "queued";
+    }),
+  );
+
+/**
+ * Drain the queue oldest first, one turn at a time. A failed turn stays queued
+ * and re-arms the alarm; nothing after it runs until it succeeds, so replies
+ * keep the order the messages arrived in.
+ */
+const drain = (ctx: DurableObjectState, env: BotEnv) =>
+  Effect.gen(function* () {
+    for (;;) {
+      const queued = yield* pendingTurns(ctx.storage);
+      const head = queued[0];
+      if (head === undefined) return;
+
+      const failed = yield* runTurn(ctx, env, head.turn).pipe(
+        Effect.as(false),
+        Effect.catch((error) =>
+          Effect.gen(function* () {
+            yield* Effect.logError("turn failed; leaving it queued", {
+              spaceId: head.turn.spaceId,
+              messageId: head.turn.messageId,
+              error: toErrorMessage(error),
+            });
+            return true;
+          }),
+        ),
+      );
+
+      if (failed) {
+        yield* Effect.promise(() => ctx.storage.setAlarm(Date.now() + RETRY_DELAY_MS));
+        return;
+      }
+
+      yield* Effect.promise(() => ctx.storage.delete(turnKey(head.seq)));
+      yield* Effect.logInfo("replied to a Photon message", {
+        spaceId: head.turn.spaceId,
+        messageId: head.turn.messageId,
+      });
+    }
+  });
+
+/**
+ * One Durable Object per Photon space. The Worker forwards a `Turn`; this class
+ * owns the Chat, the queue and the single alarm-driven turn at a time.
+ */
+export class Bot {
+  private readonly ctx: DurableObjectState;
+  private readonly env: BotEnv;
+  private readonly layer: ReturnType<typeof botLayer>;
+
+  constructor(ctx: DurableObjectState, env: BotEnv) {
+    this.ctx = ctx;
+    this.env = env;
+    this.layer = botLayer(ctx, env);
+  }
+
+  async fetch(request: Request): Promise<Response> {
+    const url = new URL(request.url);
+    if (url.pathname !== "/enqueue") {
+      return toProblemResponse(HttpStatus.NotFound, "Not found", { type: ProblemType.NotFound });
+    }
+    if (request.method !== "POST") {
+      return toProblemResponse(HttpStatus.MethodNotAllowed, "Method not allowed");
+    }
+
+    const turn = decodeTurn(await request.text());
+    if (Option.isNone(turn)) {
+      return toProblemResponse(HttpStatus.BadRequest, "Invalid turn", {
+        type: ProblemType.Validation,
+      });
+    }
+
+    const result = await Effect.runPromise(enqueue(this.ctx.storage, turn.value));
+    if (result === "queued") await this.ctx.storage.setAlarm(Date.now());
+    return new Response(null, { status: HttpStatus.NoContent });
+  }
+
+  async alarm(): Promise<void> {
+    await Effect.runPromise(drain(this.ctx, this.env).pipe(Effect.provide(this.layer)));
+  }
+}

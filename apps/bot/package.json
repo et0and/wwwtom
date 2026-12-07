@@ -1,0 +1,27 @@
+{
+  "name": "@tom/bot",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "lint": "oxlint"
+  },
+  "dependencies": {
+    "@effect/ai-anthropic": "catalog:",
+    "@tom/constants": "workspace:*",
+    "@tom/schemas": "workspace:*",
+    "@tom/utils": "workspace:*",
+    "effect": "catalog:",
+    "standardwebhooks": "1.4.2"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^4.20250408.0",
+    "@types/node": "catalog:",
+    "vitest": "catalog:"
+  }
+}
