@@ -14,7 +14,7 @@ Client-rendered Effect UI SPA (Elm architecture on Effect). Reference:
   `presets.ts` owns the GLSL sources and parameter ranges, `RenderShader.ts`
   owns the canvas renderer.
 - `src/home/quotes.ts` holds the Japanese work, love and loss quotes the
-  homepage cycles through every five seconds.
+  homepage advances through on each reload.
 - `src/ui/uicontext` is a vendored upstream subset of
   [checkfu/uicontext](https://github.com/checkfu/uicontext); do not edit it.
   See its `README.md` for the upstream commit and local adaptations.

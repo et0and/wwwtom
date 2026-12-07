@@ -1,17 +1,23 @@
-import { Head, Subscription, UiSchema } from "@effect/ui";
+import { Head } from "@effect/ui";
 import { Html } from "@effect/ui/html";
-import { Schema, Stream } from "effect";
+import { Schema } from "effect";
 
 import { QUOTES, QuoteSize } from "../home/quotes";
 import { styles } from "../styles.stylex";
 import { type Style, sx } from "../ui/uicontext/Sx";
 
+const QUOTE_KEY = "yufu-quote";
+
+const nextQuoteIndex = () => {
+  const stored = sessionStorage.getItem(QUOTE_KEY);
+  const previous = stored === null ? -1 : Number.parseInt(stored, 10);
+  const index = Number.isInteger(previous) && previous >= 0 ? (previous + 1) % QUOTES.length : 0;
+  sessionStorage.setItem(QUOTE_KEY, String(index));
+  return index;
+};
+
 const HomeModel = Schema.Struct({
   index: Schema.Number,
-});
-
-const HomeMessage = UiSchema.TaggedEnum({
-  Advanced: {},
 });
 
 const quoteStyles = {
@@ -23,24 +29,10 @@ const quoteStyles = {
 export const HomePage = Html.component({
   name: "HomePage",
   model: HomeModel,
-  message: HomeMessage,
+  message: Schema.Never,
 }).make({
-  init: () => ({ index: 0 }),
-  update: ($, message) =>
-    HomeMessage.match(message, {
-      Advanced: () => ({
-        index: ($.model.index + 1) % QUOTES.length,
-      }),
-    }),
-  subscriptions: () =>
-    window.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true
-      ? []
-      : [
-          Subscription.make(
-            "quote-cycle",
-            Stream.tick("5 seconds").pipe(Stream.drop(1), Stream.as(HomeMessage.Advanced())),
-          ),
-        ],
+  init: () => ({ index: nextQuoteIndex() }),
+  update: ($) => $.model,
   head: () => [Head.title("Yufugumi and Company")],
   view: (h, model) => {
     const quote = QUOTES[model.index] ?? QUOTES[0];

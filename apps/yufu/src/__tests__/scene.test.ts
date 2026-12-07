@@ -6,6 +6,7 @@ import { test } from "vitest";
 import { HomePage } from "../pages/HomePage";
 
 test("renders the first quote", async () => {
+  sessionStorage.clear();
   await Effect.runPromise(
     Effect.gen(function* () {
       const scene = yield* HtmlScene.make(HomePage, {});
