@@ -1,0 +1,63 @@
+import type { BotEnv, BotNamespace } from "../env.ts";
+
+type FakeTransaction = {
+  readonly get: <T>(key: string) => Promise<T | undefined>;
+  readonly put: <T>(entries: Record<string, T>) => Promise<void>;
+};
+
+/**
+ * A Durable Object's storage, in memory: one Map, a transaction that commits on
+ * resolve, and the alarm slot. Enough to drive the queue and the chat store.
+ */
+export const fakeState = () => {
+  const data = new Map<string, unknown>();
+  let alarm: number | undefined;
+
+  const get = <T>(key: string): Promise<T | undefined> =>
+    Promise.resolve(data.get(key) as T | undefined);
+  const put = <T>(entries: Record<string, T>): Promise<void> => {
+    for (const [key, value] of Object.entries(entries)) data.set(key, value);
+    return Promise.resolve();
+  };
+
+  const storage = {
+    get,
+    put,
+    delete: (key: string): Promise<boolean> => Promise.resolve(data.delete(key)),
+    list: <T>(options: { prefix: string }): Promise<Map<string, T>> =>
+      Promise.resolve(
+        new Map(
+          [...data].filter(([key]) => key.startsWith(options.prefix)) as ReadonlyArray<[string, T]>,
+        ),
+      ),
+    setAlarm: (scheduledTime: number): Promise<void> => {
+      alarm = scheduledTime;
+      return Promise.resolve();
+    },
+    transaction: <T>(closure: (txn: FakeTransaction) => Promise<T>): Promise<T> =>
+      closure({ get, put }),
+  } as DurableObjectStorage;
+
+  return {
+    state: { storage } as DurableObjectState,
+    data,
+    alarmAt: () => alarm,
+  };
+};
+
+const unusedNamespace: BotNamespace = {
+  getByName: () => {
+    throw new Error("this test never forwards to a Durable Object");
+  },
+};
+
+export const botEnv = (overrides: Partial<BotEnv> = {}): BotEnv => ({
+  BOT: unusedNamespace,
+  AGENT_API_KEY: "agent-key",
+  AGENT_BASE_URL: "https://agent.test",
+  AGENT_MODEL: "test-model",
+  PHOTON_API_KEY: "photon-key",
+  PHOTON_PROJECT_ID: "project-id",
+  PHOTON_WEBHOOK_SECRET: "whsec_c2VjcmV0",
+  ...overrides,
+});
