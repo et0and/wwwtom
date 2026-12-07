@@ -39,9 +39,15 @@ export const styles = stylex.create({
     alignItems: "start",
   },
   stage: {
+    position: {
+      default: "sticky",
+      "@media (max-width: 1000px)": "static",
+    },
+    insetBlockStart: 16,
     display: "grid",
     gap: space.sm,
     minInlineSize: 0,
+    alignSelf: "start",
   },
   stageFrame: {
     position: "relative",
