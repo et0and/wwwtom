@@ -29,6 +29,7 @@ type ShaderStatus = typeof ShaderStatus.Type;
 
 const LayerModel = Schema.Struct({
   id: Schema.String,
+  name: Schema.String,
   preset: PresetId,
   values: ShaderValues,
   animate: Schema.Boolean,
@@ -54,7 +55,9 @@ export const ShaderPageMessage = UiSchema.TaggedEnum({
   ClickedAddLayer: {},
   ClickedRemoveLayer: { layer: Schema.String },
   ClickedMoveLayer: { layer: Schema.String, direction: Schema.Literals(["up", "down"]) },
+  DroppedLayer: { layer: Schema.String, target: Schema.String },
   PickedLayer: { layer: Schema.String },
+  RenamedLayer: { layer: Schema.String, name: Schema.String },
   MovedOpacity: { value: Schema.Number },
   PickedBlend: { blend: BlendMode },
   PickedPreset: { preset: PresetId },
@@ -102,10 +105,12 @@ const makeLayer = (
   preset: PresetId = "ripple",
   opacity = 1,
   blend: BlendMode = "normal",
+  name = "Layer",
 ): Layer => {
   const effect = presetById(preset);
   return {
     id,
+    name,
     preset,
     values: defaultsFor(preset),
     animate,
@@ -199,6 +204,10 @@ export const ShaderPage = Html.component({
     const first = makeLayer(
       "layer-1",
       window.matchMedia?.("(prefers-reduced-motion: reduce)").matches !== true,
+      "ripple",
+      1,
+      "normal",
+      "Layer 1",
     );
     return { layers: [first], selected: first.id, nextLayer: 2 };
   },
@@ -206,7 +215,14 @@ export const ShaderPage = Html.component({
     ShaderPageMessage.match(message, {
       ClickedAddLayer: () => {
         if ($.model.layers.length >= MAX_LAYERS) return $.model;
-        const layer = makeLayer(`layer-${$.model.nextLayer}`, true, "bloom", 0.65, "screen");
+        const layer = makeLayer(
+          `layer-${$.model.nextLayer}`,
+          true,
+          "bloom",
+          0.65,
+          "screen",
+          `Layer ${$.model.nextLayer}`,
+        );
         return {
           ...$.model,
           layers: [...$.model.layers, layer],
@@ -239,10 +255,26 @@ export const ShaderPage = Html.component({
         layers[target] = moving;
         return { ...$.model, layers };
       },
+      DroppedLayer: ({ layer, target }) => {
+        const source = $.model.layers.findIndex((candidate) => candidate.id === layer);
+        const targetIndex = $.model.layers.findIndex((candidate) => candidate.id === target);
+        if (source < 0 || targetIndex < 0 || source === targetIndex) return $.model;
+        const layers = [...$.model.layers];
+        const [moving] = layers.splice(source, 1);
+        if (moving === undefined) return $.model;
+        layers.splice(targetIndex, 0, moving);
+        return { ...$.model, layers };
+      },
       PickedLayer: ({ layer }) =>
         $.model.layers.some((candidate) => candidate.id === layer)
           ? $.evolve({ selected: layer })
           : $.model,
+      RenamedLayer: ({ layer, name }) =>
+        $.evolve({
+          layers: $.model.layers.map((candidate) =>
+            candidate.id === layer ? { ...candidate, name } : candidate,
+          ),
+        }),
       MovedOpacity: ({ value }) =>
         $.evolve({
           layers: $.model.layers.map((layer) =>
@@ -470,9 +502,27 @@ export const ShaderPage = Html.component({
                 .reverse()
                 .map(({ candidate, index }) => {
                   const isSelected = candidate.id === layer.id;
+                  const name = candidate.name.trim() === "" ? "Untitled layer" : candidate.name;
                   return h.div
                     .key(candidate.id)
-                    .attrs({ ...sx(styles.layerRow) })
+                    .attrs({ "data-layer-row": candidate.id, ...sx(styles.layerRow) })
+                    .draggable(
+                      { "application/x-shader-layer": candidate.id },
+                      { effectAllowed: "move" },
+                    )
+                    .dropTarget({
+                      accepts: ["application/x-shader-layer"],
+                      dropEffect: "move",
+                    })
+                    .on("drop", ({ data }) => {
+                      const dragged = data["application/x-shader-layer"];
+                      return dragged === undefined
+                        ? undefined
+                        : ShaderPageMessage.DroppedLayer({
+                            layer: dragged,
+                            target: candidate.id,
+                          });
+                    })
                     .children(
                       Button(h, {
                         size: "sm",
@@ -482,14 +532,14 @@ export const ShaderPage = Html.component({
                           : styles.layerButton,
                       })
                         .on("click", ShaderPageMessage.PickedLayer({ layer: candidate.id }))
-                        .children(`Layer ${index + 1} · ${presetById(candidate.preset).label}`),
+                        .children(`${name} · ${presetById(candidate.preset).label}`),
                       index < model.layers.length - 1
                         ? Button(h, {
                             size: "sm",
                             emphasis: "ghost",
                             style: styles.layerAction,
                           })
-                            .attrs({ "aria-label": `Move layer ${index + 1} up` })
+                            .attrs({ "aria-label": `Move ${name} up` })
                             .on(
                               "click",
                               ShaderPageMessage.ClickedMoveLayer({
@@ -505,7 +555,7 @@ export const ShaderPage = Html.component({
                             emphasis: "ghost",
                             style: styles.layerAction,
                           })
-                            .attrs({ "aria-label": `Move layer ${index + 1} down` })
+                            .attrs({ "aria-label": `Move ${name} down` })
                             .on(
                               "click",
                               ShaderPageMessage.ClickedMoveLayer({
@@ -521,7 +571,7 @@ export const ShaderPage = Html.component({
                             emphasis: "ghost",
                             style: styles.layerAction,
                           })
-                            .attrs({ "aria-label": `Remove layer ${index + 1}` })
+                            .attrs({ "aria-label": `Remove ${name}` })
                             .on(
                               "click",
                               ShaderPageMessage.ClickedRemoveLayer({
@@ -533,6 +583,9 @@ export const ShaderPage = Html.component({
                     );
                 }),
             ),
+            h.p
+              .attrs({ ...sx(styles.hint) })
+              .children("Drag a layer to reorder, or use the arrows."),
             Button(h, { size: "sm", emphasis: "outline" })
               .attrs(model.layers.length >= MAX_LAYERS ? { disabled: "" } : {})
               .on("click", ShaderPageMessage.ClickedAddLayer())
@@ -540,6 +593,20 @@ export const ShaderPage = Html.component({
           ),
           h.section.attrs({ ...sx(styles.section) }).children(
             h.h2.attrs({ ...sx(styles.sectionTitle) }).children("Layer"),
+            h.label.attrs({ ...sx(styles.field) }).children(
+              h.span.children("Name"),
+              h.input
+                .attrs({
+                  type: "text",
+                  spellcheck: "false",
+                  "aria-label": "Layer name",
+                  ...sx(styles.textInput),
+                })
+                .value(layer.name)
+                .on("input", ({ value }) =>
+                  ShaderPageMessage.RenamedLayer({ layer: layer.id, name: value }),
+                ),
+            ),
             Slider(h, {
               key: "layer-opacity",
               label: "Opacity",
