@@ -90,70 +90,27 @@ export const styles = stylex.create({
   },
   home: {
     boxSizing: "border-box",
-    maxWidth: 560,
+    maxWidth: "none",
     marginInline: 0,
     padding: {
       default: "40px 48px 96px",
       "@media (max-width: 600px)": "32px 24px 64px",
     },
   },
-  section: {
-    marginTop: {
-      default: 56,
-      ":first-child": 0,
-    },
-  },
-  heading: {
-    margin: "0 0 16px",
-    fontSize: 13,
-    fontWeight: 700,
-    letterSpacing: "0.08em",
-    textTransform: "uppercase",
-    "::before": {
-      content: "'# '",
-      opacity: 0.4,
-    },
-  },
-  subheading: {
-    margin: "24px 0 6px",
-    fontSize: 13,
-    fontWeight: 700,
-    letterSpacing: "0.08em",
-    textTransform: "uppercase",
-    "::before": {
-      content: "'## '",
-      opacity: 0.4,
-    },
+  homeImage: {
+    display: "block",
+    inlineSize: "100%",
+    blockSize: "auto",
   },
   body: {
     margin: "0 0 14px",
     maxWidth: "60ch",
-  },
-  footer: {
-    marginTop: 72,
-    display: "flex",
-    flexDirection: "column",
-    gap: 16,
-  },
-  rule: {
-    margin: 0,
-    border: "none",
-    borderTopWidth: 1,
-    borderTopStyle: "solid",
-    borderTopColor: color.lineStrong,
-    opacity: 0.6,
   },
   colophon: {
     margin: 0,
     color: color.muted,
     fontSize: 12,
     letterSpacing: "0.04em",
-  },
-  year: {
-    margin: 0,
-    color: color.muted,
-    fontSize: 11,
-    letterSpacing: "0.16em",
   },
   notFound: {
     boxSizing: "border-box",
