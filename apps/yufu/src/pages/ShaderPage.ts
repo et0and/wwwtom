@@ -351,7 +351,7 @@ export const ShaderPage = Html.component({
       PickedImage: ({ file }) => $.run(LoadImage.make({ layer: $.model.selected, file })),
       LoadedImage: ({ layer, url, name }) => {
         if (!$.model.layers.some((candidate) => candidate.id === layer)) {
-          return $.model;
+          return $.run(RevokeImage.make({ url }).pipe(Command.asNoop));
         }
         return $.evolve({
           layers: $.model.layers.map((candidate) =>
