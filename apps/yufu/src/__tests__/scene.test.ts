@@ -5,11 +5,11 @@ import { test } from "vitest";
 
 import { HomePage } from "../pages/HomePage";
 
-test("renders the die image", async () => {
+test("renders the generated chip floorplan", async () => {
   await Effect.runPromise(
     Effect.gen(function* () {
       const scene = yield* HtmlScene.make(HomePage, {});
-      scene.expect(Locator.attr("alt", "Micrograph of a silicon die")).toExist();
+      scene.expect(Locator.attr("alt", "Generated chip floorplan artwork")).toExist();
     }).pipe(Effect.scoped),
   );
 });
