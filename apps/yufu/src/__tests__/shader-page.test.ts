@@ -11,7 +11,7 @@ test("renders the editor and starts the shader mount", async () => {
   await Effect.runPromise(
     Effect.gen(function* () {
       const scene = yield* HtmlScene.make(ShaderPage, {});
-      scene.expect(Locator.text("Shader editor")).toExist();
+      scene.expect(Locator.text("Save PNG")).toExist();
 
       const ripple = presetById("ripple");
       scene.expectMount(

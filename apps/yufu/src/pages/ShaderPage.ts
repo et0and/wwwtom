@@ -18,7 +18,7 @@ import { SegmentedControl } from "../ui/uicontext/SegmentedControl";
 import { Slider } from "../ui/uicontext/Slider";
 import { liveRegion, sx } from "../ui/uicontext/Sx";
 import { Toggle } from "../ui/uicontext/Toggle";
-import { styles } from "./shader.stylex";
+import { squareCorners, styles } from "./shader.stylex";
 
 const ShaderStatus = Schema.Literals(["pending", "ready", "error", "lost"]);
 type ShaderStatus = typeof ShaderStatus.Type;
@@ -191,17 +191,8 @@ export const ShaderPage = Html.component({
   head: () => [Head.title("Shader editor · Yufugumi and Company")],
   view: (h, model) => {
     const params = activeParams(model.preset);
-    return h.article.attrs({ ...sx(styles.page) }).children(
-      h.header.children(
-        h.p.attrs({ ...sx(styles.kicker) }).children("EXPERIMENT"),
-        h.h1.attrs({ ...sx(styles.title) }).children("Shader editor"),
-        h.p
-          .attrs({ ...sx(styles.intro) })
-          .children(
-            "Load an image, try a preset, and tune the shader until it feels right.",
-            " Save what you like as a PNG.",
-          ),
-      ),
+    return h.article.attrs({ ...sx(styles.page, squareCorners) }).children(
+      h.h1.attrs({ ...sx(styles.srOnly) }).children("Shader editor"),
       h.div.attrs({ ...sx(styles.workspace) }).children(
         h.div.attrs({ ...sx(styles.stage) }).children(
           h.div.attrs({ ...sx(styles.stageFrame) }).children(

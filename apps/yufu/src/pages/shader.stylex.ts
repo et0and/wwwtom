@@ -2,6 +2,15 @@ import * as stylex from "@stylexjs/stylex";
 
 import { color, corner, family, font, space, stroke } from "../ui/uicontext/tokens.stylex";
 
+export const squareCorners = stylex.createTheme(corner, {
+  tag: "0px",
+  control: "0px",
+  card: "0px",
+  popover: "0px",
+  modal: "0px",
+  pill: "0px",
+});
+
 export const styles = stylex.create({
   page: {
     boxSizing: "border-box",
@@ -12,36 +21,19 @@ export const styles = stylex.create({
       "@media (max-width: 600px)": "24px 20px 64px",
     },
   },
-  kicker: {
-    margin: 0,
-    color: color.muted,
-    fontFamily: family.mono,
-    fontSize: font.xs,
-    letterSpacing: "0.18em",
-    textTransform: "uppercase",
-  },
-  title: {
-    margin: "8px 0 0",
-    color: color.fg,
-    fontFamily: family.mono,
-    fontSize: font.xxl,
-    fontWeight: 600,
-    lineHeight: 1.2,
-    letterSpacing: "-0.01em",
-  },
-  intro: {
-    margin: "10px 0 0",
-    maxWidth: "64ch",
-    color: color.muted,
-    fontSize: font.sm,
-    lineHeight: 1.7,
+  srOnly: {
+    position: "absolute",
+    inlineSize: 1,
+    blockSize: 1,
+    overflow: "hidden",
+    clipPath: "inset(50%)",
+    whiteSpace: "nowrap",
   },
   workspace: {
-    marginTop: space.xxl,
     display: "grid",
     gridTemplateColumns: {
-      default: "minmax(0, 1.3fr) minmax(360px, 1fr)",
-      "@media (max-width: 880px)": "minmax(0, 1fr)",
+      default: "minmax(0, 1.1fr) minmax(0, 1fr)",
+      "@media (max-width: 1000px)": "minmax(0, 1fr)",
     },
     gap: space.xl,
     alignItems: "start",
@@ -93,8 +85,7 @@ export const styles = stylex.create({
     color: color.muted,
     fontFamily: family.mono,
     fontSize: font.xs,
-    letterSpacing: "0.08em",
-    textTransform: "uppercase",
+    letterSpacing: "0.02em",
   },
   statusError: {
     color: color.danger,
@@ -123,6 +114,7 @@ export const styles = stylex.create({
   },
   panel: {
     display: "grid",
+    minInlineSize: 0,
     overflow: "hidden",
     borderWidth: stroke.hairline,
     borderStyle: "solid",
@@ -132,6 +124,7 @@ export const styles = stylex.create({
   },
   section: {
     display: "grid",
+    minInlineSize: 0,
     gap: space.md,
     padding: space.lg,
     borderBlockStartWidth: {
@@ -147,8 +140,7 @@ export const styles = stylex.create({
     fontFamily: family.mono,
     fontSize: font.xs,
     fontWeight: 600,
-    letterSpacing: "0.16em",
-    textTransform: "uppercase",
+    letterSpacing: "0.02em",
   },
   presetSelect: {
     boxSizing: "border-box",
@@ -175,6 +167,8 @@ export const styles = stylex.create({
       default: "block",
       "@media (max-width: 600px)": "none",
     },
+    minInlineSize: 0,
+    overflow: "hidden",
   },
   presetNarrow: {
     display: {

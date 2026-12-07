@@ -50,13 +50,6 @@ export const App = Html.component({
               ...sx(styles.navLink, route._tag === "Index" && styles.navLinkCurrent),
             })
             .children("Index"),
-          h.a
-            .attrs({
-              href: AppRoute.print(AppRoute.Shader()),
-              "aria-current": route._tag === "Shader" ? "page" : undefined,
-              ...sx(styles.navLink, route._tag === "Shader" && styles.navLinkCurrent),
-            })
-            .children("Shader"),
         ),
       ),
       h.main.attrs({ ...sx(styles.main) }).children(
