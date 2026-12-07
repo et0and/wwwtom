@@ -26,6 +26,8 @@ export const bot = Effect.gen(function* () {
     compatibility: { date: "2026-08-12", flags: ["nodejs_compat"] },
     // Only the custom domain: workers.dev would bypass the zone edge rules.
     workersDev: false,
+    // Local workerd dev server via `alchemy dev`; POST /photon to test.
+    dev: { port: 8791 },
     observability: workerObservability,
     // Every stage gets a deterministic worker name and custom domain.
     ...(stage === "production"
