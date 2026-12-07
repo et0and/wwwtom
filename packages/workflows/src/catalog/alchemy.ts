@@ -40,9 +40,12 @@ const zoneStacks = ["edge"] as const;
 
 /**
  * On-demand stacks. `runner` starts from a control request, not a deploy
- * chain, and nothing in the pipeline depends on it.
+ * chain, and nothing in the pipeline depends on it. `bot` is here because a
+ * Photon project has one webhook destination and a shared iMessage line, so a
+ * bot per PR preview would register competing destinations against the same
+ * project. Deploy it by hand, one stage at a time.
  */
-const onDemandStacks = ["runner"] as const;
+const onDemandStacks = ["runner", "bot"] as const;
 
 /**
  * Stacks that never run in an automatic stage chain. Every one has an
