@@ -90,17 +90,34 @@ export const styles = stylex.create({
   },
   home: {
     boxSizing: "border-box",
-    maxWidth: "none",
-    marginInline: 0,
+    display: "flex",
+    alignItems: "center",
+    minBlockSize: "calc(100dvh - 69px)",
     padding: {
-      default: "40px 48px 96px",
-      "@media (max-width: 600px)": "32px 24px 64px",
+      default: "0 48px",
+      "@media (max-width: 600px)": "0 20px",
     },
   },
-  homeImage: {
-    display: "block",
-    inlineSize: "100%",
-    blockSize: "auto",
+  quote: {
+    margin: 0,
+    color: "#000000",
+    fontFamily:
+      '"Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic", "Noto Sans JP", sans-serif',
+    fontWeight: 900,
+    lineHeight: 0.94,
+    letterSpacing: "-0.04em",
+    fontFeatureSettings: '"palt" 1',
+    whiteSpace: "pre-line",
+    textWrap: "balance",
+  },
+  quoteFour: {
+    fontSize: "clamp(88px, 18vw, 240px)",
+  },
+  quoteShort: {
+    fontSize: "clamp(62px, 13vw, 170px)",
+  },
+  quoteMedium: {
+    fontSize: "clamp(52px, 9.5vw, 124px)",
   },
   body: {
     margin: "0 0 14px",
