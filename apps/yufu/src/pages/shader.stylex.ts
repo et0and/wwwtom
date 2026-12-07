@@ -51,6 +51,7 @@ export const styles = stylex.create({
   },
   stageFrame: {
     position: "relative",
+    isolation: "isolate",
     overflow: "hidden",
     boxSizing: "border-box",
     aspectRatio: "4 / 3",
@@ -60,10 +61,36 @@ export const styles = stylex.create({
     borderRadius: corner.card,
     backgroundColor: "#0b0b0d",
   },
-  canvas: {
+  layerCanvas: {
+    position: "absolute",
+    inset: 0,
     display: "block",
     inlineSize: "100%",
     blockSize: "100%",
+  },
+  layerList: {
+    display: "grid",
+    gap: space.xs,
+  },
+  layerRow: {
+    display: "grid",
+    gridTemplateColumns: "minmax(0, 1fr) auto auto auto",
+    gap: space.xs,
+    alignItems: "center",
+  },
+  layerButton: {
+    inlineSize: "100%",
+    minInlineSize: 0,
+    justifyContent: "flex-start",
+  },
+  layerButtonActive: {
+    backgroundColor: color.selected,
+    color: color.fg,
+  },
+  layerAction: {
+    inlineSize: 28,
+    paddingInline: 0,
+    justifyContent: "center",
   },
   status: {
     margin: 0,
@@ -146,6 +173,12 @@ export const styles = stylex.create({
       outline: `2px solid ${color.focusRing}`,
       outlineOffset: 2,
     },
+  },
+  field: {
+    display: "grid",
+    gap: space.sm,
+    color: color.fg,
+    fontSize: font.sm,
   },
   toggleRow: {
     display: "flex",

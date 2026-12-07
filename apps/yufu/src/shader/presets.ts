@@ -8,6 +8,8 @@ export const ParamKey = Schema.Literals([
   "segments",
   "zoom",
   "rotate",
+  "panX",
+  "panY",
   "hue",
   "contrast",
   "grain",
@@ -46,6 +48,8 @@ export const ShaderValues = Schema.Struct({
   segments: Schema.Number,
   zoom: Schema.Number,
   rotate: Schema.Number,
+  panX: Schema.Number,
+  panY: Schema.Number,
   hue: Schema.Number,
   contrast: Schema.Number,
   grain: Schema.Number,
@@ -123,6 +127,22 @@ export const PARAMS = {
     step: 1,
     format: degrees,
   },
+  panX: {
+    key: "panX",
+    label: "Pan X",
+    min: -0.5,
+    max: 0.5,
+    step: 0.01,
+    format: percent,
+  },
+  panY: {
+    key: "panY",
+    label: "Pan Y",
+    min: -0.5,
+    max: 0.5,
+    step: 0.01,
+    format: percent,
+  },
   hue: {
     key: "hue",
     label: "Hue",
@@ -157,7 +177,12 @@ export const PARAMS = {
   },
 } satisfies Readonly<Record<ParamKey, ParamSpec>>;
 
-export const GEOMETRY_PARAMS: ReadonlyArray<ParamSpec> = [PARAMS.zoom, PARAMS.rotate];
+export const GEOMETRY_PARAMS: ReadonlyArray<ParamSpec> = [
+  PARAMS.zoom,
+  PARAMS.rotate,
+  PARAMS.panX,
+  PARAMS.panY,
+];
 export const COLOR_PARAMS: ReadonlyArray<ParamSpec> = [
   PARAMS.hue,
   PARAMS.contrast,
@@ -191,6 +216,8 @@ uniform float u_shift;
 uniform float u_segments;
 uniform float u_zoom;
 uniform float u_rotate;
+uniform float u_panX;
+uniform float u_panY;
 uniform float u_hue;
 uniform float u_contrast;
 uniform float u_grain;
@@ -206,7 +233,7 @@ mat2 rotate2d(float angle) {
 vec2 sceneUv(vec2 uv) {
   vec2 p = uv - 0.5;
   p = rotate2d(u_rotate) * p;
-  return p / max(u_zoom, 0.01) + 0.5;
+  return p / max(u_zoom, 0.01) + 0.5 + vec2(u_panX, u_panY);
 }
 
 vec2 coverUv(vec2 uv) {
@@ -623,9 +650,9 @@ void main() {
 
   // u_intensity: 0..1 strength, u_frequency: 0.5..8 waves,
   // u_shift: 0..1 tint, u_segments: 2..16 slices.
-  // u_zoom and u_rotate change the frame; u_hue, u_contrast, u_grain and
-  // u_vignette grade the result. u_time advances while the animation runs,
-  // and u_speed scales that clock.
+  // u_zoom, u_rotate, u_panX and u_panY change the frame; u_hue, u_contrast,
+  // u_grain and u_vignette grade the result. u_time advances while the
+  // animation runs, and u_speed scales that clock.
   float wave = sin(uv.y * u_frequency * 6.28318 + u_time * 2.0 * u_speed);
   uv.x += wave * u_intensity * 0.03;
 
@@ -648,6 +675,8 @@ export const BASE_VALUES: ShaderValues = {
   segments: 8,
   zoom: 1,
   rotate: 0,
+  panX: 0,
+  panY: 0,
   hue: 0,
   contrast: 1,
   grain: 0,
@@ -831,6 +860,8 @@ const custom: Preset = {
     "segments",
     "zoom",
     "rotate",
+    "panX",
+    "panY",
     "hue",
     "contrast",
     "grain",

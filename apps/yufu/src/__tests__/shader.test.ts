@@ -15,6 +15,8 @@ const SHARED_UNIFORMS = [
   "uniform float u_segments;",
   "uniform float u_zoom;",
   "uniform float u_rotate;",
+  "uniform float u_panX;",
+  "uniform float u_panY;",
   "uniform float u_hue;",
   "uniform float u_contrast;",
   "uniform float u_grain;",
@@ -48,7 +50,7 @@ test("every preset names known params and keeps its defaults in range", () => {
 
 test("custom edits use every parameter", () => {
   const keys = activeParams("custom").map((spec) => spec.key);
-  expect(keys).toHaveLength(11);
+  expect(keys).toHaveLength(13);
   for (const key of [
     "intensity",
     "frequency",
@@ -57,6 +59,8 @@ test("custom edits use every parameter", () => {
     "segments",
     "zoom",
     "rotate",
+    "panX",
+    "panY",
     "hue",
     "contrast",
     "grain",

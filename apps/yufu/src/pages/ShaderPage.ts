@@ -2,6 +2,7 @@ import { Command, Head, Mount, UiSchema } from "@effect/ui";
 import { Html } from "@effect/ui/html";
 import { Effect, Option, Schema } from "effect";
 
+import { BlendMode, blendCss, blendOperation, BLEND_MODES, MAX_LAYERS } from "../shader/layers";
 import {
   activeParams,
   COLOR_PARAMS,
@@ -26,7 +27,8 @@ import { squareCorners, styles } from "./shader.stylex";
 const ShaderStatus = Schema.Literals(["pending", "ready", "error", "lost"]);
 type ShaderStatus = typeof ShaderStatus.Type;
 
-export const ShaderPageModel = Schema.Struct({
+const LayerModel = Schema.Struct({
+  id: Schema.String,
   preset: PresetId,
   values: ShaderValues,
   animate: Schema.Boolean,
@@ -36,24 +38,39 @@ export const ShaderPageModel = Schema.Struct({
   status: ShaderStatus,
   error: Schema.NullOr(Schema.String),
   notice: Schema.NullOr(Schema.String),
+  opacity: Schema.Number,
+  blend: BlendMode,
+});
+type Layer = typeof LayerModel.Type;
+
+export const ShaderPageModel = Schema.Struct({
+  layers: Schema.Array(LayerModel),
+  selected: Schema.String,
+  nextLayer: Schema.Number,
 });
 export type ShaderPageModel = typeof ShaderPageModel.Type;
 
 export const ShaderPageMessage = UiSchema.TaggedEnum({
+  ClickedAddLayer: {},
+  ClickedRemoveLayer: { layer: Schema.String },
+  ClickedMoveLayer: { layer: Schema.String, direction: Schema.Literals(["up", "down"]) },
+  PickedLayer: { layer: Schema.String },
+  MovedOpacity: { value: Schema.Number },
+  PickedBlend: { blend: BlendMode },
   PickedPreset: { preset: PresetId },
   MovedParam: { key: ParamKey, value: Schema.Number },
   ToggledAnimation: {},
   PickedImage: { file: Schema.instanceOf(File) },
-  LoadedImage: { url: Schema.String, name: Schema.String },
+  LoadedImage: { layer: Schema.String, url: Schema.String, name: Schema.String },
   RemovedImage: {},
   EditedSource: { source: Schema.String },
   AppliedSource: {},
   Reset: {},
   ClickedSavePng: {},
-  CompiledShader: {},
-  FailedShader: { log: Schema.String },
-  FailedImage: { log: Schema.String },
-  FailedContext: { log: Schema.String },
+  CompiledShader: { layer: Schema.String },
+  FailedShader: { layer: Schema.String, log: Schema.String },
+  FailedImage: { layer: Schema.String, log: Schema.String },
+  FailedContext: { layer: Schema.String, log: Schema.String },
 });
 export type ShaderPageMessage = typeof ShaderPageMessage.Type;
 
@@ -71,39 +88,52 @@ const PRESET_CHOICES: ReadonlyArray<{ readonly id: PresetId; readonly label: str
 const asPresetId = (value: string): PresetId =>
   Option.getOrThrow(Schema.decodeUnknownOption(PresetId)(value));
 
-const PENDING: Pick<ShaderPageModel, "status" | "error"> = {
-  status: "pending",
-  error: null,
+const asBlendMode = (value: string): BlendMode =>
+  Option.getOrThrow(Schema.decodeUnknownOption(BlendMode)(value));
+
+const percent = (value: number) => `${Math.round(value * 100)}%`;
+
+const withLayerSource = (layer: Layer, source: string): Layer =>
+  source === layer.source ? layer : { ...layer, source, status: "pending", error: null };
+
+const makeLayer = (
+  id: string,
+  animate: boolean,
+  preset: PresetId = "ripple",
+  opacity = 1,
+  blend: BlendMode = "normal",
+): Layer => {
+  const effect = presetById(preset);
+  return {
+    id,
+    preset,
+    values: defaultsFor(preset),
+    animate,
+    image: null,
+    draftSource: effect.source,
+    source: effect.source,
+    status: "pending",
+    error: null,
+    notice: null,
+    opacity,
+    blend,
+  };
 };
 
-// A source the mount already holds needs no recompile, so leave the status
-// alone instead of waiting for a compile event that never comes.
-const withSource = (model: ShaderPageModel, source: string): ShaderPageModel =>
-  source === model.source ? model : { ...model, source, ...PENDING };
+const selectedLayer = (model: ShaderPageModel): Layer =>
+  model.layers.find((layer) => layer.id === model.selected) ?? model.layers[0]!;
 
 const LoadImage = Command.make(
   "shader/LoadImage",
-  { args: { file: Schema.instanceOf(File) } },
-  ({ file }) =>
+  { args: { layer: Schema.String, file: Schema.instanceOf(File) } },
+  ({ layer, file }) =>
     Effect.sync(() =>
       ShaderPageMessage.LoadedImage({
+        layer,
         url: URL.createObjectURL(file),
         name: file.name,
       }),
     ),
-);
-
-const SavePng = Command.make("shader/SavePng", { args: { preset: PresetId } }, ({ preset }) =>
-  Effect.sync(() => {
-    const canvas = document.getElementById("shader-canvas");
-    if (!(canvas instanceof HTMLCanvasElement)) return;
-    const link = document.createElement("a");
-    link.href = canvas.toDataURL("image/png");
-    link.download = `yufu-${preset}.png`;
-    document.body.append(link);
-    link.click();
-    link.remove();
-  }),
 );
 
 const RevokeImage = Command.make(
@@ -112,15 +142,51 @@ const RevokeImage = Command.make(
   ({ url }) => Effect.sync(() => URL.revokeObjectURL(url)),
 );
 
+const SavePng = Command.make(
+  "shader/SavePng",
+  { args: { fileName: Schema.String } },
+  ({ fileName }) =>
+    Effect.sync(() => {
+      const canvases = [
+        ...document.querySelectorAll<HTMLCanvasElement>("canvas[data-shader-layer]"),
+      ];
+      const [first] = canvases;
+      if (first === undefined) return;
+      const output = document.createElement("canvas");
+      output.width = first.width;
+      output.height = first.height;
+      const context = output.getContext("2d");
+      if (context === null) return;
+      context.fillStyle = "#0b0b0d";
+      context.fillRect(0, 0, output.width, output.height);
+      for (const canvas of canvases) {
+        const opacity = Number(canvas.dataset.opacity ?? "1");
+        const blend = canvas.dataset.blend;
+        context.globalAlpha = Math.min(1, Math.max(0, opacity));
+        context.globalCompositeOperation =
+          blend === undefined
+            ? "source-over"
+            : (blendOperation[blend as BlendMode] ?? "source-over");
+        context.drawImage(canvas, 0, 0, output.width, output.height);
+      }
+      const link = document.createElement("a");
+      link.href = output.toDataURL("image/png");
+      link.download = fileName;
+      document.body.append(link);
+      link.click();
+      link.remove();
+    }),
+);
+
 const isImage = (file: File) =>
   file.type.startsWith("image/") || /\.(png|jpe?g|gif|webp|avif|svg)$/iu.test(file.name);
 
-const pickedFile = (files: ReadonlyArray<File>) => {
+const pickedFile = (files: ReadonlyArray<File>, layer: string) => {
   const [file] = files;
   if (file === undefined) return undefined;
   return isImage(file)
     ? ShaderPageMessage.PickedImage({ file })
-    : ShaderPageMessage.FailedImage({ log: "That file is not an image." });
+    : ShaderPageMessage.FailedImage({ layer, log: "That file is not an image." });
 };
 
 export const ShaderPage = Html.component({
@@ -129,70 +195,199 @@ export const ShaderPage = Html.component({
   message: ShaderPageMessage,
   restore: false,
 }).make({
-  init: () => ({
-    preset: "ripple",
-    values: defaultsFor("ripple"),
-    animate: window.matchMedia?.("(prefers-reduced-motion: reduce)").matches !== true,
-    image: null,
-    draftSource: presetById("ripple").source,
-    source: presetById("ripple").source,
-    status: "pending",
-    error: null,
-    notice: null,
-  }),
+  init: () => {
+    const first = makeLayer(
+      "layer-1",
+      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches !== true,
+    );
+    return { layers: [first], selected: first.id, nextLayer: 2 };
+  },
   update: ($, message) =>
     ShaderPageMessage.match(message, {
+      ClickedAddLayer: () => {
+        if ($.model.layers.length >= MAX_LAYERS) return $.model;
+        const layer = makeLayer(`layer-${$.model.nextLayer}`, true, "bloom", 0.65, "screen");
+        return {
+          ...$.model,
+          layers: [...$.model.layers, layer],
+          selected: layer.id,
+          nextLayer: $.model.nextLayer + 1,
+        };
+      },
+      ClickedRemoveLayer: ({ layer }) => {
+        if ($.model.layers.length === 1) return $.model;
+        const index = $.model.layers.findIndex((candidate) => candidate.id === layer);
+        if (index < 0) return $.model;
+        const removed = $.model.layers[index]!;
+        const layers = $.model.layers.filter((candidate) => candidate.id !== layer);
+        const selected =
+          $.model.selected === layer
+            ? layers[Math.min(index, layers.length - 1)]!.id
+            : $.model.selected;
+        const step = $.evolve({ layers, selected });
+        return removed.image === null
+          ? step
+          : step.run(RevokeImage.make({ url: removed.image.url }).pipe(Command.asNoop));
+      },
+      ClickedMoveLayer: ({ layer, direction }) => {
+        const index = $.model.layers.findIndex((candidate) => candidate.id === layer);
+        const target = direction === "up" ? index + 1 : index - 1;
+        if (index < 0 || target < 0 || target >= $.model.layers.length) return $.model;
+        const layers = [...$.model.layers];
+        const moving = layers[index]!;
+        layers[index] = layers[target]!;
+        layers[target] = moving;
+        return { ...$.model, layers };
+      },
+      PickedLayer: ({ layer }) =>
+        $.model.layers.some((candidate) => candidate.id === layer)
+          ? $.evolve({ selected: layer })
+          : $.model,
+      MovedOpacity: ({ value }) =>
+        $.evolve({
+          layers: $.model.layers.map((layer) =>
+            layer.id === $.model.selected
+              ? { ...layer, opacity: Math.min(1, Math.max(0, value)) }
+              : layer,
+          ),
+        }),
+      PickedBlend: ({ blend }) =>
+        $.evolve({
+          layers: $.model.layers.map((layer) =>
+            layer.id === $.model.selected ? { ...layer, blend } : layer,
+          ),
+        }),
       PickedPreset: ({ preset }) => {
+        const layer = selectedLayer($.model);
         const next = presetById(preset);
-        return withSource(
+        const updated = withLayerSource(
           {
-            ...$.model,
+            ...layer,
             preset,
             values: defaultsFor(preset),
             draftSource: next.source,
           },
           next.source,
         );
+        return $.evolve({
+          layers: $.model.layers.map((candidate) =>
+            candidate.id === layer.id ? updated : candidate,
+          ),
+        });
       },
-      MovedParam: ({ key, value }) => $.evolve({ values: { ...$.model.values, [key]: value } }),
-      ToggledAnimation: () => $.evolve({ animate: !$.model.animate }),
-      PickedImage: ({ file }) => $.evolve({ notice: null }).run(LoadImage.make({ file })),
-      LoadedImage: ({ url, name }) => {
-        const previous = $.model.image?.url;
-        const step = $.evolve({ image: { url, name }, notice: null });
+      MovedParam: ({ key, value }) => {
+        const layer = selectedLayer($.model);
+        const updated = { ...layer, values: { ...layer.values, [key]: value } };
+        return $.evolve({
+          layers: $.model.layers.map((candidate) =>
+            candidate.id === layer.id ? updated : candidate,
+          ),
+        });
+      },
+      ToggledAnimation: () => {
+        const layer = selectedLayer($.model);
+        const updated = { ...layer, animate: !layer.animate };
+        return $.evolve({
+          layers: $.model.layers.map((candidate) =>
+            candidate.id === layer.id ? updated : candidate,
+          ),
+        });
+      },
+      PickedImage: ({ file }) => $.run(LoadImage.make({ layer: $.model.selected, file })),
+      LoadedImage: ({ layer, url, name }) => {
+        const current = $.model.layers.find((candidate) => candidate.id === layer);
+        if (current === undefined) return $.model;
+        const previous = current.image?.url;
+        const step = $.evolve({
+          layers: $.model.layers.map((candidate) =>
+            candidate.id === layer
+              ? { ...candidate, image: { url, name }, notice: null }
+              : candidate,
+          ),
+        });
         return previous === undefined
           ? step
           : step.run(RevokeImage.make({ url: previous }).pipe(Command.asNoop));
       },
       RemovedImage: () => {
-        const previous = $.model.image?.url;
-        const step = $.evolve({ image: null, notice: null });
+        const layer = selectedLayer($.model);
+        const previous = layer.image?.url;
+        const step = $.evolve({
+          layers: $.model.layers.map((candidate) =>
+            candidate.id === layer.id ? { ...candidate, image: null, notice: null } : candidate,
+          ),
+        });
         return previous === undefined
           ? step
           : step.run(RevokeImage.make({ url: previous }).pipe(Command.asNoop));
       },
-      EditedSource: ({ source }) => $.evolve({ draftSource: source }),
-      AppliedSource: () => withSource($.model, $.model.draftSource),
+      EditedSource: ({ source }) => {
+        const layer = selectedLayer($.model);
+        return $.evolve({
+          layers: $.model.layers.map((candidate) =>
+            candidate.id === layer.id ? { ...candidate, draftSource: source } : candidate,
+          ),
+        });
+      },
+      AppliedSource: () => {
+        const layer = selectedLayer($.model);
+        const updated = withLayerSource(layer, layer.draftSource);
+        return $.evolve({
+          layers: $.model.layers.map((candidate) =>
+            candidate.id === layer.id ? updated : candidate,
+          ),
+        });
+      },
       Reset: () => {
-        const preset = presetById($.model.preset);
-        return withSource(
+        const layer = selectedLayer($.model);
+        const preset = presetById(layer.preset);
+        const updated = withLayerSource(
           {
-            ...$.model,
-            values: defaultsFor($.model.preset),
+            ...layer,
+            values: defaultsFor(layer.preset),
             draftSource: preset.source,
           },
           preset.source,
         );
+        return $.evolve({
+          layers: $.model.layers.map((candidate) =>
+            candidate.id === layer.id ? updated : candidate,
+          ),
+        });
       },
-      ClickedSavePng: () => $.run(SavePng.make({ preset: $.model.preset }).pipe(Command.asNoop)),
-      CompiledShader: () => $.evolve({ status: "ready", error: null }),
-      FailedShader: ({ log }) => $.evolve({ status: "error", error: log }),
-      FailedImage: ({ log }) => $.evolve({ notice: log }),
-      FailedContext: ({ log }) => $.evolve({ status: "lost", error: null, notice: log }),
+      ClickedSavePng: () =>
+        $.run(SavePng.make({ fileName: "yufu-studio.png" }).pipe(Command.asNoop)),
+      CompiledShader: ({ layer }) =>
+        $.evolve({
+          layers: $.model.layers.map((candidate) =>
+            candidate.id === layer ? { ...candidate, status: "ready", error: null } : candidate,
+          ),
+        }),
+      FailedShader: ({ layer, log }) =>
+        $.evolve({
+          layers: $.model.layers.map((candidate) =>
+            candidate.id === layer ? { ...candidate, status: "error", error: log } : candidate,
+          ),
+        }),
+      FailedImage: ({ layer, log }) =>
+        $.evolve({
+          layers: $.model.layers.map((candidate) =>
+            candidate.id === layer ? { ...candidate, notice: log } : candidate,
+          ),
+        }),
+      FailedContext: ({ layer, log }) =>
+        $.evolve({
+          layers: $.model.layers.map((candidate) =>
+            candidate.id === layer
+              ? { ...candidate, status: "lost", error: null, notice: log }
+              : candidate,
+          ),
+        }),
     }),
   head: () => [Head.title("Shader editor · Yufugumi and Company")],
   view: (h, model) => {
-    const params = activeParams(model.preset);
+    const layer = selectedLayer(model);
+    const params = activeParams(layer.preset);
     const effectParams = params.filter(
       (spec) => spec.key !== "speed" && !GLOBAL_PARAM_KEYS.has(spec.key),
     );
@@ -200,7 +395,7 @@ export const ShaderPage = Html.component({
       Slider(h, {
         key: `param-${spec.key}`,
         label: spec.label,
-        value: model.values[spec.key],
+        value: layer.values[spec.key],
         min: spec.min,
         max: spec.max,
         step: spec.step,
@@ -212,32 +407,42 @@ export const ShaderPage = Html.component({
       h.div.attrs({ ...sx(styles.workspace) }).children(
         h.div.attrs({ ...sx(styles.stage) }).children(
           h.div.attrs({ ...sx(styles.stageFrame) }).children(
-            h.canvas
-              .attrs({
-                id: "shader-canvas",
-                role: "img",
-                "aria-label": "Shader preview",
-                ...sx(styles.canvas),
-              })
-              .onMount(
-                RenderShader({
-                  source: model.source,
-                  imageUrl: model.image?.url ?? null,
-                  animate: model.animate,
-                  values: model.values,
-                }).pipe(
-                  Mount.map((event) =>
-                    ShaderRenderEvent.match(event, {
-                      CompiledShader: () => ShaderPageMessage.CompiledShader(),
-                      FailedShader: ({ log }) => ShaderPageMessage.FailedShader({ log }),
-                      FailedImage: ({ log }) => ShaderPageMessage.FailedImage({ log }),
-                      FailedContext: ({ log }) => ShaderPageMessage.FailedContext({ log }),
-                    }),
+            model.layers.map((candidate, index) =>
+              h.canvas
+                .key(candidate.id)
+                .attrs({
+                  ...sx(styles.layerCanvas),
+                  "data-shader-layer": candidate.id,
+                  "data-opacity": String(candidate.opacity),
+                  "data-blend": candidate.blend,
+                  role: "img",
+                  "aria-label": `Shader layer ${index + 1}`,
+                  style: `opacity:${candidate.opacity};mix-blend-mode:${blendCss[candidate.blend]}`,
+                })
+                .onMount(
+                  RenderShader({
+                    source: candidate.source,
+                    imageUrl: candidate.image?.url ?? null,
+                    animate: candidate.animate,
+                    values: candidate.values,
+                  }).pipe(
+                    Mount.map((event) =>
+                      ShaderRenderEvent.match(event, {
+                        CompiledShader: () =>
+                          ShaderPageMessage.CompiledShader({ layer: candidate.id }),
+                        FailedShader: ({ log }) =>
+                          ShaderPageMessage.FailedShader({ layer: candidate.id, log }),
+                        FailedImage: ({ log }) =>
+                          ShaderPageMessage.FailedImage({ layer: candidate.id, log }),
+                        FailedContext: ({ log }) =>
+                          ShaderPageMessage.FailedContext({ layer: candidate.id, log }),
+                      }),
+                    ),
                   ),
                 ),
-              ),
+            ),
           ),
-          model.status === "ready"
+          layer.status === "ready"
             ? null
             : h.p
                 .attrs({
@@ -245,23 +450,126 @@ export const ShaderPage = Html.component({
                   ...sx(
                     liveRegion.quiet,
                     styles.status,
-                    (model.status === "error" || model.status === "lost") && styles.statusError,
+                    (layer.status === "error" || layer.status === "lost") && styles.statusError,
                   ),
                 })
-                .children(STATUS_TEXT[model.status]),
-          model.notice === null
+                .children(STATUS_TEXT[layer.status]),
+          layer.notice === null
             ? null
-            : h.p.attrs({ role: "alert", ...sx(styles.notice) }).children(model.notice),
-          model.error === null
+            : h.p.attrs({ role: "alert", ...sx(styles.notice) }).children(layer.notice),
+          layer.error === null
             ? null
-            : h.pre.attrs({ role: "alert", ...sx(styles.error) }).children(model.error),
+            : h.pre.attrs({ role: "alert", ...sx(styles.error) }).children(layer.error),
         ),
         h.div.attrs({ ...sx(styles.panel) }).children(
+          h.section.attrs({ ...sx(styles.section) }).children(
+            h.h2.attrs({ ...sx(styles.sectionTitle) }).children("Layers"),
+            h.div.attrs({ ...sx(styles.layerList) }).children(
+              [...model.layers]
+                .map((candidate, index) => ({ candidate, index }))
+                .reverse()
+                .map(({ candidate, index }) => {
+                  const isSelected = candidate.id === layer.id;
+                  return h.div
+                    .key(candidate.id)
+                    .attrs({ ...sx(styles.layerRow) })
+                    .children(
+                      Button(h, {
+                        size: "sm",
+                        emphasis: "ghost",
+                        style: isSelected
+                          ? [styles.layerButton, styles.layerButtonActive]
+                          : styles.layerButton,
+                      })
+                        .on("click", ShaderPageMessage.PickedLayer({ layer: candidate.id }))
+                        .children(`Layer ${index + 1} · ${presetById(candidate.preset).label}`),
+                      index < model.layers.length - 1
+                        ? Button(h, {
+                            size: "sm",
+                            emphasis: "ghost",
+                            style: styles.layerAction,
+                          })
+                            .attrs({ "aria-label": `Move layer ${index + 1} up` })
+                            .on(
+                              "click",
+                              ShaderPageMessage.ClickedMoveLayer({
+                                layer: candidate.id,
+                                direction: "up",
+                              }),
+                            )
+                            .children("↑")
+                        : null,
+                      index > 0
+                        ? Button(h, {
+                            size: "sm",
+                            emphasis: "ghost",
+                            style: styles.layerAction,
+                          })
+                            .attrs({ "aria-label": `Move layer ${index + 1} down` })
+                            .on(
+                              "click",
+                              ShaderPageMessage.ClickedMoveLayer({
+                                layer: candidate.id,
+                                direction: "down",
+                              }),
+                            )
+                            .children("↓")
+                        : null,
+                      model.layers.length > 1
+                        ? Button(h, {
+                            size: "sm",
+                            emphasis: "ghost",
+                            style: styles.layerAction,
+                          })
+                            .attrs({ "aria-label": `Remove layer ${index + 1}` })
+                            .on(
+                              "click",
+                              ShaderPageMessage.ClickedRemoveLayer({
+                                layer: candidate.id,
+                              }),
+                            )
+                            .children("×")
+                        : null,
+                    );
+                }),
+            ),
+            Button(h, { size: "sm", emphasis: "outline" })
+              .attrs(model.layers.length >= MAX_LAYERS ? { disabled: "" } : {})
+              .on("click", ShaderPageMessage.ClickedAddLayer())
+              .children("Add layer"),
+          ),
+          h.section.attrs({ ...sx(styles.section) }).children(
+            h.h2.attrs({ ...sx(styles.sectionTitle) }).children("Layer"),
+            Slider(h, {
+              key: "layer-opacity",
+              label: "Opacity",
+              value: layer.opacity,
+              min: 0,
+              max: 1,
+              step: 0.01,
+              format: percent,
+              onMove: (value) => ShaderPageMessage.MovedOpacity({ value }),
+            }),
+            h.label.attrs({ ...sx(styles.field) }).children(
+              h.span.children("Blend"),
+              h.select
+                .attrs({ "aria-label": "Blend mode", ...sx(styles.presetSelect) })
+                .value(layer.blend)
+                .on("change", ({ value }) =>
+                  ShaderPageMessage.PickedBlend({ blend: asBlendMode(value) }),
+                )
+                .children(
+                  BLEND_MODES.map((mode) =>
+                    h.option.attrs({ value: mode.id }).children(mode.label),
+                  ),
+                ),
+            ),
+          ),
           h.section.attrs({ ...sx(styles.section) }).children(
             h.h2.attrs({ ...sx(styles.sectionTitle) }).children("Effect"),
             h.select
               .attrs({ "aria-label": "Effect", ...sx(styles.presetSelect) })
-              .value(model.preset)
+              .value(layer.preset)
               .on("change", ({ value }) =>
                 ShaderPageMessage.PickedPreset({ preset: asPresetId(value) }),
               )
@@ -277,7 +585,7 @@ export const ShaderPage = Html.component({
               h.label
                 .attrs({ ...sx(styles.dropZone) })
                 .dropTarget({ accepts: ["Files"], dropEffect: "copy" })
-                .on("drop", ({ files }) => pickedFile(files))
+                .on("drop", ({ files }) => pickedFile(files, layer.id))
                 .children(
                   h.input
                     .attrs({
@@ -286,14 +594,14 @@ export const ShaderPage = Html.component({
                       ...sx(styles.fileInput),
                     })
                     .value("")
-                    .on("change", ({ files }) => pickedFile(files)),
+                    .on("change", ({ files }) => pickedFile(files, layer.id)),
                   h.span
                     .attrs({ ...sx(styles.dropName) })
                     .children(
-                      model.image === null ? "Choose an image or drop one here" : model.image.name,
+                      layer.image === null ? "Choose an image or drop one here" : layer.image.name,
                     ),
                 ),
-              model.image === null
+              layer.image === null
                 ? null
                 : Button(h, { size: "sm", emphasis: "ghost" })
                     .on("click", ShaderPageMessage.RemovedImage())
@@ -303,9 +611,9 @@ export const ShaderPage = Html.component({
           h.section.attrs({ ...sx(styles.section) }).children(
             h.h2.attrs({ ...sx(styles.sectionTitle) }).children("Motion"),
             h.div.attrs({ ...sx(styles.toggleRow) }).children(
-              Toggle(h, { pressed: model.animate })
+              Toggle(h, { pressed: layer.animate })
                 .on("click", ShaderPageMessage.ToggledAnimation())
-                .children(model.animate ? "Animation on" : "Animation off"),
+                .children(layer.animate ? "Animation on" : "Animation off"),
             ),
             params.some((spec) => spec.key === "speed") ? paramSlider(PARAMS.speed) : null,
           ),
@@ -327,7 +635,7 @@ export const ShaderPage = Html.component({
               h.h2.attrs({ ...sx(styles.sectionTitle) }).children("Color"),
               ...COLOR_PARAMS.map(paramSlider),
             ),
-          model.preset === "custom"
+          layer.preset === "custom"
             ? h.section.attrs({ ...sx(styles.section) }).children(
                 h.h2.attrs({ ...sx(styles.sectionTitle) }).children("Shader"),
                 h.textarea
@@ -336,7 +644,7 @@ export const ShaderPage = Html.component({
                     "aria-label": "Fragment shader source",
                     ...sx(styles.editor),
                   })
-                  .value(model.draftSource)
+                  .value(layer.draftSource)
                   .on("input", ({ value }) => ShaderPageMessage.EditedSource({ source: value })),
                 h.div
                   .attrs({ ...sx(styles.toggleRow) })

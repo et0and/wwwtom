@@ -36,6 +36,8 @@ type UniformName =
   | "u_segments"
   | "u_zoom"
   | "u_rotate"
+  | "u_panX"
+  | "u_panY"
   | "u_hue"
   | "u_contrast"
   | "u_grain"
@@ -82,6 +84,8 @@ const uniformsUnset = (): UniformLocations => ({
   u_segments: null,
   u_zoom: null,
   u_rotate: null,
+  u_panX: null,
+  u_panY: null,
   u_hue: null,
   u_contrast: null,
   u_grain: null,
@@ -101,6 +105,8 @@ const cacheUniforms = (gl: WebGL2RenderingContext, program: WebGLProgram): Unifo
   u_segments: gl.getUniformLocation(program, "u_segments"),
   u_zoom: gl.getUniformLocation(program, "u_zoom"),
   u_rotate: gl.getUniformLocation(program, "u_rotate"),
+  u_panX: gl.getUniformLocation(program, "u_panX"),
+  u_panY: gl.getUniformLocation(program, "u_panY"),
   u_hue: gl.getUniformLocation(program, "u_hue"),
   u_contrast: gl.getUniformLocation(program, "u_contrast"),
   u_grain: gl.getUniformLocation(program, "u_grain"),
@@ -259,6 +265,8 @@ const draw = (renderer: Renderer) => {
   set1f(gl, renderer.uniforms.u_segments, renderer.args.values.segments);
   set1f(gl, renderer.uniforms.u_zoom, renderer.args.values.zoom);
   set1f(gl, renderer.uniforms.u_rotate, (renderer.args.values.rotate * Math.PI) / 180);
+  set1f(gl, renderer.uniforms.u_panX, renderer.args.values.panX);
+  set1f(gl, renderer.uniforms.u_panY, renderer.args.values.panY);
   set1f(gl, renderer.uniforms.u_hue, (renderer.args.values.hue * Math.PI) / 180);
   set1f(gl, renderer.uniforms.u_contrast, renderer.args.values.contrast);
   set1f(gl, renderer.uniforms.u_grain, renderer.args.values.grain);
