@@ -14,7 +14,7 @@ export const squareCorners = stylex.createTheme(corner, {
 export const styles = stylex.create({
   page: {
     boxSizing: "border-box",
-    maxWidth: 1120,
+    maxWidth: 1440,
     marginInline: "auto",
     padding: {
       default: "32px 48px 96px",
@@ -32,22 +32,47 @@ export const styles = stylex.create({
   workspace: {
     display: "grid",
     gridTemplateColumns: {
-      default: "minmax(0, 1.1fr) minmax(0, 1fr)",
-      "@media (max-width: 1000px)": "minmax(0, 1fr)",
+      default: "minmax(0, 0.9fr) minmax(0, 1.45fr) minmax(0, 0.9fr)",
+      "@media (max-width: 1180px)": "minmax(0, 1fr)",
     },
     gap: space.xl,
     alignItems: "start",
   },
   stage: {
+    gridColumn: {
+      default: "2",
+      "@media (max-width: 1180px)": "1",
+    },
+    gridRow: {
+      default: "1",
+      "@media (max-width: 1180px)": "auto",
+    },
     position: {
       default: "sticky",
-      "@media (max-width: 1000px)": "static",
+      "@media (max-width: 1180px)": "static",
     },
     insetBlockStart: 16,
     display: "grid",
     gap: space.sm,
     minInlineSize: 0,
     alignSelf: "start",
+  },
+  metaPanel: {
+    gridColumn: "1",
+    gridRow: {
+      default: "1",
+      "@media (max-width: 1180px)": "auto",
+    },
+  },
+  controlsPanel: {
+    gridColumn: {
+      default: "3",
+      "@media (max-width: 1180px)": "1",
+    },
+    gridRow: {
+      default: "1",
+      "@media (max-width: 1180px)": "auto",
+    },
   },
   stageFrame: {
     position: "relative",
@@ -232,6 +257,7 @@ export const styles = stylex.create({
   imageRow: {
     display: "flex",
     alignItems: "center",
+    minInlineSize: 0,
     gap: space.sm,
   },
   dropZone: {
@@ -261,6 +287,8 @@ export const styles = stylex.create({
     },
   },
   dropName: {
+    flexGrow: 1,
+    minInlineSize: 0,
     overflow: "hidden",
     textOverflow: "ellipsis",
     whiteSpace: "nowrap",

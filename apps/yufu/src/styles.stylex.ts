@@ -36,6 +36,9 @@ export const styles = stylex.create({
     borderBottomStyle: "solid",
     borderBottomColor: color.line,
   },
+  siteHeaderWide: {
+    maxWidth: 1440,
+  },
   wordmark: {
     margin: 0,
     fontSize: 14,
@@ -81,6 +84,9 @@ export const styles = stylex.create({
   main: {
     maxWidth: 1120,
     marginInline: "auto",
+  },
+  mainWide: {
+    maxWidth: 1440,
   },
   home: {
     boxSizing: "border-box",

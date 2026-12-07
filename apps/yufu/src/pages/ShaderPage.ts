@@ -536,7 +536,7 @@ export const ShaderPage = Html.component({
               ? null
               : h.pre.attrs({ role: "alert", ...sx(styles.error) }).children(layer.error),
           ),
-          h.div.attrs({ ...sx(styles.panel) }).children(
+          h.div.attrs({ ...sx(styles.panel, styles.metaPanel) }).children(
             h.section.attrs({ ...sx(styles.section) }).children(
               h.h2.attrs({ ...sx(styles.sectionTitle) }).children("Layers"),
               h.div.attrs({ ...sx(styles.layerList) }).children(
@@ -730,6 +730,8 @@ export const ShaderPage = Html.component({
                       .children("Remove"),
               ),
             ),
+          ),
+          h.div.attrs({ ...sx(styles.panel, styles.controlsPanel) }).children(
             h.section.attrs({ ...sx(styles.section) }).children(
               h.h2.attrs({ ...sx(styles.sectionTitle) }).children("Motion"),
               h.div.attrs({ ...sx(styles.toggleRow) }).children(

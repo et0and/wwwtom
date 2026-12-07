@@ -30,29 +30,33 @@ export const App = Html.component({
   ],
   view: (h, { route }) =>
     h.div.attrs({ ...sx(styles.shell) }).children(
-      h.header.attrs({ ...sx(styles.siteHeader) }).children(
-        h.p.attrs({ ...sx(styles.wordmark) }).children(
-          h.a
-            .attrs({
-              href: AppRoute.print(AppRoute.Index()),
-              ...sx(styles.wordmarkLink),
-            })
-            .children(
-              "YUFUGUMI AND COMPANY ",
-              h.span.attrs({ "aria-hidden": "true", ...sx(styles.cursor) }).children("█"),
-            ),
+      h.header
+        .attrs({
+          ...sx(styles.siteHeader, route._tag === "Shader" && styles.siteHeaderWide),
+        })
+        .children(
+          h.p.attrs({ ...sx(styles.wordmark) }).children(
+            h.a
+              .attrs({
+                href: AppRoute.print(AppRoute.Index()),
+                ...sx(styles.wordmarkLink),
+              })
+              .children(
+                "YUFUGUMI AND COMPANY ",
+                h.span.attrs({ "aria-hidden": "true", ...sx(styles.cursor) }).children("█"),
+              ),
+          ),
+          h.nav.attrs({ "aria-label": "Site", ...sx(styles.nav) }).children(
+            h.a
+              .attrs({
+                href: AppRoute.print(AppRoute.Index()),
+                "aria-current": route._tag === "Index" ? "page" : undefined,
+                ...sx(styles.navLink, route._tag === "Index" && styles.navLinkCurrent),
+              })
+              .children("Index"),
+          ),
         ),
-        h.nav.attrs({ "aria-label": "Site", ...sx(styles.nav) }).children(
-          h.a
-            .attrs({
-              href: AppRoute.print(AppRoute.Index()),
-              "aria-current": route._tag === "Index" ? "page" : undefined,
-              ...sx(styles.navLink, route._tag === "Index" && styles.navLinkCurrent),
-            })
-            .children("Index"),
-        ),
-      ),
-      h.main.attrs({ ...sx(styles.main) }).children(
+      h.main.attrs({ ...sx(styles.main, route._tag === "Shader" && styles.mainWide) }).children(
         AppRoute.match(route, {
           Index: (current) => HomePage(h, { key: AppRoute.printPath(current) }),
           Shader: (current) => ShaderPage(h, { key: AppRoute.printPath(current) }),
