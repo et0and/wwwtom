@@ -100,7 +100,7 @@ export const styles = stylex.create({
   },
   quote: {
     margin: 0,
-    color: "#000000",
+    color: "light-dark(#000000, #fafafa)",
     fontFamily:
       '"Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic", "Noto Sans JP", sans-serif',
     fontWeight: 900,
