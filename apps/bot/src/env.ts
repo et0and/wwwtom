@@ -28,7 +28,8 @@ export type BotEnv = CloudflareEnv &
   BotSecrets & {
     /** One Durable Object per Photon space; the object name is the space id. */
     readonly BOT: BotNamespace;
-    /** Anthropic-compatible base URL, e.g. OpenCode Go's `/anthropic` proxy. */
+    /** OpenAI chat-completions base URL, e.g. OpenCode Go's `/openai/v1`. */
     readonly AGENT_BASE_URL: string;
+    /** Model id on that endpoint, e.g. `deepseek-v4.1-flash`. */
     readonly AGENT_MODEL: string;
   };

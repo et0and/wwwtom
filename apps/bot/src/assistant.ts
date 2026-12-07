@@ -1,18 +1,16 @@
-import { AnthropicClient, AnthropicLanguageModel } from "@effect/ai-anthropic";
-import { DateTime, Effect, Layer, Redacted, Ref, Schema } from "effect";
-import { Chat, LanguageModel, Prompt, Tool, Toolkit } from "effect/ai";
+import { DateTime, Effect, Layer, Ref, Schema } from "effect";
+import { Chat, Prompt, Tool, Toolkit } from "effect/ai";
+import type { LanguageModel } from "effect/ai";
 import * as Arr from "effect/Array";
 import { FetchHttpClient, HttpClient } from "effect/http";
 import { BackingPersistence, PersistenceError } from "effect/persistence/Persistence";
 import type { BackingPersistenceStore } from "effect/persistence/Persistence";
 import type { BotEnv } from "./env.ts";
+import { modelLayer as openAiChatLayer } from "./openai-chat.ts";
 import { replyTo, type Turn } from "./photon.ts";
 
 /** The store id `Chat.layerPersisted` prefixes every chat key with. */
 const CHAT_STORE_ID = "alchemy.chat";
-const COMPACT_NOTE_KEY = "compactNote";
-/** Context is the real limit; Durable Object storage allows 8 MB per value. */
-const MAX_HISTORY = 40;
 const MAX_TOOL_ROUNDS = 3;
 
 export class TurnError extends Schema.TaggedError<TurnError>()("TurnError", {
@@ -86,24 +84,17 @@ export const chatLayer = (storage: DurableObjectStorage): Layer.Layer<Chat.Persi
   );
 
 /**
- * HttpClient bound to the current global fetch. Built once per Durable Object
- * because the Fetch reference default pins the first-seen implementation
- * process-wide.
+ * HttpClient bound to the current global fetch. A function, not a constant:
+ * the `Fetch` reference default pins the first-seen implementation
+ * process-wide, so each Durable Object builds its own.
  */
+// oxlint-disable-next-line anti-slop/lazy-effect -- see above; the capture must be per-caller
 export const liveHttpClient = (): Layer.Layer<HttpClient.HttpClient> =>
   Layer.provideMerge(FetchHttpClient.layer, Layer.succeed(FetchHttpClient.Fetch, globalThis.fetch));
 
 const modelLayer = (
   env: BotEnv,
-): Layer.Layer<LanguageModel.LanguageModel, never, HttpClient.HttpClient> =>
-  AnthropicLanguageModel.layer({ model: env.AGENT_MODEL }).pipe(
-    Layer.provide(
-      AnthropicClient.layer({
-        apiKey: Redacted.make(env.AGENT_API_KEY),
-        apiUrl: env.AGENT_BASE_URL,
-      }),
-    ),
-  );
+): Layer.Layer<LanguageModel.LanguageModel, never, HttpClient.HttpClient> => openAiChatLayer(env);
 
 const CurrentTime = Tool.make("current_time", {
   description: "Read the current time in ISO 8601 format.",
@@ -129,38 +120,37 @@ export const botLayer = (ctx: DurableObjectState, env: BotEnv) =>
   );
 
 /**
- * Cut the history back to the last 40 messages without separating an assistant
- * tool call from the tool result that answers it: a tool result always follows
- * a user message in a fresh window.
+ * Cut the history back to a character budget without separating an assistant
+ * tool call from the tool result that answers it, so the exported chat stays
+ * well inside both the model's context window and the 8 MB Durable Object value
+ * cap. DeepSeek V4.1 Flash allows 1M tokens, so the bound is storage, not context.
  */
+export const MAX_HISTORY_CHARS = 400_000;
+
 export const trimHistory = (
   content: ReadonlyArray<Prompt.Message>,
+  budget: number = MAX_HISTORY_CHARS,
 ): ReadonlyArray<Prompt.Message> => {
-  if (content.length <= MAX_HISTORY) return content;
+  // suffix[index] is the JSON size of every message from `index` to the end.
+  const suffix = content.reduceRight<ReadonlyArray<number>>(
+    (totals, message) => [(totals[0] ?? 0) + JSON.stringify(message).length, ...totals],
+    [0],
+  );
 
-  const firstUser = content.findIndex((message) => message.role === "user");
-  const fromUser = firstUser <= 0 ? content : content.slice(firstUser);
-  if (fromUser.length <= MAX_HISTORY) return fromUser;
+  const start = suffix.findIndex((total) => total <= budget);
+  if (start <= 0) return content;
 
-  const window = fromUser.slice(fromUser.length - MAX_HISTORY);
-  const boundary = window.findIndex((message) => message.role === "user");
-  return boundary <= 0 ? window : window.slice(boundary);
+  const boundary = content.findIndex((message, index) => index >= start && message.role === "user");
+  return content.slice(boundary === -1 ? start : boundary);
 };
 
-const compact = (
-  chat: Chat.Persisted,
-  storage: DurableObjectStorage,
-): Effect.Effect<void, TurnError> =>
+const compact = (chat: Chat.Persisted): Effect.Effect<void> =>
   Effect.gen(function* () {
     const history = yield* Ref.get(chat.history);
     const content = trimHistory(history.content);
     if (content.length === history.content.length) return;
 
     const note = `Compacted ${history.content.length - content.length} earlier messages.`;
-    yield* Effect.tryPromise({
-      try: () => storage.put(COMPACT_NOTE_KEY, note),
-      catch: (cause) => new TurnError({ message: "Failed to record the compaction note", cause }),
-    });
     yield* Ref.set(chat.history, Prompt.make([{ role: "system", content: note }, ...content]));
   });
 
@@ -174,7 +164,7 @@ export const runTurn = (ctx: DurableObjectState, env: BotEnv, turn: Turn) =>
     const toolkit = yield* BotToolkit;
     const chat = yield* persistence.getOrCreate(turn.spaceId);
 
-    yield* compact(chat, ctx.storage);
+    yield* compact(chat);
 
     for (const round of Array.from({ length: MAX_TOOL_ROUNDS }, (_, index) => index)) {
       const response = yield* chat.generateText({

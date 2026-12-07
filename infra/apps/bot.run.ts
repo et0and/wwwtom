@@ -33,8 +33,10 @@ export const bot = Effect.gen(function* () {
       : { name: `wwwtom-bot-${stage}`, domain: stageHost(stage, "bot") }),
     env: {
       NODE_ENV: "production",
-      AGENT_BASE_URL: "https://opencode.ai/inference/go/anthropic",
-      AGENT_MODEL: "claude-haiku-5-5",
+      // OpenCode Go serves DeepSeek on the OpenAI chat-completions wire.
+      // `AGENT_API_KEY` holds the OpenCode Go key; both are stage config, not secrets.
+      AGENT_BASE_URL: "https://opencode.ai/inference/go/openai/v1",
+      AGENT_MODEL: "deepseek-v4.1-flash",
       ...devSecrets,
       // The classic Durable Object class exported by src/index.ts; className
       // defaults to the binding name, so the env key must match the export.

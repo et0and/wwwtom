@@ -4,13 +4,13 @@ import { Bot } from "../object.ts";
 import type { Turn } from "../photon.ts";
 import { botEnv, fakeState } from "./durable-object.ts";
 
-const AnthropicRequest = Schema.Struct({
+/** The chat-completions request: one flat `messages` array, roles plus text. */
+const ChatRequest = Schema.Struct({
+  model: Schema.String,
   messages: Schema.Array(
     Schema.Struct({
       role: Schema.String,
-      content: Schema.Array(
-        Schema.Struct({ type: Schema.String, text: Schema.optional(Schema.String) }),
-      ),
+      content: Schema.optional(Schema.NullOr(Schema.String)),
     }),
   ),
 });
@@ -19,27 +19,24 @@ const PhotonReply = Schema.Struct({ content: Schema.Struct({ text: Schema.String
 
 /** Echo the last user text so a recorded reply proves which turn produced it. */
 const lastUserText = (body: string): string => {
-  const decoded = Schema.decodeUnknownOption(Schema.fromJsonString(AnthropicRequest))(body);
+  const decoded = Schema.decodeUnknownOption(Schema.fromJsonString(ChatRequest))(body);
   if (Option.isNone(decoded)) return "pong";
   const users = decoded.value.messages.filter((message) => message.role === "user");
-  return users.at(-1)?.content[0]?.text ?? "pong";
+  return users.at(-1)?.content ?? "pong";
 };
 
-const anthropicReply = (text: string) =>
+const chatReply = (text: string) =>
   Response.json({
-    id: "msg_1",
-    type: "message",
-    role: "assistant",
-    model: "test-model",
-    content: [{ type: "text", text }],
-    stop_reason: "end_turn",
-    stop_sequence: null,
-    usage: { input_tokens: 1, output_tokens: 1 },
+    id: "chatcmpl_1",
+    object: "chat.completion",
+    choices: [{ index: 0, message: { role: "assistant", content: text }, finish_reason: "stop" }],
+    usage: { prompt_tokens: 1, completion_tokens: 1 },
   });
 
 const stubPhoton = (photonStatus = 202) => {
   const sent: string[] = [];
   const historyLengths: number[] = [];
+  const models: string[] = [];
 
   vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
     const request = new Request(input, init);
@@ -52,12 +49,15 @@ const stubPhoton = (photonStatus = 202) => {
     }
 
     const body = await request.text();
-    const decoded = Schema.decodeUnknownOption(Schema.fromJsonString(AnthropicRequest))(body);
-    if (Option.isSome(decoded)) historyLengths.push(decoded.value.messages.length);
-    return anthropicReply(lastUserText(body));
+    const decoded = Schema.decodeUnknownOption(Schema.fromJsonString(ChatRequest))(body);
+    if (Option.isSome(decoded)) {
+      historyLengths.push(decoded.value.messages.length);
+      models.push(decoded.value.model);
+    }
+    return chatReply(lastUserText(body));
   });
 
-  return { sent, historyLengths };
+  return { sent, historyLengths, models };
 };
 
 const makeTurn = (messageId: string, text: string, eventId = `evt_${messageId}`): Turn => ({
@@ -105,15 +105,17 @@ describe("Bot queue", () => {
 
   it("answers queued turns in arrival order and keeps the conversation", async () => {
     const { state, data } = fakeState();
-    const { sent, historyLengths } = stubPhoton();
+    const { sent, historyLengths, models } = stubPhoton();
     const bot = new Bot(state, botEnv());
-
+    // A successful turn compacts the history: one user message, then the pair.
     await enqueue(bot, makeTurn("pho_msg_1", "one"));
     await enqueue(bot, makeTurn("pho_msg_2", "two"));
     await bot.alarm();
 
     expect(sent).toEqual(["one", "two"]);
     expect(historyLengths).toEqual([1, 3]);
+    // The configured model reaches the wire, so the stack's choice is honoured.
+    expect(new Set(models)).toEqual(new Set(["test-model"]));
     expect(queuedTurns(data)).toEqual([]);
   });
 
