@@ -1,8 +1,6 @@
 import * as stylex from "@stylexjs/stylex";
 
-const DARK = "@media (prefers-color-scheme: dark)";
-
-const muted = { default: "#6f6f74", [DARK]: "#9b9b9f" };
+import { color, family, space, stroke } from "./ui/uicontext/tokens.stylex";
 
 const blink = stylex.keyframes({
   "0%, 50%": { opacity: 1 },
@@ -10,26 +8,33 @@ const blink = stylex.keyframes({
 });
 
 export const styles = stylex.create({
-  root: {
-    color: { default: "#0e0e0f", [DARK]: "#e8e8e8" },
-    fontFamily:
-      "'BerkeleyMono', ui-monospace, 'SF Mono', 'SFMono-Regular', Menlo, Monaco, 'Cascadia Mono', Consolas, 'Liberation Mono', monospace",
+  shell: {
+    backgroundColor: color.app,
+    color: color.fg,
+    fontFamily: family.mono,
     fontSize: 14,
     lineHeight: "24px",
     minHeight: "100dvh",
     boxSizing: "border-box",
-    maxWidth: 560,
-    padding: {
-      default: "72px 48px 96px",
-      "@media (max-width: 600px)": "40px 24px 64px",
-    },
     WebkitFontSmoothing: "antialiased",
     MozOsxFontSmoothing: "grayscale",
   },
-  header: {
+  siteHeader: {
+    boxSizing: "border-box",
     display: "flex",
-    flexDirection: "column",
-    gap: 6,
+    flexWrap: "wrap",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: space.lg,
+    maxWidth: 1120,
+    marginInline: "auto",
+    padding: {
+      default: "22px 48px",
+      "@media (max-width: 600px)": "18px 20px",
+    },
+    borderBottomWidth: stroke.hairline,
+    borderBottomStyle: "solid",
+    borderBottomColor: color.line,
   },
   wordmark: {
     margin: 0,
@@ -38,21 +43,60 @@ export const styles = stylex.create({
     lineHeight: "24px",
     letterSpacing: "0.08em",
   },
+  wordmarkLink: {
+    color: "inherit",
+    textDecoration: "none",
+    ":hover": {
+      color: color.fg,
+    },
+  },
   cursor: {
     animationName: blink,
     animationDuration: "1s",
     animationIterationCount: "infinite",
   },
-  rule: {
-    margin: 0,
-    border: "none",
-    borderTopWidth: 1,
-    borderTopStyle: "solid",
-    borderTopColor: muted,
-    opacity: 0.3,
+  nav: {
+    display: "flex",
+    alignItems: "center",
+    gap: space.xl,
+  },
+  navLink: {
+    color: color.muted,
+    textDecoration: "none",
+    fontFamily: family.mono,
+    fontSize: 12,
+    letterSpacing: "0.12em",
+    textTransform: "uppercase",
+    paddingBlock: 4,
+    borderBottomWidth: stroke.hairline,
+    borderBottomStyle: "solid",
+    borderBottomColor: "transparent",
+    ":hover": {
+      color: color.fg,
+    },
+  },
+  navLinkCurrent: {
+    color: color.fg,
+    borderBottomColor: color.fg,
+  },
+  main: {
+    maxWidth: 1120,
+    marginInline: "auto",
+  },
+  home: {
+    boxSizing: "border-box",
+    maxWidth: 560,
+    marginInline: 0,
+    padding: {
+      default: "40px 48px 96px",
+      "@media (max-width: 600px)": "32px 24px 64px",
+    },
   },
   section: {
-    marginTop: 56,
+    marginTop: {
+      default: 56,
+      ":first-child": 0,
+    },
   },
   heading: {
     margin: "0 0 16px",
@@ -86,16 +130,47 @@ export const styles = stylex.create({
     flexDirection: "column",
     gap: 16,
   },
+  rule: {
+    margin: 0,
+    border: "none",
+    borderTopWidth: 1,
+    borderTopStyle: "solid",
+    borderTopColor: color.lineStrong,
+    opacity: 0.6,
+  },
   colophon: {
     margin: 0,
-    color: muted,
+    color: color.muted,
     fontSize: 12,
     letterSpacing: "0.04em",
   },
   year: {
     margin: 0,
-    color: muted,
+    color: color.muted,
     fontSize: 11,
     letterSpacing: "0.16em",
+  },
+  notFound: {
+    boxSizing: "border-box",
+    maxWidth: 560,
+    marginInline: 0,
+    padding: {
+      default: "56px 48px 96px",
+      "@media (max-width: 600px)": "40px 24px 64px",
+    },
+  },
+  notFoundTitle: {
+    margin: "0 0 16px",
+    fontSize: 20,
+    fontWeight: 700,
+    letterSpacing: "0.02em",
+  },
+  backLink: {
+    color: color.fg,
+    textDecoration: "underline",
+    textUnderlineOffset: 4,
+    ":hover": {
+      color: color.muted,
+    },
   },
 });

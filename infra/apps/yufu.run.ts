@@ -13,6 +13,8 @@ export const yufu = Effect.gen(function* () {
   return yield* Cloudflare.Website.Vite("yufu", {
     rootDir,
     compatibility: { flags: ["nodejs_compat"] },
+    // Deep links such as /shader boot the SPA instead of 404ing.
+    assets: { notFoundHandling: "single-page-application" },
     // Only the custom domain: workers.dev would bypass the zone edge rules.
     workersDev: false,
     observability: workerObservability,

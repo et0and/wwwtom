@@ -26,7 +26,8 @@ Local additions: `field.ts` (see adaptation 2) and this `README.md`.
 ## Adaptations
 
 1. Module specifiers rewritten only: `effect/ui` to `@effect/ui`, `effect/ui/html` to
-   `@effect/ui/html`, and `effect/ui/kit` to `@effect/ui-kit`. No other code changed.
+   `@effect/ui/html`, and `effect/ui/kit` to `@effect/ui-kit`. The code is otherwise unchanged
+   apart from repository formatting.
 2. `field.ts` holds the `FieldControlAttrs` type copied verbatim from upstream
    `src/FormControls.ts` (lines 268-275), and `SegmentedControl.ts` imports it from `./field.ts`
    instead of `./FormControls.ts`.
