@@ -9,6 +9,10 @@
     {
       "name": "landmines",
       "specifier": "./.oxlint/landmines/index.ts"
+    },
+    {
+      "name": "conventions",
+      "specifier": "./.oxlint/conventions/index.ts"
     }
   ],
   "plugins": ["typescript", "unicorn", "oxc"],
@@ -74,6 +78,17 @@
       }
     ],
     "landmines/strict-msw": "error",
+    "typescript/no-explicit-any": "error",
+    "conventions/domain-layout": "error",
+    "conventions/no-class-prop": "error",
+    "conventions/no-classname": "error",
+    "conventions/no-console": "error",
+    "conventions/no-map-children": "error",
+    "conventions/no-try-statement": "error",
+    "conventions/route-file-verb": "error",
+    "conventions/solid-2-only": "error",
+    "conventions/style-x-attrs": "error",
+    "conventions/two-arg-create-effect": "error",
     "typescript/no-restricted-types": [
       "error",
       {
@@ -116,7 +131,8 @@
     {
       "files": ["**/__tests__/**", "**/*.test.ts", "**/*.test.tsx", "**/*.spec.ts"],
       "rules": {
-        "anti-slop/no-let": "off"
+        "anti-slop/no-let": "off",
+        "conventions/no-try-statement": "off"
       }
     },
     {
