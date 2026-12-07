@@ -33,7 +33,7 @@ export const HomePage = Html.component({
 }).make({
   init: () => ({ index: nextQuoteIndex() }),
   update: ($) => $.model,
-  head: () => [Head.title("Yufugumi and Company")],
+  head: () => [Head.title("Yufugumi 由布組")],
   view: (h, model) => {
     const quote = QUOTES[model.index] ?? QUOTES[0];
     return h.article

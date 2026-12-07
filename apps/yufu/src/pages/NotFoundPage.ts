@@ -13,7 +13,7 @@ export const NotFoundPage = Html.component({
 }).make({
   init: () => null,
   update: ($) => $.model,
-  head: () => [Head.title("Not found · Yufugumi and Company")],
+  head: () => [Head.title("Not found · Yufugumi 由布組")],
   view: (h) =>
     h.article.attrs({ ...sx(styles.notFound) }).children(
       h.p.attrs({ ...sx(styles.colophon) }).children("404"),

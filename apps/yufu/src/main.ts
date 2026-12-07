@@ -42,7 +42,7 @@ export const App = Html.component({
                 ...sx(styles.wordmarkLink),
               })
               .children(
-                "YUFUGUMI AND COMPANY ",
+                "Yufugumi 由布組 ",
                 h.span.attrs({ "aria-hidden": "true", ...sx(styles.cursor) }).children("█"),
               ),
           ),

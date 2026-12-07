@@ -452,7 +452,7 @@ export const ShaderPage = Html.component({
           ),
         }),
     }),
-  head: () => [Head.title("Shader editor · Yufugumi and Company")],
+  head: () => [Head.title("Shader editor · Yufugumi 由布組")],
   view: (h, model) => {
     const layer = selectedLayer(model);
     const params = activeParams(layer.preset);
