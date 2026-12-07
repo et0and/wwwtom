@@ -59,27 +59,6 @@ export const styles = stylex.create({
     inlineSize: "100%",
     blockSize: "100%",
   },
-  caption: {
-    position: "absolute",
-    insetBlockEnd: space.md,
-    insetInlineStart: space.md,
-    maxInlineSize: "calc(100% - 16px)",
-    boxSizing: "border-box",
-    overflow: "hidden",
-    paddingBlock: space.xs,
-    paddingInline: space.sm,
-    borderWidth: stroke.hairline,
-    borderStyle: "solid",
-    borderColor: "rgba(255, 255, 255, 0.14)",
-    borderRadius: corner.pill,
-    backgroundColor: "rgba(9, 9, 11, 0.78)",
-    color: "#fafafa",
-    fontFamily: family.mono,
-    fontSize: font.xs,
-    letterSpacing: "0.04em",
-    textOverflow: "ellipsis",
-    whiteSpace: "nowrap",
-  },
   status: {
     margin: 0,
     color: color.muted,
@@ -160,20 +139,6 @@ export const styles = stylex.create({
     ":focus-visible": {
       outline: `2px solid ${color.focusRing}`,
       outlineOffset: 2,
-    },
-  },
-  presetWide: {
-    display: {
-      default: "block",
-      "@media (max-width: 600px)": "none",
-    },
-    minInlineSize: 0,
-    overflow: "hidden",
-  },
-  presetNarrow: {
-    display: {
-      default: "none",
-      "@media (max-width: 600px)": "block",
     },
   },
   toggleRow: {

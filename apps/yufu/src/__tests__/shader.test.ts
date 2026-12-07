@@ -4,6 +4,7 @@ import { activeParams, CUSTOM_SOURCE, PARAMS, PRESETS } from "../shader/presets"
 
 const SHARED_UNIFORMS = [
   "uniform sampler2D u_image;",
+  "uniform sampler2D u_glyphs;",
   "uniform vec2 u_resolution;",
   "uniform vec2 u_imageResolution;",
   "uniform float u_time;",
@@ -12,6 +13,12 @@ const SHARED_UNIFORMS = [
   "uniform float u_speed;",
   "uniform float u_shift;",
   "uniform float u_segments;",
+  "uniform float u_zoom;",
+  "uniform float u_rotate;",
+  "uniform float u_hue;",
+  "uniform float u_contrast;",
+  "uniform float u_grain;",
+  "uniform float u_vignette;",
   "out vec4 fragColor;",
 ];
 
@@ -41,8 +48,20 @@ test("every preset names known params and keeps its defaults in range", () => {
 
 test("custom edits use every parameter", () => {
   const keys = activeParams("custom").map((spec) => spec.key);
-  expect(keys).toHaveLength(5);
-  for (const key of ["intensity", "frequency", "speed", "shift", "segments"]) {
+  expect(keys).toHaveLength(11);
+  for (const key of [
+    "intensity",
+    "frequency",
+    "speed",
+    "shift",
+    "segments",
+    "zoom",
+    "rotate",
+    "hue",
+    "contrast",
+    "grain",
+    "vignette",
+  ]) {
     expect(keys).toContain(key);
   }
 });

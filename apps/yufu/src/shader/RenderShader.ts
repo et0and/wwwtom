@@ -2,6 +2,8 @@ import { Mount, UiSchema } from "@effect/ui";
 import { Effect, Queue, Schema, Stream } from "effect";
 
 import { ShaderValues } from "./presets";
+// Public-domain placeholder: Sandro Botticelli, The Birth of Venus (c. 1485).
+import demoPainting from "./demo-renaissance.jpg";
 
 export const ShaderRenderEvent = UiSchema.TaggedEnum({
   CompiledShader: {},
@@ -23,6 +25,7 @@ void main() {
 
 type UniformName =
   | "u_image"
+  | "u_glyphs"
   | "u_resolution"
   | "u_imageResolution"
   | "u_time"
@@ -30,7 +33,13 @@ type UniformName =
   | "u_frequency"
   | "u_speed"
   | "u_shift"
-  | "u_segments";
+  | "u_segments"
+  | "u_zoom"
+  | "u_rotate"
+  | "u_hue"
+  | "u_contrast"
+  | "u_grain"
+  | "u_vignette";
 
 type UniformLocations = Readonly<Record<UniformName, WebGLUniformLocation | null>>;
 
@@ -49,6 +58,7 @@ interface Renderer {
   program: WebGLProgram | null;
   uniforms: UniformLocations;
   texture: WebGLTexture | null;
+  glyphTexture: WebGLTexture | null;
   imageWidth: number;
   imageHeight: number;
   args: ShaderArgs;
@@ -61,6 +71,7 @@ interface Renderer {
 
 const uniformsUnset = (): UniformLocations => ({
   u_image: null,
+  u_glyphs: null,
   u_resolution: null,
   u_imageResolution: null,
   u_time: null,
@@ -69,10 +80,17 @@ const uniformsUnset = (): UniformLocations => ({
   u_speed: null,
   u_shift: null,
   u_segments: null,
+  u_zoom: null,
+  u_rotate: null,
+  u_hue: null,
+  u_contrast: null,
+  u_grain: null,
+  u_vignette: null,
 });
 
 const cacheUniforms = (gl: WebGL2RenderingContext, program: WebGLProgram): UniformLocations => ({
   u_image: gl.getUniformLocation(program, "u_image"),
+  u_glyphs: gl.getUniformLocation(program, "u_glyphs"),
   u_resolution: gl.getUniformLocation(program, "u_resolution"),
   u_imageResolution: gl.getUniformLocation(program, "u_imageResolution"),
   u_time: gl.getUniformLocation(program, "u_time"),
@@ -81,6 +99,12 @@ const cacheUniforms = (gl: WebGL2RenderingContext, program: WebGLProgram): Unifo
   u_speed: gl.getUniformLocation(program, "u_speed"),
   u_shift: gl.getUniformLocation(program, "u_shift"),
   u_segments: gl.getUniformLocation(program, "u_segments"),
+  u_zoom: gl.getUniformLocation(program, "u_zoom"),
+  u_rotate: gl.getUniformLocation(program, "u_rotate"),
+  u_hue: gl.getUniformLocation(program, "u_hue"),
+  u_contrast: gl.getUniformLocation(program, "u_contrast"),
+  u_grain: gl.getUniformLocation(program, "u_grain"),
+  u_vignette: gl.getUniformLocation(program, "u_vignette"),
 });
 
 const compileShader = (renderer: Renderer, type: number, source: string): WebGLShader | null => {
@@ -143,58 +167,6 @@ const installSource = (renderer: Renderer, source: string) => {
   renderer.report(ShaderRenderEvent.CompiledShader());
 };
 
-const createDemoTexture = (): HTMLCanvasElement => {
-  const canvas = document.createElement("canvas");
-  canvas.width = 1200;
-  canvas.height = 900;
-  const context = canvas.getContext("2d");
-  if (context === null) return canvas;
-
-  const gradient = context.createLinearGradient(0, 0, 1200, 900);
-  gradient.addColorStop(0, "#ff2f87");
-  gradient.addColorStop(0.5, "#ff9f1c");
-  gradient.addColorStop(1, "#12a4a8");
-  context.fillStyle = gradient;
-  context.fillRect(0, 0, 1200, 900);
-
-  const circles = [
-    { x: 220, y: 250, radius: 190 },
-    { x: 780, y: 190, radius: 120 },
-    { x: 950, y: 640, radius: 230 },
-    { x: 380, y: 720, radius: 140 },
-  ];
-  context.fillStyle = "rgba(255, 255, 255, 0.16)";
-  for (const circle of circles) {
-    context.beginPath();
-    context.arc(circle.x, circle.y, circle.radius, 0, Math.PI * 2);
-    context.fill();
-  }
-
-  context.strokeStyle = "rgba(255, 255, 255, 0.12)";
-  context.lineWidth = 1;
-  const columns = Array.from({ length: 21 }, (_, index) => index * 60);
-  const rows = Array.from({ length: 16 }, (_, index) => index * 60);
-  for (const x of columns) {
-    context.beginPath();
-    context.moveTo(x, 0);
-    context.lineTo(x, 900);
-    context.stroke();
-  }
-  for (const y of rows) {
-    context.beginPath();
-    context.moveTo(0, y);
-    context.lineTo(1200, y);
-    context.stroke();
-  }
-
-  context.fillStyle = "#fff8ee";
-  context.font = "700 220px ui-monospace, 'SF Mono', Menlo, monospace";
-  context.textAlign = "center";
-  context.textBaseline = "middle";
-  context.fillText("YUFU", 600, 450);
-  return canvas;
-};
-
 const uploadTexture = (
   renderer: Renderer,
   source: TexImageSource,
@@ -211,9 +183,24 @@ const uploadTexture = (
   renderer.dirty = true;
 };
 
-const uploadDemoTexture = (renderer: Renderer) => {
-  const demo = createDemoTexture();
-  uploadTexture(renderer, demo, demo.width, demo.height);
+const GLYPHS = " .:-=+*#%@&$8BWM";
+const GLYPH_CELL = 48;
+
+const createGlyphAtlas = (): HTMLCanvasElement => {
+  const canvas = document.createElement("canvas");
+  canvas.width = GLYPHS.length * GLYPH_CELL;
+  canvas.height = GLYPH_CELL;
+  const context = canvas.getContext("2d");
+  if (context === null) return canvas;
+  context.clearRect(0, 0, canvas.width, canvas.height);
+  context.fillStyle = "#ffffff";
+  context.font = `700 ${GLYPH_CELL - 6}px ui-monospace, "SF Mono", Menlo, monospace`;
+  context.textAlign = "center";
+  context.textBaseline = "middle";
+  for (const [index, glyph] of [...GLYPHS].entries()) {
+    context.fillText(glyph, index * GLYPH_CELL + GLYPH_CELL / 2, GLYPH_CELL / 2 + 1);
+  }
+  return canvas;
 };
 
 const loadImage = (url: string): Effect.Effect<HTMLImageElement | null> =>
@@ -258,7 +245,10 @@ const draw = (renderer: Renderer) => {
   gl.useProgram(renderer.program);
   gl.activeTexture(gl.TEXTURE0);
   gl.bindTexture(gl.TEXTURE_2D, renderer.texture);
+  gl.activeTexture(gl.TEXTURE1);
+  gl.bindTexture(gl.TEXTURE_2D, renderer.glyphTexture);
   set1i(gl, renderer.uniforms.u_image, 0);
+  set1i(gl, renderer.uniforms.u_glyphs, 1);
   set2f(gl, renderer.uniforms.u_resolution, renderer.canvas.width, renderer.canvas.height);
   set2f(gl, renderer.uniforms.u_imageResolution, renderer.imageWidth, renderer.imageHeight);
   set1f(gl, renderer.uniforms.u_time, renderer.time);
@@ -267,6 +257,12 @@ const draw = (renderer: Renderer) => {
   set1f(gl, renderer.uniforms.u_speed, renderer.args.values.speed);
   set1f(gl, renderer.uniforms.u_shift, renderer.args.values.shift);
   set1f(gl, renderer.uniforms.u_segments, renderer.args.values.segments);
+  set1f(gl, renderer.uniforms.u_zoom, renderer.args.values.zoom);
+  set1f(gl, renderer.uniforms.u_rotate, (renderer.args.values.rotate * Math.PI) / 180);
+  set1f(gl, renderer.uniforms.u_hue, (renderer.args.values.hue * Math.PI) / 180);
+  set1f(gl, renderer.uniforms.u_contrast, renderer.args.values.contrast);
+  set1f(gl, renderer.uniforms.u_grain, renderer.args.values.grain);
+  set1f(gl, renderer.uniforms.u_vignette, renderer.args.values.vignette);
   gl.drawArrays(gl.TRIANGLES, 0, 3);
 };
 
@@ -323,8 +319,9 @@ const createRenderer = (
     program: null,
     uniforms: uniformsUnset(),
     texture: gl.createTexture(),
-    imageWidth: 1200,
-    imageHeight: 900,
+    glyphTexture: gl.createTexture(),
+    imageWidth: 1,
+    imageHeight: 1,
     args,
     time: 0,
     lastFrame: 0,
@@ -333,7 +330,7 @@ const createRenderer = (
     contextLost,
   };
 
-  if (renderer.texture === null) {
+  if (renderer.texture === null || renderer.glyphTexture === null) {
     report(ShaderRenderEvent.FailedShader({ log: "Could not create a WebGL texture." }));
     return null;
   }
@@ -343,7 +340,25 @@ const createRenderer = (
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-  uploadDemoTexture(renderer);
+  gl.texImage2D(
+    gl.TEXTURE_2D,
+    0,
+    gl.RGBA,
+    1,
+    1,
+    0,
+    gl.RGBA,
+    gl.UNSIGNED_BYTE,
+    new Uint8Array([24, 24, 27, 255]),
+  );
+
+  gl.bindTexture(gl.TEXTURE_2D, renderer.glyphTexture);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, createGlyphAtlas());
   installSource(renderer, args.source);
   resize(renderer);
 
@@ -360,12 +375,27 @@ const dispose = (renderer: Renderer) => {
   renderer.canvas.removeEventListener("webglcontextlost", renderer.contextLost);
   if (renderer.program !== null) renderer.gl.deleteProgram(renderer.program);
   if (renderer.texture !== null) renderer.gl.deleteTexture(renderer.texture);
+  if (renderer.glyphTexture !== null) renderer.gl.deleteTexture(renderer.glyphTexture);
 };
 
 const loadInto = (renderer: Renderer, imageUrl: string | null): Effect.Effect<void> =>
   Effect.gen(function* () {
     if (imageUrl === null) {
-      uploadDemoTexture(renderer);
+      const demo = yield* loadImage(demoPainting);
+      if (demo === null) {
+        renderer.report(
+          ShaderRenderEvent.FailedImage({
+            log: "The placeholder painting could not be loaded.",
+          }),
+        );
+        return;
+      }
+      uploadTexture(
+        renderer,
+        demo,
+        Math.max(1, demo.naturalWidth),
+        Math.max(1, demo.naturalHeight),
+      );
       return;
     }
     const image = yield* loadImage(imageUrl);
@@ -417,6 +447,7 @@ export const RenderShader = Mount.makeStream(
             }),
         );
         if (renderer === null) return yield* Effect.never;
+        yield* loadInto(renderer, args.imageUrl);
         yield* Stream.runForEach(changes, (next) => applyChanges(renderer, next)).pipe(
           Effect.forkScoped,
         );

@@ -4,9 +4,13 @@ import { Effect, Option, Schema } from "effect";
 
 import {
   activeParams,
+  COLOR_PARAMS,
   defaultsFor,
+  GEOMETRY_PARAMS,
+  GLOBAL_PARAM_KEYS,
   PARAMS,
   ParamKey,
+  ParamSpec,
   PresetId,
   presetById,
   PRESETS,
@@ -14,7 +18,6 @@ import {
 } from "../shader/presets";
 import { RenderShader, ShaderRenderEvent } from "../shader/RenderShader";
 import { Button } from "../ui/uicontext/Button";
-import { SegmentedControl } from "../ui/uicontext/SegmentedControl";
 import { Slider } from "../ui/uicontext/Slider";
 import { liveRegion, sx } from "../ui/uicontext/Sx";
 import { Toggle } from "../ui/uicontext/Toggle";
@@ -56,14 +59,13 @@ export type ShaderPageMessage = typeof ShaderPageMessage.Type;
 
 const STATUS_TEXT = {
   pending: "Compiling shader…",
-  ready: "Shader compiled.",
   error: "Shader failed to compile.",
   lost: "Graphics context lost.",
-} satisfies Readonly<Record<ShaderStatus, string>>;
+} satisfies Readonly<Record<Exclude<ShaderStatus, "ready">, string>>;
 
-const PRESET_SEGMENTS: ReadonlyArray<{ readonly value: PresetId; readonly label: string }> = [
-  ...PRESETS.map((preset) => ({ value: preset.id, label: preset.label })),
-  { value: "custom", label: "Custom" },
+const PRESET_CHOICES: ReadonlyArray<{ readonly id: PresetId; readonly label: string }> = [
+  ...PRESETS.map((preset) => ({ id: preset.id, label: preset.label })),
+  { id: "custom", label: "Custom" },
 ];
 
 const asPresetId = (value: string): PresetId =>
@@ -191,6 +193,20 @@ export const ShaderPage = Html.component({
   head: () => [Head.title("Shader editor · Yufugumi and Company")],
   view: (h, model) => {
     const params = activeParams(model.preset);
+    const effectParams = params.filter(
+      (spec) => spec.key !== "speed" && !GLOBAL_PARAM_KEYS.has(spec.key),
+    );
+    const paramSlider = (spec: ParamSpec) =>
+      Slider(h, {
+        key: `param-${spec.key}`,
+        label: spec.label,
+        value: model.values[spec.key],
+        min: spec.min,
+        max: spec.max,
+        step: spec.step,
+        format: spec.format,
+        onMove: (value) => ShaderPageMessage.MovedParam({ key: spec.key, value }),
+      });
     return h.article.attrs({ ...sx(styles.page, squareCorners) }).children(
       h.h1.attrs({ ...sx(styles.srOnly) }).children("Shader editor"),
       h.div.attrs({ ...sx(styles.workspace) }).children(
@@ -220,20 +236,19 @@ export const ShaderPage = Html.component({
                   ),
                 ),
               ),
-            h.span
-              .attrs({ ...sx(styles.caption) })
-              .children(model.image === null ? "Demo image" : model.image.name),
           ),
-          h.p
-            .attrs({
-              role: "status",
-              ...sx(
-                liveRegion.quiet,
-                styles.status,
-                (model.status === "error" || model.status === "lost") && styles.statusError,
-              ),
-            })
-            .children(STATUS_TEXT[model.status]),
+          model.status === "ready"
+            ? null
+            : h.p
+                .attrs({
+                  role: "status",
+                  ...sx(
+                    liveRegion.quiet,
+                    styles.status,
+                    (model.status === "error" || model.status === "lost") && styles.statusError,
+                  ),
+                })
+                .children(STATUS_TEXT[model.status]),
           model.notice === null
             ? null
             : h.p.attrs({ role: "alert", ...sx(styles.notice) }).children(model.notice),
@@ -243,32 +258,18 @@ export const ShaderPage = Html.component({
         ),
         h.div.attrs({ ...sx(styles.panel) }).children(
           h.section.attrs({ ...sx(styles.section) }).children(
-            h.h2.attrs({ ...sx(styles.sectionTitle) }).children("Preset"),
+            h.h2.attrs({ ...sx(styles.sectionTitle) }).children("Effect"),
             h.select
-              .attrs({
-                "aria-label": "Preset",
-                ...sx(styles.presetSelect, styles.presetNarrow),
-              })
+              .attrs({ "aria-label": "Effect", ...sx(styles.presetSelect) })
               .value(model.preset)
               .on("change", ({ value }) =>
                 ShaderPageMessage.PickedPreset({ preset: asPresetId(value) }),
               )
               .children(
-                PRESET_SEGMENTS.map((segment) =>
-                  h.option.attrs({ value: segment.value }).children(segment.label),
+                PRESET_CHOICES.map((choice) =>
+                  h.option.attrs({ value: choice.id }).children(choice.label),
                 ),
               ),
-            h.div.attrs({ ...sx(styles.presetWide) }).children(
-              SegmentedControl(h, {
-                key: "preset",
-                label: "Preset",
-                value: model.preset,
-                options: PRESET_SEGMENTS,
-                fullWidth: true,
-                size: "sm",
-                onChange: (value) => ShaderPageMessage.PickedPreset({ preset: asPresetId(value) }),
-              }),
-            ),
           ),
           h.section.attrs({ ...sx(styles.section) }).children(
             h.h2.attrs({ ...sx(styles.sectionTitle) }).children("Image"),
@@ -306,36 +307,26 @@ export const ShaderPage = Html.component({
                 .on("click", ShaderPageMessage.ToggledAnimation())
                 .children(model.animate ? "Animation on" : "Animation off"),
             ),
-            params.some((spec) => spec.key === "speed")
-              ? Slider(h, {
-                  key: "motion-speed",
-                  label: PARAMS.speed.label,
-                  value: model.values.speed,
-                  min: PARAMS.speed.min,
-                  max: PARAMS.speed.max,
-                  step: PARAMS.speed.step,
-                  format: PARAMS.speed.format,
-                  onMove: (value) => ShaderPageMessage.MovedParam({ key: "speed", value }),
-                })
-              : null,
+            params.some((spec) => spec.key === "speed") ? paramSlider(PARAMS.speed) : null,
           ),
-          h.section.attrs({ ...sx(styles.section) }).children(
-            h.h2.attrs({ ...sx(styles.sectionTitle) }).children("Parameters"),
-            ...params
-              .filter((spec) => spec.key !== "speed")
-              .map((spec) =>
-                Slider(h, {
-                  key: `param-${spec.key}`,
-                  label: spec.label,
-                  value: model.values[spec.key],
-                  min: spec.min,
-                  max: spec.max,
-                  step: spec.step,
-                  format: spec.format,
-                  onMove: (value) => ShaderPageMessage.MovedParam({ key: spec.key, value }),
-                }),
-              ),
-          ),
+          h.section
+            .attrs({ ...sx(styles.section) })
+            .children(
+              h.h2.attrs({ ...sx(styles.sectionTitle) }).children("Controls"),
+              ...effectParams.map(paramSlider),
+            ),
+          h.section
+            .attrs({ ...sx(styles.section) })
+            .children(
+              h.h2.attrs({ ...sx(styles.sectionTitle) }).children("Geometry"),
+              ...GEOMETRY_PARAMS.map(paramSlider),
+            ),
+          h.section
+            .attrs({ ...sx(styles.section) })
+            .children(
+              h.h2.attrs({ ...sx(styles.sectionTitle) }).children("Color"),
+              ...COLOR_PARAMS.map(paramSlider),
+            ),
           model.preset === "custom"
             ? h.section.attrs({ ...sx(styles.section) }).children(
                 h.h2.attrs({ ...sx(styles.sectionTitle) }).children("Shader"),
