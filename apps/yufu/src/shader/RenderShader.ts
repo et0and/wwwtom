@@ -8,7 +8,7 @@ import demoPainting from "./demo-renaissance.jpg";
 export const ShaderRenderEvent = UiSchema.TaggedEnum({
   CompiledShader: {},
   FailedShader: { log: Schema.String },
-  FailedImage: { log: Schema.String },
+  FailedImage: { log: Schema.String, url: Schema.NullOr(Schema.String) },
   FailedContext: { log: Schema.String },
 });
 export type ShaderRenderEvent = typeof ShaderRenderEvent.Type;
@@ -394,6 +394,7 @@ const loadInto = (renderer: Renderer, imageUrl: string | null): Effect.Effect<vo
         renderer.report(
           ShaderRenderEvent.FailedImage({
             log: "The placeholder painting could not be loaded.",
+            url: null,
           }),
         );
         return;
@@ -411,6 +412,7 @@ const loadInto = (renderer: Renderer, imageUrl: string | null): Effect.Effect<vo
       renderer.report(
         ShaderRenderEvent.FailedImage({
           log: "That image could not be loaded. Try a PNG, JPG, WebP, GIF, or SVG file.",
+          url: imageUrl,
         }),
       );
       return;
@@ -455,6 +457,7 @@ export const RenderShader = Mount.makeStream(
             }),
         );
         if (renderer === null) return yield* Effect.never;
+        // A mount may start with an image, not only the demo painting.
         yield* loadInto(renderer, args.imageUrl);
         yield* Stream.runForEach(changes, (next) => applyChanges(renderer, next)).pipe(
           Effect.forkScoped,

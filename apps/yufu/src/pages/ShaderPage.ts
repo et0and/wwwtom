@@ -1,6 +1,6 @@
-import { Command, Head, Mount, UiSchema } from "@effect/ui";
+import { Command, Component, Head, Mount, UiSchema } from "@effect/ui";
 import { Html } from "@effect/ui/html";
-import { Effect, Option, Schema } from "effect";
+import { Effect, Option, Schema, Stream } from "effect";
 
 import { BlendMode, blendCss, blendOperation, BLEND_MODES, MAX_LAYERS } from "../shader/layers";
 import {
@@ -48,6 +48,7 @@ export const ShaderPageModel = Schema.Struct({
   layers: Schema.Array(LayerModel),
   selected: Schema.String,
   nextLayer: Schema.Number,
+  imageUrls: Schema.Array(Schema.String),
 });
 export type ShaderPageModel = typeof ShaderPageModel.Type;
 
@@ -65,6 +66,7 @@ export const ShaderPageMessage = UiSchema.TaggedEnum({
   ToggledAnimation: {},
   PickedImage: { file: Schema.instanceOf(File) },
   LoadedImage: { layer: Schema.String, url: Schema.String, name: Schema.String },
+  RefusedFile: { layer: Schema.String, log: Schema.String },
   RemovedImage: {},
   EditedSource: { source: Schema.String },
   AppliedSource: {},
@@ -72,7 +74,7 @@ export const ShaderPageMessage = UiSchema.TaggedEnum({
   ClickedSavePng: {},
   CompiledShader: { layer: Schema.String },
   FailedShader: { layer: Schema.String, log: Schema.String },
-  FailedImage: { layer: Schema.String, log: Schema.String },
+  FailedImage: { layer: Schema.String, url: Schema.NullOr(Schema.String), log: Schema.String },
   FailedContext: { layer: Schema.String, log: Schema.String },
 });
 export type ShaderPageMessage = typeof ShaderPageMessage.Type;
@@ -183,6 +185,29 @@ const SavePng = Command.make(
     }),
 );
 
+export const RevokeOnUnmount = Mount.make(
+  "shader/RevokeOnUnmount",
+  { args: { urls: Schema.Array(Schema.String) } },
+  (_node, args, changes) =>
+    Effect.acquireRelease(
+      Effect.sync(() => new Set(args.urls)),
+      (urls) =>
+        Effect.sync(() => {
+          for (const url of urls) URL.revokeObjectURL(url);
+        }),
+    ).pipe(
+      Effect.flatMap((urls) =>
+        Stream.runForEach(changes, ({ urls: next }) =>
+          Effect.sync(() => {
+            urls.clear();
+            for (const url of next) urls.add(url);
+          }),
+        ),
+      ),
+      Effect.as(Component.noop),
+    ),
+);
+
 const isImage = (file: File) =>
   file.type.startsWith("image/") || /\.(png|jpe?g|gif|webp|avif|svg)$/iu.test(file.name);
 
@@ -191,7 +216,7 @@ const pickedFile = (files: ReadonlyArray<File>, layer: string) => {
   if (file === undefined) return undefined;
   return isImage(file)
     ? ShaderPageMessage.PickedImage({ file })
-    : ShaderPageMessage.FailedImage({ layer, log: "That file is not an image." });
+    : ShaderPageMessage.RefusedFile({ layer, log: "That file is not an image." });
 };
 
 export const ShaderPage = Html.component({
@@ -209,7 +234,7 @@ export const ShaderPage = Html.component({
       "normal",
       "Layer 1",
     );
-    return { layers: [first], selected: first.id, nextLayer: 2 };
+    return { layers: [first], selected: first.id, nextLayer: 2, imageUrls: [] };
   },
   update: ($, message) =>
     ShaderPageMessage.match(message, {
@@ -327,19 +352,19 @@ export const ShaderPage = Html.component({
       },
       PickedImage: ({ file }) => $.run(LoadImage.make({ layer: $.model.selected, file })),
       LoadedImage: ({ layer, url, name }) => {
-        const current = $.model.layers.find((candidate) => candidate.id === layer);
-        if (current === undefined) return $.model;
-        const previous = current.image?.url;
-        const step = $.evolve({
+        if (!$.model.layers.some((candidate) => candidate.id === layer)) {
+          return $.model;
+        }
+        return $.evolve({
           layers: $.model.layers.map((candidate) =>
             candidate.id === layer
               ? { ...candidate, image: { url, name }, notice: null }
               : candidate,
           ),
+          imageUrls: $.model.imageUrls.includes(url)
+            ? $.model.imageUrls
+            : [...$.model.imageUrls, url],
         });
-        return previous === undefined
-          ? step
-          : step.run(RevokeImage.make({ url: previous }).pipe(Command.asNoop));
       },
       RemovedImage: () => {
         const layer = selectedLayer($.model);
@@ -353,6 +378,12 @@ export const ShaderPage = Html.component({
           ? step
           : step.run(RevokeImage.make({ url: previous }).pipe(Command.asNoop));
       },
+      RefusedFile: ({ layer, log }) =>
+        $.evolve({
+          layers: $.model.layers.map((candidate) =>
+            candidate.id === layer ? { ...candidate, notice: log } : candidate,
+          ),
+        }),
       EditedSource: ({ source }) => {
         const layer = selectedLayer($.model);
         return $.evolve({
@@ -378,6 +409,8 @@ export const ShaderPage = Html.component({
             ...layer,
             values: defaultsFor(layer.preset),
             draftSource: preset.source,
+            notice: null,
+            error: null,
           },
           preset.source,
         );
@@ -401,12 +434,18 @@ export const ShaderPage = Html.component({
             candidate.id === layer ? { ...candidate, status: "error", error: log } : candidate,
           ),
         }),
-      FailedImage: ({ layer, log }) =>
-        $.evolve({
+      FailedImage: ({ layer, url, log }) => {
+        const current = $.model.layers.find((candidate) => candidate.id === layer);
+        if (current === undefined) return $.model;
+        const isCurrent = url === null ? current.image === null : current.image?.url === url;
+        if (!isCurrent) return $.model;
+        const step = $.evolve({
           layers: $.model.layers.map((candidate) =>
-            candidate.id === layer ? { ...candidate, notice: log } : candidate,
+            candidate.id === layer ? { ...candidate, image: null, notice: log } : candidate,
           ),
-        }),
+        });
+        return url === null ? step : step.run(RevokeImage.make({ url }).pipe(Command.asNoop));
+      },
       FailedContext: ({ layer, log }) =>
         $.evolve({
           layers: $.model.layers.map((candidate) =>
@@ -434,310 +473,321 @@ export const ShaderPage = Html.component({
         format: spec.format,
         onMove: (value) => ShaderPageMessage.MovedParam({ key: spec.key, value }),
       });
-    return h.article.attrs({ ...sx(styles.page, squareCorners) }).children(
-      h.h1.attrs({ ...sx(styles.srOnly) }).children("Shader editor"),
-      h.div.attrs({ ...sx(styles.workspace) }).children(
-        h.div.attrs({ ...sx(styles.stage) }).children(
-          h.div.attrs({ ...sx(styles.stageFrame) }).children(
-            model.layers.map((candidate, index) =>
-              h.canvas
-                .key(candidate.id)
-                .attrs({
-                  ...sx(styles.layerCanvas),
-                  "data-shader-layer": candidate.id,
-                  "data-opacity": String(candidate.opacity),
-                  "data-blend": candidate.blend,
-                  role: "img",
-                  "aria-label": `Shader layer ${index + 1}`,
-                  style: `opacity:${candidate.opacity};mix-blend-mode:${blendCss[candidate.blend]}`,
-                })
-                .onMount(
-                  RenderShader({
-                    source: candidate.source,
-                    imageUrl: candidate.image?.url ?? null,
-                    animate: candidate.animate,
-                    values: candidate.values,
-                  }).pipe(
-                    Mount.map((event) =>
-                      ShaderRenderEvent.match(event, {
-                        CompiledShader: () =>
-                          ShaderPageMessage.CompiledShader({ layer: candidate.id }),
-                        FailedShader: ({ log }) =>
-                          ShaderPageMessage.FailedShader({ layer: candidate.id, log }),
-                        FailedImage: ({ log }) =>
-                          ShaderPageMessage.FailedImage({ layer: candidate.id, log }),
-                        FailedContext: ({ log }) =>
-                          ShaderPageMessage.FailedContext({ layer: candidate.id, log }),
-                      }),
+    return h.article
+      .attrs({ ...sx(styles.page, squareCorners) })
+      .onMount(RevokeOnUnmount({ urls: model.imageUrls }))
+      .children(
+        h.h1.attrs({ ...sx(styles.srOnly) }).children("Shader editor"),
+        h.div.attrs({ ...sx(styles.workspace) }).children(
+          h.div.attrs({ ...sx(styles.stage) }).children(
+            h.div.attrs({ ...sx(styles.stageFrame) }).children(
+              model.layers.map((candidate, index) =>
+                h.canvas
+                  .key(candidate.id)
+                  .attrs({
+                    ...sx(styles.layerCanvas),
+                    "data-shader-layer": candidate.id,
+                    "data-opacity": String(candidate.opacity),
+                    "data-blend": candidate.blend,
+                    role: "img",
+                    "aria-label": `Shader layer ${index + 1}`,
+                    style: `opacity:${candidate.opacity};mix-blend-mode:${blendCss[candidate.blend]}`,
+                  })
+                  .onMount(
+                    RenderShader({
+                      source: candidate.source,
+                      imageUrl: candidate.image?.url ?? null,
+                      animate: candidate.animate,
+                      values: candidate.values,
+                    }).pipe(
+                      Mount.map((event) =>
+                        ShaderRenderEvent.match(event, {
+                          CompiledShader: () =>
+                            ShaderPageMessage.CompiledShader({ layer: candidate.id }),
+                          FailedShader: ({ log }) =>
+                            ShaderPageMessage.FailedShader({ layer: candidate.id, log }),
+                          FailedImage: ({ log, url }) =>
+                            ShaderPageMessage.FailedImage({
+                              layer: candidate.id,
+                              url,
+                              log,
+                            }),
+                          FailedContext: ({ log }) =>
+                            ShaderPageMessage.FailedContext({ layer: candidate.id, log }),
+                        }),
+                      ),
                     ),
                   ),
-                ),
+              ),
             ),
+            layer.status === "ready"
+              ? null
+              : h.p
+                  .attrs({
+                    role: "status",
+                    ...sx(
+                      liveRegion.quiet,
+                      styles.status,
+                      (layer.status === "error" || layer.status === "lost") && styles.statusError,
+                    ),
+                  })
+                  .children(STATUS_TEXT[layer.status]),
+            layer.notice === null
+              ? null
+              : h.p.attrs({ role: "alert", ...sx(styles.notice) }).children(layer.notice),
+            layer.error === null
+              ? null
+              : h.pre.attrs({ role: "alert", ...sx(styles.error) }).children(layer.error),
           ),
-          layer.status === "ready"
-            ? null
-            : h.p
-                .attrs({
-                  role: "status",
-                  ...sx(
-                    liveRegion.quiet,
-                    styles.status,
-                    (layer.status === "error" || layer.status === "lost") && styles.statusError,
-                  ),
-                })
-                .children(STATUS_TEXT[layer.status]),
-          layer.notice === null
-            ? null
-            : h.p.attrs({ role: "alert", ...sx(styles.notice) }).children(layer.notice),
-          layer.error === null
-            ? null
-            : h.pre.attrs({ role: "alert", ...sx(styles.error) }).children(layer.error),
-        ),
-        h.div.attrs({ ...sx(styles.panel) }).children(
-          h.section.attrs({ ...sx(styles.section) }).children(
-            h.h2.attrs({ ...sx(styles.sectionTitle) }).children("Layers"),
-            h.div.attrs({ ...sx(styles.layerList) }).children(
-              [...model.layers]
-                .map((candidate, index) => ({ candidate, index }))
-                .reverse()
-                .map(({ candidate, index }) => {
-                  const isSelected = candidate.id === layer.id;
-                  const name = candidate.name.trim() === "" ? "Untitled layer" : candidate.name;
-                  return h.div
-                    .key(candidate.id)
-                    .attrs({ "data-layer-row": candidate.id, ...sx(styles.layerRow) })
-                    .draggable(
-                      { "application/x-shader-layer": candidate.id },
-                      { effectAllowed: "move" },
-                    )
-                    .dropTarget({
-                      accepts: ["application/x-shader-layer"],
-                      dropEffect: "move",
-                    })
-                    .on("drop", ({ data }) => {
-                      const dragged = data["application/x-shader-layer"];
-                      return dragged === undefined
-                        ? undefined
-                        : ShaderPageMessage.DroppedLayer({
-                            layer: dragged,
-                            target: candidate.id,
-                          });
-                    })
-                    .children(
-                      Button(h, {
-                        size: "sm",
-                        emphasis: "ghost",
-                        style: isSelected
-                          ? [styles.layerButton, styles.layerButtonActive]
-                          : styles.layerButton,
+          h.div.attrs({ ...sx(styles.panel) }).children(
+            h.section.attrs({ ...sx(styles.section) }).children(
+              h.h2.attrs({ ...sx(styles.sectionTitle) }).children("Layers"),
+              h.div.attrs({ ...sx(styles.layerList) }).children(
+                [...model.layers]
+                  .map((candidate, index) => ({ candidate, index }))
+                  .reverse()
+                  .map(({ candidate, index }) => {
+                    const isSelected = candidate.id === layer.id;
+                    const name = candidate.name.trim() === "" ? "Untitled layer" : candidate.name;
+                    return h.div
+                      .key(candidate.id)
+                      .attrs({ "data-layer-row": candidate.id, ...sx(styles.layerRow) })
+                      .draggable(
+                        { "application/x-shader-layer": candidate.id },
+                        { effectAllowed: "move" },
+                      )
+                      .dropTarget({
+                        accepts: ["application/x-shader-layer"],
+                        dropEffect: "move",
                       })
-                        .on("click", ShaderPageMessage.PickedLayer({ layer: candidate.id }))
-                        .children(`${name} · ${presetById(candidate.preset).label}`),
-                      index < model.layers.length - 1
-                        ? Button(h, {
-                            size: "sm",
-                            emphasis: "ghost",
-                            style: styles.layerAction,
-                          })
-                            .attrs({ "aria-label": `Move ${name} up` })
-                            .on(
-                              "click",
-                              ShaderPageMessage.ClickedMoveLayer({
-                                layer: candidate.id,
-                                direction: "up",
-                              }),
-                            )
-                            .children("↑")
-                        : null,
-                      index > 0
-                        ? Button(h, {
-                            size: "sm",
-                            emphasis: "ghost",
-                            style: styles.layerAction,
-                          })
-                            .attrs({ "aria-label": `Move ${name} down` })
-                            .on(
-                              "click",
-                              ShaderPageMessage.ClickedMoveLayer({
-                                layer: candidate.id,
-                                direction: "down",
-                              }),
-                            )
-                            .children("↓")
-                        : null,
-                      model.layers.length > 1
-                        ? Button(h, {
-                            size: "sm",
-                            emphasis: "ghost",
-                            style: styles.layerAction,
-                          })
-                            .attrs({ "aria-label": `Remove ${name}` })
-                            .on(
-                              "click",
-                              ShaderPageMessage.ClickedRemoveLayer({
-                                layer: candidate.id,
-                              }),
-                            )
-                            .children("×")
-                        : null,
-                    );
-                }),
+                      .on("drop", ({ data }) => {
+                        const dragged = data["application/x-shader-layer"];
+                        return dragged === undefined
+                          ? undefined
+                          : ShaderPageMessage.DroppedLayer({
+                              layer: dragged,
+                              target: candidate.id,
+                            });
+                      })
+                      .children(
+                        Button(h, {
+                          size: "sm",
+                          emphasis: "ghost",
+                          style: isSelected
+                            ? [styles.layerButton, styles.layerButtonActive]
+                            : styles.layerButton,
+                        })
+                          .on("click", ShaderPageMessage.PickedLayer({ layer: candidate.id }))
+                          .children(`${name} · ${presetById(candidate.preset).label}`),
+                        index < model.layers.length - 1
+                          ? Button(h, {
+                              size: "sm",
+                              emphasis: "ghost",
+                              style: styles.layerAction,
+                            })
+                              .attrs({ "aria-label": `Move ${name} up` })
+                              .on(
+                                "click",
+                                ShaderPageMessage.ClickedMoveLayer({
+                                  layer: candidate.id,
+                                  direction: "up",
+                                }),
+                              )
+                              .children("↑")
+                          : null,
+                        index > 0
+                          ? Button(h, {
+                              size: "sm",
+                              emphasis: "ghost",
+                              style: styles.layerAction,
+                            })
+                              .attrs({ "aria-label": `Move ${name} down` })
+                              .on(
+                                "click",
+                                ShaderPageMessage.ClickedMoveLayer({
+                                  layer: candidate.id,
+                                  direction: "down",
+                                }),
+                              )
+                              .children("↓")
+                          : null,
+                        model.layers.length > 1
+                          ? Button(h, {
+                              size: "sm",
+                              emphasis: "ghost",
+                              style: styles.layerAction,
+                            })
+                              .attrs({ "aria-label": `Remove ${name}` })
+                              .on(
+                                "click",
+                                ShaderPageMessage.ClickedRemoveLayer({
+                                  layer: candidate.id,
+                                }),
+                              )
+                              .children("×")
+                          : null,
+                      );
+                  }),
+              ),
+              h.p
+                .attrs({ ...sx(styles.hint) })
+                .children("Drag a layer to reorder, or use the arrows."),
+              Button(h, { size: "sm", emphasis: "outline" })
+                .attrs(model.layers.length >= MAX_LAYERS ? { disabled: "" } : {})
+                .on("click", ShaderPageMessage.ClickedAddLayer())
+                .children("Add layer"),
             ),
-            h.p
-              .attrs({ ...sx(styles.hint) })
-              .children("Drag a layer to reorder, or use the arrows."),
-            Button(h, { size: "sm", emphasis: "outline" })
-              .attrs(model.layers.length >= MAX_LAYERS ? { disabled: "" } : {})
-              .on("click", ShaderPageMessage.ClickedAddLayer())
-              .children("Add layer"),
-          ),
-          h.section.attrs({ ...sx(styles.section) }).children(
-            h.h2.attrs({ ...sx(styles.sectionTitle) }).children("Layer"),
-            h.label.attrs({ ...sx(styles.field) }).children(
-              h.span.children("Name"),
-              h.input
-                .attrs({
-                  type: "text",
-                  spellcheck: "false",
-                  "aria-label": "Layer name",
-                  ...sx(styles.textInput),
-                })
-                .value(layer.name)
-                .on("input", ({ value }) =>
-                  ShaderPageMessage.RenamedLayer({ layer: layer.id, name: value }),
-                ),
+            h.section.attrs({ ...sx(styles.section) }).children(
+              h.h2.attrs({ ...sx(styles.sectionTitle) }).children("Layer"),
+              h.label.attrs({ ...sx(styles.field) }).children(
+                h.span.children("Name"),
+                h.input
+                  .attrs({
+                    type: "text",
+                    spellcheck: "false",
+                    "aria-label": "Layer name",
+                    ...sx(styles.textInput),
+                  })
+                  .value(layer.name)
+                  .on("input", ({ value }) =>
+                    ShaderPageMessage.RenamedLayer({ layer: layer.id, name: value }),
+                  ),
+              ),
+              Slider(h, {
+                key: "layer-opacity",
+                label: "Opacity",
+                value: layer.opacity,
+                min: 0,
+                max: 1,
+                step: 0.01,
+                format: percent,
+                onMove: (value) => ShaderPageMessage.MovedOpacity({ value }),
+              }),
+              h.label.attrs({ ...sx(styles.field) }).children(
+                h.span.children("Blend"),
+                h.select
+                  .attrs({ "aria-label": "Blend mode", ...sx(styles.presetSelect) })
+                  .value(layer.blend)
+                  .on("change", ({ value }) =>
+                    ShaderPageMessage.PickedBlend({ blend: asBlendMode(value) }),
+                  )
+                  .children(
+                    BLEND_MODES.map((mode) =>
+                      h.option.attrs({ value: mode.id }).children(mode.label),
+                    ),
+                  ),
+              ),
             ),
-            Slider(h, {
-              key: "layer-opacity",
-              label: "Opacity",
-              value: layer.opacity,
-              min: 0,
-              max: 1,
-              step: 0.01,
-              format: percent,
-              onMove: (value) => ShaderPageMessage.MovedOpacity({ value }),
-            }),
-            h.label.attrs({ ...sx(styles.field) }).children(
-              h.span.children("Blend"),
+            h.section.attrs({ ...sx(styles.section) }).children(
+              h.h2.attrs({ ...sx(styles.sectionTitle) }).children("Effect"),
               h.select
-                .attrs({ "aria-label": "Blend mode", ...sx(styles.presetSelect) })
-                .value(layer.blend)
+                .attrs({ "aria-label": "Effect", ...sx(styles.presetSelect) })
+                .value(layer.preset)
                 .on("change", ({ value }) =>
-                  ShaderPageMessage.PickedBlend({ blend: asBlendMode(value) }),
+                  ShaderPageMessage.PickedPreset({ preset: asPresetId(value) }),
                 )
                 .children(
-                  BLEND_MODES.map((mode) =>
-                    h.option.attrs({ value: mode.id }).children(mode.label),
+                  PRESET_CHOICES.map((choice) =>
+                    h.option.attrs({ value: choice.id }).children(choice.label),
                   ),
                 ),
             ),
-          ),
-          h.section.attrs({ ...sx(styles.section) }).children(
-            h.h2.attrs({ ...sx(styles.sectionTitle) }).children("Effect"),
-            h.select
-              .attrs({ "aria-label": "Effect", ...sx(styles.presetSelect) })
-              .value(layer.preset)
-              .on("change", ({ value }) =>
-                ShaderPageMessage.PickedPreset({ preset: asPresetId(value) }),
-              )
+            h.section.attrs({ ...sx(styles.section) }).children(
+              h.h2.attrs({ ...sx(styles.sectionTitle) }).children("Image"),
+              h.div.attrs({ ...sx(styles.imageRow) }).children(
+                h.label
+                  .attrs({ ...sx(styles.dropZone) })
+                  .dropTarget({ accepts: ["Files"], dropEffect: "copy" })
+                  .on("drop", ({ files }) => pickedFile(files, layer.id))
+                  .children(
+                    h.input
+                      .attrs({
+                        type: "file",
+                        accept: "image/*",
+                        ...sx(styles.fileInput),
+                      })
+                      .value("")
+                      .on("change", ({ files }) => pickedFile(files, layer.id)),
+                    h.span
+                      .attrs({ ...sx(styles.dropName) })
+                      .children(
+                        layer.image === null
+                          ? "Choose an image or drop one here"
+                          : layer.image.name,
+                      ),
+                  ),
+                layer.image === null
+                  ? null
+                  : Button(h, { size: "sm", emphasis: "ghost" })
+                      .on("click", ShaderPageMessage.RemovedImage())
+                      .children("Remove"),
+              ),
+            ),
+            h.section.attrs({ ...sx(styles.section) }).children(
+              h.h2.attrs({ ...sx(styles.sectionTitle) }).children("Motion"),
+              h.div.attrs({ ...sx(styles.toggleRow) }).children(
+                Toggle(h, { pressed: layer.animate })
+                  .on("click", ShaderPageMessage.ToggledAnimation())
+                  .children(layer.animate ? "Animation on" : "Animation off"),
+              ),
+              params.some((spec) => spec.key === "speed") ? paramSlider(PARAMS.speed) : null,
+            ),
+            h.section
+              .attrs({ ...sx(styles.section) })
               .children(
-                PRESET_CHOICES.map((choice) =>
-                  h.option.attrs({ value: choice.id }).children(choice.label),
-                ),
+                h.h2.attrs({ ...sx(styles.sectionTitle) }).children("Controls"),
+                ...effectParams.map(paramSlider),
+              ),
+            h.section
+              .attrs({ ...sx(styles.section) })
+              .children(
+                h.h2.attrs({ ...sx(styles.sectionTitle) }).children("Geometry"),
+                ...GEOMETRY_PARAMS.map(paramSlider),
+              ),
+            h.section
+              .attrs({ ...sx(styles.section) })
+              .children(
+                h.h2.attrs({ ...sx(styles.sectionTitle) }).children("Color"),
+                ...COLOR_PARAMS.map(paramSlider),
+              ),
+            layer.preset === "custom"
+              ? h.section.attrs({ ...sx(styles.section) }).children(
+                  h.h2.attrs({ ...sx(styles.sectionTitle) }).children("Shader"),
+                  h.textarea
+                    .attrs({
+                      spellcheck: "false",
+                      "aria-label": "Fragment shader source",
+                      ...sx(styles.editor),
+                    })
+                    .value(layer.draftSource)
+                    .on("input", ({ value }) => ShaderPageMessage.EditedSource({ source: value })),
+                  h.div
+                    .attrs({ ...sx(styles.toggleRow) })
+                    .children(
+                      Button(h, { size: "sm", tone: "primary" })
+                        .on("click", ShaderPageMessage.AppliedSource())
+                        .children("Apply"),
+                      h.p
+                        .attrs({ ...sx(styles.hint) })
+                        .children("Edit the fragment shader, then apply to recompile."),
+                    ),
+                  h.p
+                    .attrs({ ...sx(styles.hint) })
+                    .children("Reset returns to the starting shader."),
+                )
+              : null,
+            h.div
+              .attrs({ ...sx(styles.actions) })
+              .children(
+                Button(h, { emphasis: "ghost" })
+                  .on("click", ShaderPageMessage.Reset())
+                  .children("Reset"),
+                Button(h, { tone: "primary" })
+                  .on("click", ShaderPageMessage.ClickedSavePng())
+                  .children("Save PNG"),
               ),
           ),
-          h.section.attrs({ ...sx(styles.section) }).children(
-            h.h2.attrs({ ...sx(styles.sectionTitle) }).children("Image"),
-            h.div.attrs({ ...sx(styles.imageRow) }).children(
-              h.label
-                .attrs({ ...sx(styles.dropZone) })
-                .dropTarget({ accepts: ["Files"], dropEffect: "copy" })
-                .on("drop", ({ files }) => pickedFile(files, layer.id))
-                .children(
-                  h.input
-                    .attrs({
-                      type: "file",
-                      accept: "image/*",
-                      ...sx(styles.fileInput),
-                    })
-                    .value("")
-                    .on("change", ({ files }) => pickedFile(files, layer.id)),
-                  h.span
-                    .attrs({ ...sx(styles.dropName) })
-                    .children(
-                      layer.image === null ? "Choose an image or drop one here" : layer.image.name,
-                    ),
-                ),
-              layer.image === null
-                ? null
-                : Button(h, { size: "sm", emphasis: "ghost" })
-                    .on("click", ShaderPageMessage.RemovedImage())
-                    .children("Remove"),
-            ),
-          ),
-          h.section.attrs({ ...sx(styles.section) }).children(
-            h.h2.attrs({ ...sx(styles.sectionTitle) }).children("Motion"),
-            h.div.attrs({ ...sx(styles.toggleRow) }).children(
-              Toggle(h, { pressed: layer.animate })
-                .on("click", ShaderPageMessage.ToggledAnimation())
-                .children(layer.animate ? "Animation on" : "Animation off"),
-            ),
-            params.some((spec) => spec.key === "speed") ? paramSlider(PARAMS.speed) : null,
-          ),
-          h.section
-            .attrs({ ...sx(styles.section) })
-            .children(
-              h.h2.attrs({ ...sx(styles.sectionTitle) }).children("Controls"),
-              ...effectParams.map(paramSlider),
-            ),
-          h.section
-            .attrs({ ...sx(styles.section) })
-            .children(
-              h.h2.attrs({ ...sx(styles.sectionTitle) }).children("Geometry"),
-              ...GEOMETRY_PARAMS.map(paramSlider),
-            ),
-          h.section
-            .attrs({ ...sx(styles.section) })
-            .children(
-              h.h2.attrs({ ...sx(styles.sectionTitle) }).children("Color"),
-              ...COLOR_PARAMS.map(paramSlider),
-            ),
-          layer.preset === "custom"
-            ? h.section.attrs({ ...sx(styles.section) }).children(
-                h.h2.attrs({ ...sx(styles.sectionTitle) }).children("Shader"),
-                h.textarea
-                  .attrs({
-                    spellcheck: "false",
-                    "aria-label": "Fragment shader source",
-                    ...sx(styles.editor),
-                  })
-                  .value(layer.draftSource)
-                  .on("input", ({ value }) => ShaderPageMessage.EditedSource({ source: value })),
-                h.div
-                  .attrs({ ...sx(styles.toggleRow) })
-                  .children(
-                    Button(h, { size: "sm", tone: "primary" })
-                      .on("click", ShaderPageMessage.AppliedSource())
-                      .children("Apply"),
-                    h.p
-                      .attrs({ ...sx(styles.hint) })
-                      .children("Edit the fragment shader, then apply to recompile."),
-                  ),
-                h.p.attrs({ ...sx(styles.hint) }).children("Reset returns to the starting shader."),
-              )
-            : null,
-          h.div
-            .attrs({ ...sx(styles.actions) })
-            .children(
-              Button(h, { emphasis: "ghost" })
-                .on("click", ShaderPageMessage.Reset())
-                .children("Reset"),
-              Button(h, { tone: "primary" })
-                .on("click", ShaderPageMessage.ClickedSavePng())
-                .children("Save PNG"),
-            ),
         ),
-      ),
-    );
+      );
   },
 });
