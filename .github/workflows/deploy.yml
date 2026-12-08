@@ -17,6 +17,7 @@ on:
           - dev
 permissions:
   contents: read
+  id-token: write
 concurrency:
   group: deploy-${{ github.event_name == 'push' && 'staging' || inputs.stage }}
   cancel-in-progress: true
@@ -35,6 +36,8 @@ jobs:
       INFISICAL_CLIENT_SECRET: ${{ secrets.INFISICAL_CLIENT_SECRET }}
       INFISICAL_PROJECT_ID: ${{ secrets.INFISICAL_PROJECT_ID }}
       INFISICAL_ENVIRONMENT: ${{ secrets.INFISICAL_ENVIRONMENT }}
+      INFISICAL_IDENTITY_ID: ${{ secrets.INFISICAL_IDENTITY_ID }}
+      INFISICAL_OIDC_AUDIENCE: ${{ secrets.INFISICAL_OIDC_AUDIENCE }}
       INFISICAL_SITE_URL: ${{ secrets.INFISICAL_SITE_URL }}
       AXIOM_TOKEN: ${{ secrets.AXIOM_TOKEN }}
       ALCHEMY_ENV_FILE: /dev/null

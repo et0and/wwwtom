@@ -3,7 +3,7 @@ import { adopt } from "alchemy/AdoptPolicy";
 import * as Axiom from "@alchemy.run/axiom";
 import * as Cloudflare from "@alchemy.run/cloudflare";
 import { retain } from "alchemy/RemovalPolicy";
-import { Effect, Layer } from "effect";
+import { Effect, Layer, Redacted } from "effect";
 import { ConfigError } from "effect/Config";
 import { SourceError } from "effect/ConfigProvider";
 import { Stack } from "alchemy/Stack";
@@ -128,13 +128,13 @@ export const axiomResources = Effect.gen(function* () {
  * production TOM_SECRETS secret. The Store itself is already never deleted by
  * its provider.
  */
-export const tomSecrets = (bundle: SecretBundle) =>
+export const tomSecrets = (source: SecretBundle | Redacted.Redacted<string>) =>
   Effect.gen(function* () {
     const store = yield* secretsStore;
 
     return yield* Cloudflare.SecretsStore.Secret("TOM_SECRETS", {
       store,
-      value: bundle.json,
+      value: Redacted.isRedacted(source) ? source : source.json,
       comment: "wwwtom secret bundle as a JSON object",
     }).pipe(retain());
   }).pipe(

@@ -30,7 +30,7 @@ export const previewSweep = workflow("preview-sweep", {
     schedule: [{ cron: "41 3 * * *" }],
     workflow_dispatch: null,
   },
-  permissions: { contents: "read", "pull-requests": "read" },
+  permissions: { contents: "read", "pull-requests": "read", "id-token": "write" },
   concurrency: { group: "preview-sweep", "cancel-in-progress": false },
   env: nodeHeapEnv(),
   jobs: {
@@ -44,6 +44,8 @@ export const previewSweep = workflow("preview-sweep", {
         INFISICAL_CLIENT_SECRET: secret("INFISICAL_CLIENT_SECRET"),
         INFISICAL_PROJECT_ID: secret("INFISICAL_PROJECT_ID"),
         INFISICAL_ENVIRONMENT: secret("INFISICAL_ENVIRONMENT"),
+        INFISICAL_IDENTITY_ID: secret("INFISICAL_IDENTITY_ID"),
+        INFISICAL_OIDC_AUDIENCE: secret("INFISICAL_OIDC_AUDIENCE"),
         INFISICAL_SITE_URL: secret("INFISICAL_SITE_URL"),
         AXIOM_TOKEN: secret("AXIOM_TOKEN"),
         ALCHEMY_ENV_FILE: "/dev/null",

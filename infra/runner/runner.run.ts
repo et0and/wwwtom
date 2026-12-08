@@ -1,23 +1,22 @@
 import * as Cloudflare from "@alchemy.run/cloudflare";
 import { ALCHEMY_DEV } from "alchemy";
-import { Effect, Layer } from "effect";
+import { Effect } from "effect";
 import { ConfigError } from "effect/Config";
 import { SourceError } from "effect/ConfigProvider";
 import { Stack } from "alchemy/Stack";
 import { Stage } from "alchemy/Stage";
 import { stageHost, tomSecrets } from "../shared.run.ts";
-import { tomSecretBundle, parseSecretBundle } from "../secrets/tom-secrets.ts";
-import * as Infisical from "../secrets/infisical.ts";
+import { resolveTomSecrets } from "../secrets/tom-secrets.ts";
 
 export const runner = Effect.gen(function* () {
   const stage = yield* Stage;
   const isAlchemyDev = yield* ALCHEMY_DEV;
 
-  const bundle = yield* tomSecretBundle;
+  const source = yield* resolveTomSecrets;
   // Secrets Store bindings are not supported in local workerd mode, so under
   // `alchemy dev` the Infisical bundle is split into plain vars instead.
-  const devSecrets = isAlchemyDev ? yield* parseSecretBundle(bundle) : {};
-  const sharedSecrets = isAlchemyDev ? undefined : yield* tomSecrets(bundle);
+  const devSecrets = isAlchemyDev ? source.secrets : {};
+  const sharedSecrets = isAlchemyDev ? undefined : yield* tomSecrets(source.json);
 
   // The Axiom ingest token is minted by the shared stack (production only);
   // reference it there instead of re-registering, which would fight over
@@ -68,7 +67,7 @@ export const runner = Effect.gen(function* () {
 export default Stack(
   "wwwtom-runner",
   {
-    providers: Layer.mergeAll(Cloudflare.providers(), Infisical.providers()),
+    providers: Cloudflare.providers(),
     state: Cloudflare.state(),
   },
   Effect.gen(function* () {

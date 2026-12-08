@@ -1,6 +1,6 @@
 import * as Cloudflare from "@alchemy.run/cloudflare";
 import { ALCHEMY_DEV } from "alchemy";
-import { Effect, Layer } from "effect";
+import { Effect } from "effect";
 import { ConfigError } from "effect/Config";
 import { SourceError } from "effect/ConfigProvider";
 import { Stack } from "alchemy/Stack";
@@ -14,8 +14,7 @@ import {
   tomSecrets,
   workerObservability,
 } from "../shared.run.ts";
-import { tomSecretBundle, parseSecretBundle } from "../secrets/tom-secrets.ts";
-import * as Infisical from "../secrets/infisical.ts";
+import { resolveTomSecrets } from "../secrets/tom-secrets.ts";
 import { frameKv } from "../kv/frame.kv.ts";
 import { webHyperdrive } from "../hyperdrive/web.hyperdrive.ts";
 import { tomQueue } from "../queues/tom.queue.ts";
@@ -65,9 +64,9 @@ export const adapter = Effect.gen(function* () {
   // The Infisical bundle, for the dev split below. Secrets Store bindings are
   // not supported in local workerd mode, so under `alchemy dev` the bundle is
   // split into plain vars instead.
-  const bundle = yield* tomSecretBundle;
-  const deployBundle = yield* parseSecretBundle(bundle);
-  const sharedSecrets = isAlchemyDev ? undefined : yield* tomSecrets(bundle);
+  const source = yield* resolveTomSecrets;
+  const deployBundle = source.secrets;
+  const sharedSecrets = isAlchemyDev ? undefined : yield* tomSecrets(source.json);
 
   // Per-tenant isolation for the dev split: neither adapter mints sessions,
   // runs OAuth flows, or calls OpenCode Go, so both drop those provider keys
@@ -200,7 +199,7 @@ export const adapter = Effect.gen(function* () {
 export default Stack(
   "wwwtom-adapter",
   {
-    providers: Layer.mergeAll(Cloudflare.providers(), Infisical.providers()),
+    providers: Cloudflare.providers(),
     state: Cloudflare.state(),
   },
   Effect.gen(function* () {

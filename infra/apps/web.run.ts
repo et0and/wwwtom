@@ -1,6 +1,8 @@
 import * as Cloudflare from "@alchemy.run/cloudflare";
 import { ALCHEMY_DEV } from "alchemy";
-import { Effect, Layer } from "effect";
+import { Effect } from "effect";
+import { ConfigError } from "effect/Config";
+import { SourceError } from "effect/ConfigProvider";
 import { Stack } from "alchemy/Stack";
 import { Stage } from "alchemy/Stage";
 import {
@@ -10,8 +12,7 @@ import {
   tomSecrets,
   workerObservability,
 } from "../shared.run.ts";
-import { tomSecretBundle } from "../secrets/tom-secrets.ts";
-import * as Infisical from "../secrets/infisical.ts";
+import { resolveTomSecrets } from "../secrets/tom-secrets.ts";
 
 const rootDir = `${import.meta.dirname}/../../apps/web`;
 
@@ -20,8 +21,8 @@ export const web = Effect.gen(function* () {
   const isAlchemyDev = yield* ALCHEMY_DEV;
   const adapterHost = stageHost(stage, "adapter");
   const appVersion = yield* releaseVersion();
-  const bundle = yield* tomSecretBundle;
-  const secrets = yield* tomSecrets(bundle);
+  const source = yield* resolveTomSecrets;
+  const secrets = yield* tomSecrets(source.json);
 
   // The Axiom ingest token is minted by the shared stack (production only);
   // reference it there instead of re-registering, which would fight over
@@ -61,7 +62,7 @@ export const web = Effect.gen(function* () {
 export default Stack(
   "wwwtom-web",
   {
-    providers: Layer.mergeAll(Cloudflare.providers(), Infisical.providers()),
+    providers: Cloudflare.providers(),
     state: Cloudflare.state(),
   },
   Effect.gen(function* () {
@@ -70,5 +71,9 @@ export default Stack(
     return {
       url: app.url,
     };
-  }),
+  }).pipe(
+    Effect.mapError(
+      (error) => new ConfigError(new SourceError({ message: error.message, cause: error })),
+    ),
+  ),
 );

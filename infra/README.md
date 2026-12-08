@@ -200,16 +200,12 @@ The deploy-time `TOM_SECRETS` bundle is read from Infisical by the repo-local
 Cloudflare Secrets Store still exposes the resulting JSON to Workers as
 `TOM_SECRETS`, but no deploy reads `TOM_SECRETS` from the environment any more.
 
-Create the Infisical project and a machine identity with **Universal Auth** and
-read access to it, then set these variables wherever the deploy runs. Add them
-as **repository** secrets under Settings → Secrets and variables → Actions.
-The preview workflow declares no `environment`, and the deploy workflow's
-environment secrets inherit repository secrets, so one set covers every stage.
-`infra/.dev.vars` holds the same values locally.
+Create the Infisical project and a machine identity with read access to it.
+Add the values below as **repository** secrets under Settings → Secrets and
+variables → Actions. The preview workflow declares no `environment`, and the
+deploy workflow's environment secrets inherit repository secrets, so one set
+covers every stage. `infra/.dev.vars` holds the same values locally.
 
-- `INFISICAL_CLIENT_ID` / `INFISICAL_CLIENT_SECRET` — Universal Auth client
-  credentials. They are held redacted and never appear in resource props or
-  state.
 - `INFISICAL_PROJECT_ID` — the project that holds the bundle.
 - `INFISICAL_ENVIRONMENT` — the environment slug to read. It must hold the same
   value in every GitHub environment: the bundle is account-level and shared
@@ -217,6 +213,31 @@ environment secrets inherit repository secrets, so one set covers every stage.
 - `INFISICAL_SITE_URL` (default `https://app.infisical.com`) — API origin for
   self-hosted Infisical.
 - `INFISICAL_SECRET_PATH` (default `/`) — folder inside the environment.
+
+**CI auth (GitHub OIDC).** Preferred in Actions, because no Infisical
+credential is stored in GitHub. Add an **OIDC Auth** method to the machine
+identity with discovery URL and issuer
+`https://token.actions.githubusercontent.com`, subject
+`repo:et0and/wwwtom:*`, and audience `https://github.com/et0and`. Then set:
+
+- `INFISICAL_IDENTITY_ID` — the machine identity ID. It is not a secret.
+- `INFISICAL_OIDC_AUDIENCE` — the same audience configured above.
+
+The workflows already request the token with `permissions: id-token: write`.
+When `INFISICAL_IDENTITY_ID` and the `ACTIONS_ID_TOKEN_REQUEST_*` variables
+exist, the provider logs in with OIDC and ignores any client pair.
+
+**Local auth (Universal Auth).** A developer machine has no GitHub OIDC token,
+so `infra/.dev.vars` keeps Universal Auth:
+
+- `INFISICAL_CLIENT_ID` / `INFISICAL_CLIENT_SECRET` — Universal Auth client
+  credentials. They are held redacted and never appear in resource props or
+  state.
+
+Keep the Universal Auth method on the identity for local deploys. After OIDC
+works in CI, delete the client ID and secret from the repository secrets, not
+from the identity. To roll back an OIDC cutover, unset
+`INFISICAL_IDENTITY_ID` and the provider falls back to Universal Auth.
 
 The bundle is the same flat JSON object it has always been:
 

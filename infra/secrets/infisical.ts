@@ -1,7 +1,7 @@
 import { isResolved } from "alchemy/Diff";
 import * as Provider from "alchemy/Provider";
 import { Resource } from "alchemy/Resource";
-import { Config, Effect, Layer, Redacted, Schema } from "effect";
+import { Config, Effect, Layer, Option, Redacted, Schema } from "effect";
 import { Digest } from "effect/crypto";
 import type { Digest as DigestService } from "effect/crypto/Digest";
 import {
@@ -25,10 +25,8 @@ import { InfrastructureConfigError, InfisicalRequestError } from "@tom/types/err
  */
 const LoginResponseSchema = Schema.Struct({ accessToken: Schema.String });
 
-/** Credentials and defaults read once, at provider construction. */
+/** Where the bundle lives. Credentials are resolved separately. */
 export type InfisicalSettings = {
-  readonly clientId: Redacted.Redacted<string>;
-  readonly clientSecret: Redacted.Redacted<string>;
   readonly projectId: string;
   readonly environment: string;
   readonly secretPath: string;
@@ -36,21 +34,67 @@ export type InfisicalSettings = {
 };
 
 /**
- * Deploy-time Infisical configuration. Credentials come from the environment
- * and never appear in resource props or state; `tom-secrets.ts` reuses this
- * same effect to derive the bundle props.
+ * How the deploy authenticates as the machine identity. GitHub Actions
+ * provides the OIDC request pair; a developer machine does not, so it keeps
+ * Universal Auth even when `INFISICAL_IDENTITY_ID` sits in `.dev.vars`.
+ */
+export type InfisicalAuth =
+  | {
+      readonly type: "github-oidc";
+      readonly identityId: string;
+      readonly audience: string;
+      readonly requestUrl: string;
+      readonly requestToken: Redacted.Redacted<string>;
+    }
+  | {
+      readonly type: "universal-auth";
+      readonly clientId: Redacted.Redacted<string>;
+      readonly clientSecret: Redacted.Redacted<string>;
+    };
+
+/**
+ * Deploy-time location configuration. It never holds credentials, so a
+ * resource prop or state row can show where the bundle came from without
+ * exposing how to read it.
  */
 export const infisicalSettings: Effect.Effect<InfisicalSettings, Config.ConfigError> = Effect.gen(
   function* () {
     return {
-      clientId: yield* Config.Redacted("INFISICAL_CLIENT_ID"),
-      clientSecret: yield* Config.Redacted("INFISICAL_CLIENT_SECRET"),
       projectId: yield* Config.String("INFISICAL_PROJECT_ID"),
       environment: yield* Config.String("INFISICAL_ENVIRONMENT"),
       secretPath: yield* Config.String("INFISICAL_SECRET_PATH").pipe(Config.withDefault("/")),
       siteUrl: yield* Config.String("INFISICAL_SITE_URL").pipe(
         Config.withDefault("https://app.infisical.com"),
       ),
+    };
+  },
+);
+
+/**
+ * Pick the auth method. The GitHub OIDC request variables exist only inside
+ * Actions, and `INFISICAL_IDENTITY_ID` selects OIDC when they do. Otherwise
+ * fall back to the Universal Auth client pair.
+ */
+export const resolveInfisicalAuth: Effect.Effect<InfisicalAuth, Config.ConfigError> = Effect.gen(
+  function* () {
+    const identityId = yield* Config.option(Config.String("INFISICAL_IDENTITY_ID"));
+    const requestUrl = yield* Config.option(Config.String("ACTIONS_ID_TOKEN_REQUEST_URL"));
+    const requestToken = yield* Config.option(Config.Redacted("ACTIONS_ID_TOKEN_REQUEST_TOKEN"));
+
+    if (Option.isSome(identityId) && Option.isSome(requestUrl) && Option.isSome(requestToken)) {
+      return {
+        type: "github-oidc",
+        identityId: identityId.value,
+        audience: yield* Config.String("INFISICAL_OIDC_AUDIENCE"),
+        requestUrl: requestUrl.value,
+        requestToken: requestToken.value,
+      };
+    }
+
+    return {
+      type: "universal-auth",
+      clientId: yield* Config.Redacted("INFISICAL_CLIENT_ID"),
+      clientSecret: yield* Config.Redacted("INFISICAL_CLIENT_SECRET"),
     };
   },
 );
@@ -126,8 +170,34 @@ const ensureOk = (
         ),
       );
 
+/** GitHub's OIDC endpoint returns the signed identity token as `value`. */
+const GitHubOidcTokenSchema = Schema.Struct({ value: Schema.String });
+
+const requestGitHubIdentityToken = (
+  auth: Extract<InfisicalAuth, { type: "github-oidc" }>,
+): Effect.Effect<
+  string,
+  InfisicalRequestError | Schema.SchemaError | HttpClientError.HttpClientError,
+  HttpClient.HttpClient
+> =>
+  Effect.gen(function* () {
+    const client = yield* HttpClient.HttpClient;
+    const url = new URL(auth.requestUrl);
+    url.searchParams.set("audience", auth.audience);
+    const request = HttpClientRequest.get(url, {
+      headers: Headers.fromInput({
+        Accept: "application/json",
+        Authorization: `Bearer ${Redacted.value(auth.requestToken)}`,
+      }),
+    });
+    const response = yield* client.execute(request).pipe(Effect.mapError(toRequestError));
+    const ok = yield* ensureOk(response);
+    const decoded = yield* HttpClientResponse.schemaBodyJson(GitHubOidcTokenSchema)(ok);
+    return decoded.value;
+  });
+
 const login = (
-  settings: InfisicalSettings,
+  auth: InfisicalAuth,
   siteUrl: string,
 ): Effect.Effect<
   string,
@@ -136,10 +206,14 @@ const login = (
 > =>
   Effect.gen(function* () {
     const client = yield* HttpClient.HttpClient;
-    const body = yield* HttpBody.json({
-      clientId: Redacted.value(settings.clientId),
-      clientSecret: Redacted.value(settings.clientSecret),
-    }).pipe(
+    const credentials =
+      auth.type === "github-oidc"
+        ? { identityId: auth.identityId, jwt: yield* requestGitHubIdentityToken(auth) }
+        : {
+            clientId: Redacted.value(auth.clientId),
+            clientSecret: Redacted.value(auth.clientSecret),
+          };
+    const body = yield* HttpBody.json(credentials).pipe(
       Effect.mapError(
         (cause) =>
           new InfisicalRequestError({
@@ -149,7 +223,8 @@ const login = (
           }),
       ),
     );
-    const request = HttpClientRequest.post(`${siteUrl}/api/v1/auth/universal-auth/login`, {
+    const path = auth.type === "github-oidc" ? "oidc-auth" : "universal-auth";
+    const request = HttpClientRequest.post(`${siteUrl}/api/v1/auth/${path}/login`, {
       headers: Headers.fromInput({ Accept: "application/json" }),
       body,
     });
@@ -232,6 +307,7 @@ const toSortedJson = (record: Record<string, string>): string => {
 const buildAttributes = (
   settings: InfisicalSettings,
   props: SecretBundleProps,
+  auth: InfisicalAuth,
 ): Effect.Effect<
   SecretBundleAttributes,
   | InfisicalRequestError
@@ -242,7 +318,7 @@ const buildAttributes = (
 > =>
   Effect.gen(function* () {
     const siteUrl = stripTrailingSlash(props.siteUrl ?? settings.siteUrl);
-    const accessToken = yield* login(settings, siteUrl);
+    const accessToken = yield* login(auth, siteUrl);
     const response = yield* listSecrets(settings, props, siteUrl, accessToken);
     const record = yield* toRecord(response.secrets);
     const json = toSortedJson(record);
@@ -259,12 +335,36 @@ const buildAttributes = (
     };
   });
 
+/**
+ * Read the bundle outside the provider lifecycle, for deploy-time props that
+ * need concrete values before apply (worker env splits, Hyperdrive origin).
+ * It shares the same login and list path as reconcile and provides its own
+ * HTTP and digest services so a stack can call it during planning.
+ */
+export const fetchSecretBundle = (
+  settings: InfisicalSettings,
+  props: SecretBundleProps,
+): Effect.Effect<
+  SecretBundleAttributes,
+  | InfisicalRequestError
+  | InfrastructureConfigError
+  | Schema.SchemaError
+  | HttpClientError.HttpClientError
+  | Config.ConfigError,
+  HttpClient.HttpClient | DigestService
+> =>
+  Effect.gen(function* () {
+    const auth = yield* resolveInfisicalAuth;
+    return yield* buildAttributes(settings, props, auth);
+  });
+
 export const SecretBundleProvider = () =>
   Provider.effect(
     SecretBundle,
     Effect.gen(function* () {
       // Missing credentials fail the deploy before any resource is planned.
       const settings = yield* infisicalSettings.pipe(Effect.orDie);
+      const auth = yield* resolveInfisicalAuth.pipe(Effect.orDie);
 
       return {
         // Props only say where to read. Contents change without them, so a
@@ -276,7 +376,7 @@ export const SecretBundleProvider = () =>
         // across an update: a changed environment or path must expose fresh
         // downstream values, not the previous bundle.
         reconcile: Effect.fn(function* ({ news, output }) {
-          const next = yield* buildAttributes(settings, news);
+          const next = yield* buildAttributes(settings, news, auth);
           // Idempotent on both identity and contents: an unchanged source
           // reuses the stored output, so a deploy that only re-reads
           // Infisical writes no state change. A changed project, environment
@@ -300,7 +400,7 @@ export const SecretBundleProvider = () =>
           // No ownership tags exist on the Infisical side: only a resource
           // this stack already owns is re-read, and only to surface drift.
           if (output === undefined) return undefined;
-          return yield* buildAttributes(settings, olds);
+          return yield* buildAttributes(settings, olds, auth);
         }),
         delete: () => Effect.void,
       };

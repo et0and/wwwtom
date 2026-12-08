@@ -5,8 +5,13 @@ import { ConfigProvider, Context, Effect, Exit, Layer, Redacted } from "effect";
 import { Digest } from "effect/crypto";
 import { FetchHttpClient } from "effect/http";
 import { InfrastructureConfigError, InfisicalRequestError } from "@tom/types/errors";
-import { Providers, providers } from "../infisical.ts";
-import type { SecretBundle, SecretBundleAttributes, SecretBundleProps } from "../infisical.ts";
+import { fetchSecretBundle, Providers, providers } from "../infisical.ts";
+import type {
+  InfisicalSettings,
+  SecretBundle,
+  SecretBundleAttributes,
+  SecretBundleProps,
+} from "../infisical.ts";
 import { parseTomSecrets } from "../tom-secrets.ts";
 
 const settings = {
@@ -17,6 +22,28 @@ const settings = {
 } as const;
 
 const configProvider = ConfigProvider.fromUnknown(settings);
+
+const oidcSettings = {
+  INFISICAL_PROJECT_ID: "project-id",
+  INFISICAL_ENVIRONMENT: "prod",
+  INFISICAL_IDENTITY_ID: "identity-id",
+  INFISICAL_OIDC_AUDIENCE: "https://github.com/et0and",
+  ACTIONS_ID_TOKEN_REQUEST_URL:
+    "https://pipelines.actions.githubusercontent.com/oidc?api-version=2.0",
+  ACTIONS_ID_TOKEN_REQUEST_TOKEN: "request-token",
+  // Present to prove OIDC wins when the Actions pair exists.
+  INFISICAL_CLIENT_ID: "client-id",
+  INFISICAL_CLIENT_SECRET: "client-secret",
+} as const;
+
+const oidcConfigProvider = ConfigProvider.fromUnknown(oidcSettings);
+
+const location: InfisicalSettings = {
+  projectId: "project-id",
+  environment: "prod",
+  secretPath: "/",
+  siteUrl: "https://app.infisical.com",
+};
 
 const props: SecretBundleProps = {
   projectId: "project-id",
@@ -36,7 +63,8 @@ type JsonBody =
         readonly secretValue?: string;
       }>;
     }
-  | { readonly message: string };
+  | { readonly message: string }
+  | { readonly value: string };
 
 const jsonResponse = (body: JsonBody, status = 200): Response =>
   new Response(JSON.stringify(body), {
@@ -81,6 +109,16 @@ const stubSecrets = (secrets: ReadonlyArray<ListSecret>): void => {
   );
 };
 
+const stubOidcSecrets = (secrets: ReadonlyArray<ListSecret>): void => {
+  stubFetch((url) => {
+    if (url.startsWith("https://pipelines.actions.githubusercontent.com/oidc")) {
+      return jsonResponse({ value: "github-jwt" });
+    }
+    if (url.endsWith("/api/v1/auth/oidc-auth/login")) return loginResponse();
+    return listResponse(secrets);
+  });
+};
+
 const reconcile = (
   service: Provider.ProviderService<SecretBundle>,
   output: SecretBundleAttributes | undefined,
@@ -114,6 +152,7 @@ const diff = (service: Provider.ProviderService<SecretBundle>, news: SecretBundl
 
 const runWithProvider = <A, E>(
   program: (service: Provider.ProviderService<SecretBundle>) => Effect.Effect<A, E>,
+  config = configProvider,
 ) =>
   Effect.scoped(
     Effect.gen(function* () {
@@ -129,7 +168,7 @@ const runWithProvider = <A, E>(
       if (service === undefined) return yield* Effect.die("Infisical provider missing");
       return yield* Effect.provideContext(program(service), context);
     }),
-  ).pipe(Effect.provideService(ConfigProvider.ConfigProvider, configProvider));
+  ).pipe(Effect.provideService(ConfigProvider.ConfigProvider, config));
 
 afterEach(() => {
   fetchState.active = originalFetch;
@@ -257,6 +296,46 @@ describe("Infisical.SecretBundle reconcile", () => {
     );
 
     expect(Exit.isFailure(exit)).toBe(true);
+  });
+});
+
+describe("GitHub OIDC", () => {
+  it("uses the Actions identity token when one is available", async () => {
+    stubOidcSecrets([{ secretKey: "ALPHA", secretValue: "1" }]);
+
+    const attributes = await Effect.runPromise(
+      runWithProvider((service) => reconcile(service, undefined), oidcConfigProvider),
+    );
+
+    expect(Redacted.value(attributes.json)).toBe('{"ALPHA":"1"}');
+    expect(fetchState.requestedUrls[0]).toContain("audience=https%3A%2F%2Fgithub.com%2Fet0and");
+    expect(fetchState.requestedUrls[1]).toBe(
+      "https://app.infisical.com/api/v1/auth/oidc-auth/login",
+    );
+    expect(fetchState.requestedUrls.some((url) => url.includes("universal-auth/login"))).toBe(
+      false,
+    );
+  });
+});
+
+describe("fetchSecretBundle", () => {
+  it("reads without an Alchemy RuntimeContext", async () => {
+    stubSecrets([{ secretKey: "ALPHA", secretValue: "1" }]);
+
+    const attributes = await Effect.runPromise(
+      fetchSecretBundle(location, props).pipe(
+        Effect.provide(
+          Layer.mergeAll(
+            FetchHttpClient.layer.pipe(Layer.provideMerge(fetchLayer)),
+            Digest.layerWebCrypto,
+          ),
+        ),
+        Effect.provideService(ConfigProvider.ConfigProvider, configProvider),
+      ),
+    );
+
+    expect(Redacted.value(attributes.json)).toBe('{"ALPHA":"1"}');
+    expect(attributes.secretCount).toBe(1);
   });
 });
 

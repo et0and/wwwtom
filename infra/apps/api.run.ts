@@ -1,6 +1,6 @@
 import * as Cloudflare from "@alchemy.run/cloudflare";
 import { ALCHEMY_DEV } from "alchemy";
-import { Effect, Layer } from "effect";
+import { Effect } from "effect";
 import { ConfigError } from "effect/Config";
 import { SourceError } from "effect/ConfigProvider";
 import { Stack } from "alchemy/Stack";
@@ -15,8 +15,7 @@ import {
   tomSecrets,
   workerObservability,
 } from "../shared.run.ts";
-import { tomSecretBundle, parseSecretBundle } from "../secrets/tom-secrets.ts";
-import * as Infisical from "../secrets/infisical.ts";
+import { resolveTomSecrets } from "../secrets/tom-secrets.ts";
 import { tomQueue, tomQueueDlq } from "../queues/tom.queue.ts";
 import { cmsD1 } from "../cms/cms.storage.ts";
 import { sophieD1, sophieMediaBucket } from "../cms/sophie.storage.ts";
@@ -34,7 +33,7 @@ const stageWebUrl = (
 export const api = Effect.gen(function* () {
   const stage = yield* Stage;
   const isAlchemyDev = yield* ALCHEMY_DEV;
-  const bundle = yield* tomSecretBundle;
+  const source = yield* resolveTomSecrets;
   const {
     tomDevSecrets,
     sophieDevSecrets,
@@ -42,8 +41,8 @@ export const api = Effect.gen(function* () {
     sophieAdminEmails,
     sophieGoogleClientId,
     sophieGoogleClientSecret,
-  } = yield* resolveDeploySecrets(isAlchemyDev, yield* parseSecretBundle(bundle));
-  const sharedSecrets = isAlchemyDev ? undefined : yield* tomSecrets(bundle);
+  } = yield* resolveDeploySecrets(isAlchemyDev, source.secrets);
+  const sharedSecrets = isAlchemyDev ? undefined : yield* tomSecrets(source.json);
 
   // The Axiom ingest token is minted by the shared stack (production only);
   // reference it there instead of re-registering, which would fight over
@@ -177,7 +176,7 @@ export const api = Effect.gen(function* () {
 export default Stack(
   "wwwtom-api",
   {
-    providers: Layer.mergeAll(Cloudflare.providers(), Infisical.providers()),
+    providers: Cloudflare.providers(),
     state: Cloudflare.state(),
   },
   Effect.gen(function* () {

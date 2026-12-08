@@ -1,7 +1,22 @@
-import { Effect, Redacted, Schema } from "effect";
+import { Effect, Layer, Redacted, Schema } from "effect";
+import { Digest } from "effect/crypto";
+import { FetchHttpClient } from "effect/http";
 import { TomSecretsSchema } from "@tom/schemas/secrets";
 import { InfrastructureConfigError } from "@tom/types/errors";
-import { infisicalSettings, SecretBundle } from "./infisical.ts";
+import {
+  fetchSecretBundle,
+  infisicalSettings,
+  SecretBundle,
+  type InfisicalSettings,
+  type SecretBundleProps,
+} from "./infisical.ts";
+
+const tomSecretProps = (settings: InfisicalSettings): SecretBundleProps => ({
+  projectId: settings.projectId,
+  environment: settings.environment,
+  secretPath: settings.secretPath,
+  siteUrl: settings.siteUrl,
+});
 
 /**
  * The account-level TOM_SECRETS bundle, read from Infisical at deploy time.
@@ -14,12 +29,7 @@ import { infisicalSettings, SecretBundle } from "./infisical.ts";
  */
 export const tomSecretBundle = Effect.gen(function* () {
   const settings = yield* infisicalSettings;
-  return yield* SecretBundle("tom-secrets", {
-    projectId: settings.projectId,
-    environment: settings.environment,
-    secretPath: settings.secretPath,
-    siteUrl: settings.siteUrl,
-  });
+  return yield* SecretBundle("tom-secrets", tomSecretProps(settings));
 });
 
 /**
@@ -41,14 +51,20 @@ export const parseTomSecrets = (
   );
 
 /**
- * Resolve the resource's `json` attribute and parse it. Alchemy attributes
- * are plan-time Outputs, so this is the one place that walks the Output
- * accessor before the value becomes a plain record.
+ * Read and parse the bundle during stack planning, for deploy-time props that
+ * cannot wait for a resource Output (worker env splits, Hyperdrive origin).
+ * This is a direct read, not the resource, so it resolves without Alchemy's
+ * `RuntimeContext`. The resource still owns the Cloudflare-side lifecycle.
  */
-export const parseSecretBundle = (
-  bundle: SecretBundle,
-): Effect.Effect<Record<string, string>, InfrastructureConfigError> =>
-  Effect.gen(function* () {
-    const json = yield* bundle.json;
-    return yield* parseTomSecrets(yield* json);
-  });
+export const resolveTomSecrets = Effect.gen(function* () {
+  const settings = yield* infisicalSettings;
+  return yield* fetchSecretBundle(settings, tomSecretProps(settings)).pipe(
+    Effect.provide(Layer.mergeAll(FetchHttpClient.layer, Digest.layerWebCrypto)),
+    Effect.flatMap((attributes) =>
+      Effect.map(parseTomSecrets(attributes.json), (secrets) => ({
+        json: attributes.json,
+        secrets,
+      })),
+    ),
+  );
+});

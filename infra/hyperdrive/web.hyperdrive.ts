@@ -3,7 +3,7 @@ import { Effect, Option, Redacted, Schema } from "effect";
 import { PortNumber } from "@tom/schemas/env";
 import { InfrastructureConfigError } from "@tom/types/errors";
 import { Stage } from "alchemy/Stage";
-import { tomSecretBundle, parseSecretBundle } from "../secrets/tom-secrets.ts";
+import { resolveTomSecrets } from "../secrets/tom-secrets.ts";
 
 /** Database schemes Hyperdrive can front. */
 const DatabaseScheme = Schema.Literals(["postgres", "postgresql", "mysql"]);
@@ -66,8 +66,7 @@ export const hyperdriveName = (stage: string): string =>
  */
 export const webHyperdrive = Effect.gen(function* () {
   const stage = yield* Stage;
-  const bundle = yield* tomSecretBundle;
-  const secrets = yield* parseSecretBundle(bundle);
+  const secrets = (yield* resolveTomSecrets).secrets;
   const databaseUrl = secrets.DATABASE_URL;
   if (!databaseUrl) {
     return yield* new InfrastructureConfigError({
