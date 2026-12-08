@@ -77,9 +77,18 @@ export const infisicalSettings: Effect.Effect<InfisicalSettings, Config.ConfigEr
  */
 export const resolveInfisicalAuth: Effect.Effect<InfisicalAuth, Config.ConfigError> = Effect.gen(
   function* () {
-    const identityId = yield* Config.option(Config.String("INFISICAL_IDENTITY_ID"));
-    const requestUrl = yield* Config.option(Config.String("ACTIONS_ID_TOKEN_REQUEST_URL"));
-    const requestToken = yield* Config.option(Config.Redacted("ACTIONS_ID_TOKEN_REQUEST_TOKEN"));
+    // A GitHub secret that was never created reaches the job as an empty
+    // string. Treat it as absent so the documented Universal Auth fallback
+    // still works before the OIDC identity is configured.
+    const identityId = yield* Config.option(Config.String("INFISICAL_IDENTITY_ID")).pipe(
+      Effect.map(Option.filter((value) => value.trim() !== "")),
+    );
+    const requestUrl = yield* Config.option(Config.String("ACTIONS_ID_TOKEN_REQUEST_URL")).pipe(
+      Effect.map(Option.filter((value) => value.trim() !== "")),
+    );
+    const requestToken = yield* Config.option(
+      Config.Redacted("ACTIONS_ID_TOKEN_REQUEST_TOKEN"),
+    ).pipe(Effect.map(Option.filter((value) => Redacted.value(value).trim() !== "")));
 
     if (Option.isSome(identityId) && Option.isSome(requestUrl) && Option.isSome(requestToken)) {
       return {

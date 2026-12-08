@@ -299,6 +299,25 @@ describe("Infisical.SecretBundle reconcile", () => {
   });
 });
 
+describe("auth selection", () => {
+  it("falls back to Universal Auth when the OIDC variables are empty", async () => {
+    stubSecrets([{ secretKey: "ALPHA", secretValue: "1" }]);
+    const emptyOidc = ConfigProvider.fromUnknown({
+      ...settings,
+      INFISICAL_IDENTITY_ID: "",
+      ACTIONS_ID_TOKEN_REQUEST_URL: "",
+      ACTIONS_ID_TOKEN_REQUEST_TOKEN: "",
+    });
+
+    const attributes = await Effect.runPromise(
+      runWithProvider((service) => reconcile(service, undefined), emptyOidc),
+    );
+
+    expect(Redacted.value(attributes.json)).toBe('{"ALPHA":"1"}');
+    expect(fetchState.requestedUrls.some((url) => url.includes("universal-auth/login"))).toBe(true);
+  });
+});
+
 describe("GitHub OIDC", () => {
   it("uses the Actions identity token when one is available", async () => {
     stubOidcSecrets([{ secretKey: "ALPHA", secretValue: "1" }]);
