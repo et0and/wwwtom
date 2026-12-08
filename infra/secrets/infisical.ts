@@ -59,12 +59,18 @@ export type InfisicalAuth =
  */
 export const infisicalSettings: Effect.Effect<InfisicalSettings, Config.ConfigError> = Effect.gen(
   function* () {
+    const nonBlank = (option: Option.Option<string>) =>
+      Option.filter(option, (value) => value.trim() !== "");
     return {
       projectId: yield* Config.String("INFISICAL_PROJECT_ID"),
       environment: yield* Config.String("INFISICAL_ENVIRONMENT"),
-      secretPath: yield* Config.String("INFISICAL_SECRET_PATH").pipe(Config.withDefault("/")),
-      siteUrl: yield* Config.String("INFISICAL_SITE_URL").pipe(
-        Config.withDefault("https://app.infisical.com"),
+      secretPath: yield* Config.option(Config.String("INFISICAL_SECRET_PATH")).pipe(
+        Effect.map(nonBlank),
+        Effect.map(Option.getOrElse(() => "/")),
+      ),
+      siteUrl: yield* Config.option(Config.String("INFISICAL_SITE_URL")).pipe(
+        Effect.map(nonBlank),
+        Effect.map(Option.getOrElse(() => "https://app.infisical.com")),
       ),
     };
   },

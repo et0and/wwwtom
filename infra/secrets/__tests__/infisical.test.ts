@@ -318,6 +318,24 @@ describe("auth selection", () => {
   });
 });
 
+describe("defaults", () => {
+  it("applies the site URL and path defaults when both are blank", async () => {
+    stubSecrets([{ secretKey: "ALPHA", secretValue: "1" }]);
+    const blank = ConfigProvider.fromUnknown({
+      ...settings,
+      INFISICAL_SITE_URL: "",
+      INFISICAL_SECRET_PATH: "",
+    });
+
+    const attributes = await Effect.runPromise(
+      runWithProvider((service) => reconcile(service, undefined), blank),
+    );
+
+    expect(attributes.secretPath).toBe("/");
+    expect(fetchState.requestedUrls[1]).toContain("https://app.infisical.com/api/v4/secrets?");
+  });
+});
+
 describe("GitHub OIDC", () => {
   it("uses the Actions identity token when one is available", async () => {
     stubOidcSecrets([{ secretKey: "ALPHA", secretValue: "1" }]);
