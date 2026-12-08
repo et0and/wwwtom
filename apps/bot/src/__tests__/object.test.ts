@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { Option, Schema } from "effect";
 import { Bot } from "../object.ts";
 import type { Turn } from "../photon.ts";
+import type { BotBindings } from "../env.ts";
 import { botEnv, fakeState } from "./durable-object.ts";
 
 /** The chat-completions request: one flat `messages` array, roles plus text. */
@@ -37,10 +38,12 @@ const stubPhoton = (photonStatus = 202) => {
   const sent: string[] = [];
   const historyLengths: number[] = [];
   const models: string[] = [];
+  const photonAuth: string[] = [];
 
   vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
     const request = new Request(input, init);
-    if (request.url.startsWith("https://api.photon.codes")) {
+    if (new URL(request.url).origin === "https://api.photon.codes") {
+      photonAuth.push(request.headers.get("authorization") ?? "");
       const reply = Schema.decodeUnknownSync(Schema.fromJsonString(PhotonReply))(
         await request.text(),
       );
@@ -57,7 +60,7 @@ const stubPhoton = (photonStatus = 202) => {
     return chatReply(lastUserText(body));
   });
 
-  return { sent, historyLengths, models };
+  return { sent, historyLengths, models, photonAuth };
 };
 
 const makeTurn = (messageId: string, text: string, eventId = `evt_${messageId}`): Turn => ({
@@ -130,5 +133,34 @@ describe("Bot queue", () => {
     expect(sent).toEqual(["one"]);
     expect(queuedTurns(data)).toEqual(["turn:0"]);
     expect(alarmAt()).toBeTypeOf("number");
+  });
+
+  it("resolves the secret bundle inside the Durable Object", async () => {
+    const { state } = fakeState();
+    const { sent, photonAuth } = stubPhoton();
+    // Production hands the object raw bindings: the credentials exist only
+    // inside the TOM_SECRETS bundle, never as top-level env keys.
+    const raw: BotBindings = {
+      Bot: botEnv().Bot,
+      AGENT_BASE_URL: "https://agent.test",
+      AGENT_MODEL: "test-model",
+      TOM_SECRETS: {
+        get: async () =>
+          JSON.stringify({
+            AGENT_API_KEY: "agent-key",
+            PHOTON_API_KEY: "photon-key",
+            PHOTON_PROJECT_ID: "project-id",
+            PHOTON_WEBHOOK_SECRET: "whsec_c2VjcmV0",
+          }),
+      },
+    };
+
+    const bot = new Bot(state, raw);
+    await enqueue(bot, makeTurn("pho_msg_1", "one"));
+    await bot.alarm();
+
+    expect(sent).toEqual(["one"]);
+    // An unresolved bundle would send `Bearer undefined` here.
+    expect(photonAuth).toEqual(["Bearer photon-key"]);
   });
 });

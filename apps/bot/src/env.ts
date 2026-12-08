@@ -1,5 +1,5 @@
 import { Schema } from "effect";
-import type { CloudflareEnv } from "@tom/utils/config";
+import { readCloudflareEnv, type CloudflareEnv } from "@tom/utils/config";
 
 /**
  * The bot's secret contract, parsed at the Worker boundary per request and
@@ -24,12 +24,37 @@ export type BotNamespace = {
   };
 };
 
-export type BotEnv = CloudflareEnv &
-  BotSecrets & {
-    /** One Durable Object per Photon space; the object name is the space id. */
-    readonly BOT: BotNamespace;
-    /** OpenAI chat-completions base URL, e.g. OpenCode Go's `/openai/v1`. */
-    readonly AGENT_BASE_URL: string;
-    /** Model id on that endpoint, e.g. `deepseek-v4.1-flash`. */
-    readonly AGENT_MODEL: string;
+/**
+ * What a Worker or a Durable Object actually receives. Secrets are absent here:
+ * in production they live only inside the `TOM_SECRETS` binding, so code must
+ * resolve them before reading one.
+ */
+export type BotBindings = CloudflareEnv & {
+  /** One Durable Object per Photon space; the object name is the space id. */
+  readonly Bot: BotNamespace;
+  /** OpenAI chat-completions base URL, e.g. OpenCode Go's `/openai/v1`. */
+  readonly AGENT_BASE_URL: string;
+  /** Model id on that endpoint, e.g. `deepseek-v4.1-flash`. */
+  readonly AGENT_MODEL: string;
+};
+
+/** Bindings with the secret bundle resolved into top-level keys. */
+export type BotEnv = BotBindings & BotSecrets;
+
+/**
+ * Resolve the `TOM_SECRETS` bundle into plain top-level keys.
+ *
+ * A Durable Object receives the Worker's raw bindings, so it must resolve the
+ * bundle itself before it reads a credential. The Worker does the same for its
+ * own requests; `readCloudflareEnv` caches the bundle per binding.
+ */
+export const resolveBotEnv = async (raw: BotBindings): Promise<BotEnv> => {
+  const resolved = await readCloudflareEnv(raw);
+  return {
+    ...resolved,
+    ...Schema.decodeUnknownSync(BotSecrets)(resolved),
+    Bot: raw.Bot,
+    AGENT_BASE_URL: raw.AGENT_BASE_URL,
+    AGENT_MODEL: raw.AGENT_MODEL,
   };
+};

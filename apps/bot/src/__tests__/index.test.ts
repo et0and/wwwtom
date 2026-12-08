@@ -40,7 +40,7 @@ describe("POST /photon", () => {
   it("rejects a bad signature before the turn reaches a Durable Object", async () => {
     const forwarded: string[] = [];
     const env = botEnv({
-      BOT: {
+      Bot: {
         getByName: (name) => {
           forwarded.push(name);
           return {
@@ -63,7 +63,7 @@ describe("POST /photon", () => {
     const bot = new Bot(state, botEnv());
     const spaces: string[] = [];
     const env = botEnv({
-      BOT: {
+      Bot: {
         getByName: (name) => {
           spaces.push(name);
           return { fetch: (input, init) => bot.fetch(new Request(input, init)) };

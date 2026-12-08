@@ -40,8 +40,9 @@ export const bot = Effect.gen(function* () {
       AGENT_BASE_URL: "https://opencode.ai/inference/go/openai/v1",
       AGENT_MODEL: "deepseek-v4.1-flash",
       ...devSecrets,
-      // The classic Durable Object class exported by src/index.ts; className
-      // defaults to the binding name, so the env key must match the export.
+      // The classic Durable Object class exported by src/index.ts. Cloudflare
+      // env keys are exact and `className` defaults to the binding name, so
+      // this key, the class name, and `env.Bot` in the Worker must all be `Bot`.
       Bot: Cloudflare.DurableObject("Bot"),
       ...(isAlchemyDev ? undefined : { TOM_SECRETS: tomSecrets }),
     },

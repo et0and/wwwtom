@@ -12,12 +12,12 @@ import {
   toErrorMessage,
   toProblemResponse,
 } from "@tom/utils/worker";
-import { BotSecrets, type BotEnv } from "./env.ts";
+import { BotSecrets, type BotBindings } from "./env.ts";
 import { Bot } from "./object.ts";
 import { toTurn, Turn } from "./photon.ts";
 
 /** The Worker's env before the secret bundle is parsed and merged in. */
-type WorkerEnv = Omit<BotEnv, keyof BotSecrets>;
+type WorkerEnv = BotBindings;
 
 class BotRequestError extends Schema.TaggedError<BotRequestError>()("BotRequestError", {
   message: Schema.String,
@@ -85,7 +85,7 @@ const handleRequest = (request: Request, env: WorkerEnv): Effect.Effect<Response
 
     const queued = yield* Effect.tryPromise({
       try: () =>
-        env.BOT.getByName(turn.spaceId).fetch("https://bot/enqueue", {
+        env.Bot.getByName(turn.spaceId).fetch("https://bot/enqueue", {
           method: "POST",
           body: JSON.stringify(Schema.encodeSync(Turn)(turn)),
         }),
@@ -111,11 +111,11 @@ const handleRequest = (request: Request, env: WorkerEnv): Effect.Effect<Response
 const worker = {
   fetch: async (request: Request, rawEnv: WorkerEnv): Promise<Response> => {
     // Resolve the TOM_SECRETS bundle into plain vars first; the spread keeps
-    // the BOT binding and the plain vars from the Worker's own env.
+    // the Bot binding and the plain vars from the Worker's own env.
     const resolved = await readCloudflareEnv(rawEnv);
     const env: WorkerEnv = {
       ...resolved,
-      BOT: rawEnv.BOT,
+      Bot: rawEnv.Bot,
       AGENT_BASE_URL: rawEnv.AGENT_BASE_URL,
       AGENT_MODEL: rawEnv.AGENT_MODEL,
     };

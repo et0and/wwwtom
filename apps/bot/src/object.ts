@@ -3,16 +3,20 @@ import { HttpStatus } from "@tom/constants/http";
 import { ProblemType } from "@tom/constants/problem";
 import { toErrorMessage, toProblemResponse } from "@tom/utils/worker";
 import { botLayer, runTurn } from "./assistant.ts";
-import type { BotEnv } from "./env.ts";
+import { resolveBotEnv, type BotBindings, type BotEnv } from "./env.ts";
 import { Turn } from "./photon.ts";
 
 const TURN_PREFIX = "turn:";
 const NEXT_SEQ_KEY = "nextSeq";
+const SEEN_PREFIX = "seen:";
+/** Photon stops retrying a delivery after four days. */
+const SEEN_RETENTION_MS = 5 * 24 * 60 * 60 * 1000;
+const PRUNE_EVERY = 100;
 /** A failed turn retries soon, but not in a hot loop against Photon. */
 const RETRY_DELAY_MS = 30_000;
 
 const turnKey = (seq: number) => `${TURN_PREFIX}${seq}`;
-const seenKey = (eventId: string) => `seen:${eventId}`;
+const seenKey = (eventId: string) => `${SEEN_PREFIX}${eventId}`;
 
 type QueuedTurn = {
   readonly seq: number;
@@ -40,20 +44,37 @@ const pendingTurns = (storage: DurableObjectStorage): Effect.Effect<ReadonlyArra
 const enqueue = (
   storage: DurableObjectStorage,
   turn: Turn,
-): Effect.Effect<"queued" | "duplicate"> =>
+): Effect.Effect<{ readonly status: "queued" | "duplicate"; readonly seq: number }> =>
   Effect.promise(() =>
-    storage.transaction(async (txn): Promise<"queued" | "duplicate"> => {
-      if ((await txn.get(seenKey(turn.eventId))) !== undefined) return "duplicate";
+    storage.transaction(async (txn) => {
+      if ((await txn.get(seenKey(turn.eventId))) !== undefined) {
+        return { status: "duplicate", seq: 0 } as const;
+      }
 
       const seq = (await txn.get<number>(NEXT_SEQ_KEY)) ?? 0;
       await txn.put({
         [NEXT_SEQ_KEY]: seq + 1,
         [turnKey(seq)]: turn,
-        [seenKey(turn.eventId)]: true,
+        // The value is the arrival time so the dedupe set can be pruned.
+        [seenKey(turn.eventId)]: turn.receivedAt,
       });
-      return "queued";
+      return { status: "queued", seq } as const;
     }),
   );
+
+/**
+ * Photon retries a delivery for four days, so a dedupe key is only needed that
+ * long. Prune on every hundredth enqueue so the `seen:*` set stays bounded
+ * instead of growing by one key per message forever.
+ */
+const pruneSeen = (storage: DurableObjectStorage, now: number): Effect.Effect<void> =>
+  Effect.promise(async () => {
+    const seen = await storage.list<number>({ prefix: SEEN_PREFIX });
+    const expired = [...seen.entries()]
+      .filter(([, at]) => now - at > SEEN_RETENTION_MS)
+      .map(([key]) => key);
+    if (expired.length > 0) await storage.delete(expired);
+  });
 
 /**
  * Drain the queue oldest first, one turn at a time. A failed turn stays queued
@@ -100,13 +121,11 @@ const drain = (ctx: DurableObjectState, env: BotEnv) =>
  */
 export class Bot {
   private readonly ctx: DurableObjectState;
-  private readonly env: BotEnv;
-  private readonly layer: ReturnType<typeof botLayer>;
+  private readonly env: BotBindings;
 
-  constructor(ctx: DurableObjectState, env: BotEnv) {
+  constructor(ctx: DurableObjectState, env: BotBindings) {
     this.ctx = ctx;
     this.env = env;
-    this.layer = botLayer(ctx, env);
   }
 
   async fetch(request: Request): Promise<Response> {
@@ -126,11 +145,24 @@ export class Bot {
     }
 
     const result = await Effect.runPromise(enqueue(this.ctx.storage, turn.value));
-    if (result === "queued") await this.ctx.storage.setAlarm(Date.now());
+    if (result.status === "duplicate") {
+      return new Response(null, { status: HttpStatus.NoContent });
+    }
+
+    await this.ctx.storage.setAlarm(Date.now());
+    // Every hundredth accepted message, keep the dedupe set bounded.
+    if ((result.seq + 1) % PRUNE_EVERY === 0) {
+      await Effect.runPromise(pruneSeen(this.ctx.storage, Date.now()));
+    }
     return new Response(null, { status: HttpStatus.NoContent });
   }
 
   async alarm(): Promise<void> {
-    await Effect.runPromise(drain(this.ctx, this.env).pipe(Effect.provide(this.layer)));
+    // A Durable Object receives the Worker's raw bindings, so the TOM_SECRETS
+    // bundle is still a binding here. Resolve it before building the layer, or
+    // the model and Photon calls would read `undefined` credentials.
+    const env = await resolveBotEnv(this.env);
+
+    await Effect.runPromise(drain(this.ctx, env).pipe(Effect.provide(botLayer(this.ctx, env))));
   }
 }
