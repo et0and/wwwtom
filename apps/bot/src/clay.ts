@@ -93,6 +93,16 @@ export const readableText = (html: string): string =>
     .replace(/\s+/g, " ")
     .trim();
 
+const ExaContents = Schema.Struct({
+  results: Schema.optional(
+    Schema.Array(
+      Schema.Struct({
+        text: Schema.optional(Schema.NullOr(Schema.String)),
+      }),
+    ),
+  ),
+});
+
 const ExaResults = Schema.Struct({
   results: Schema.optional(
     Schema.Array(
@@ -108,15 +118,50 @@ const ExaResults = Schema.Struct({
 const httpGet = (client: HttpClient.HttpClient, url: string, headers: Record<string, string>) =>
   client.get(url, { headers: Headers.fromInput(headers) });
 
-const fetchPage = (client: HttpClient.HttpClient, url: string) =>
+/** Exa extracts clean text, including from pages that need JavaScript. */
+const exaExtract = (
+  client: HttpClient.HttpClient,
+  key: string,
+  url: string,
+): Effect.Effect<string | undefined> =>
   Effect.gen(function* () {
-    const parsed = Option.getOrUndefined(Schema.decodeUnknownOption(Schema.URLFromString)(url));
-    if (parsed === undefined) return `"${url}" is not a URL I can open.`;
-    if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
-      return "I can only open http and https addresses.";
-    }
+    const response = yield* client
+      .post("https://api.exa.ai/contents", {
+        headers: Headers.fromInput({
+          "x-api-key": key,
+          "content-type": "application/json",
+          "user-agent": "tom-bot/1.0",
+        }),
+        // On `/contents` these options sit at the top level, unlike `/search`.
+        body: HttpBody.jsonUnsafe({ urls: [url], text: { maxCharacters: MAX_PAGE_CHARS } }),
+      })
+      .pipe(
+        Effect.tapError((cause) =>
+          Effect.logWarning("exa contents failed", { url, error: String(cause) }),
+        ),
+        Effect.option,
+      );
 
-    const response = yield* httpGet(client, parsed.toString(), {
+    if (Option.isNone(response)) return undefined;
+    if (response.value.status < 200 || response.value.status >= 300) return undefined;
+
+    const decoded = yield* response.value.json.pipe(
+      Effect.map((json) => Schema.decodeUnknownOption(ExaContents)(json)),
+      Effect.orElseSucceed(() => Schema.decodeUnknownOption(ExaContents)({})),
+    );
+    if (Option.isNone(decoded)) return undefined;
+
+    const text = (decoded.value.results ?? [])
+      .flatMap((result) => (result.text === undefined || result.text === null ? [] : [result.text]))
+      .join("\n\n")
+      .trim();
+    return text.length === 0 ? undefined : text;
+  });
+
+/** Direct fetch and a tag strip. Works without a key, and does not run JavaScript. */
+const plainFetch = (client: HttpClient.HttpClient, url: string) =>
+  Effect.gen(function* () {
+    const response = yield* httpGet(client, url, {
       "user-agent": "tom-bot/1.0",
       accept: "text/html,application/xhtml+xml,text/plain",
     }).pipe(
@@ -137,6 +182,32 @@ const fetchPage = (client: HttpClient.HttpClient, url: string) =>
     const text = readableText(body);
     if (text.length === 0) return `${url} had no readable text.`;
     return text.length > MAX_PAGE_CHARS ? `${text.slice(0, MAX_PAGE_CHARS)}\n\n[truncated]` : text;
+  });
+
+const fetchPage = (client: HttpClient.HttpClient, env: BotEnv, url: string) =>
+  Effect.gen(function* () {
+    const parsed = Option.getOrUndefined(Schema.decodeUnknownOption(Schema.URLFromString)(url));
+    if (parsed === undefined) return `"${url}" is not a URL I can open.`;
+    if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
+      return "I can only open http and https addresses.";
+    }
+
+    const target = parsed.toString();
+    const key = env.EXA_API_KEY;
+
+    // Prefer Exa when it is configured: it renders JavaScript and returns
+    // markdown. A failure falls through to the direct fetch rather than failing
+    // the tool, so a page Exa cannot extract still gets a second chance.
+    if (key !== undefined && key.trim().length > 0) {
+      const extracted = yield* exaExtract(client, key, target);
+      if (extracted !== undefined) {
+        return extracted.length > MAX_PAGE_CHARS
+          ? `${extracted.slice(0, MAX_PAGE_CHARS)}\n\n[truncated]`
+          : extracted;
+      }
+    }
+
+    return yield* plainFetch(client, target);
   });
 
 /**
@@ -218,7 +289,7 @@ const CurrentTime = Tool.make("current_time", {
 
 const FetchUrl = Tool.make("fetch_url", {
   description:
-    "Open one web page and return its readable text. Use it when you have a URL to read. It does not run JavaScript, so app-like pages may come back empty.",
+    "Open one web page and return its readable text. Use it when you have a URL to read. Handles JavaScript-rendered pages when the extractor is configured.",
   parameters: Schema.Struct({ url: Schema.String }),
   success: Schema.String,
 });
@@ -271,7 +342,7 @@ export const clayTools = (storage: DurableObjectStorage, env: BotEnv) =>
                 timeStyle: "short",
               }).format(new Date()),
             ),
-          fetch_url: ({ url }) => fetchPage(client, url),
+          fetch_url: ({ url }) => fetchPage(client, env, url),
           search_web: ({ query }) => searchWeb(client, env, query),
           search_history: ({ query }) => searchTranscript(storage.sql, query),
         }),
