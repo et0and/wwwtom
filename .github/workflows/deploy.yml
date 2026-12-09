@@ -15,6 +15,15 @@ on:
           - production
           - staging
           - dev
+      stack:
+        description: Deploy only this on-demand stack. Leave blank to deploy every stage stack
+        required: false
+        type: choice
+        options:
+          - all
+          - edge
+          - runner
+          - bot
 permissions:
   contents: read
   id-token: write
@@ -49,6 +58,7 @@ jobs:
           fetch-depth: 0
       - uses: ./.github/actions/setup
       - name: Deploy infrastructure
+        if: github.event_name == 'push' || inputs.stack == '' || inputs.stack == 'all'
         run: |-
           pnpm deploy:shared --yes &&
           pnpm deploy:turbo --yes &&
@@ -58,6 +68,12 @@ jobs:
           pnpm deploy:sophie --yes &&
           pnpm deploy:yufu --yes &&
           pnpm deploy:storybook --yes
+      - name: "Deploy on-demand stack: runner"
+        if: github.event_name == 'workflow_dispatch' && inputs.stack == 'runner'
+        run: pnpm deploy:runner --yes
+      - name: "Deploy on-demand stack: bot"
+        if: github.event_name == 'workflow_dispatch' && inputs.stack == 'bot'
+        run: pnpm deploy:bot --yes
       - name: Deploy zone edge rules
-        if: github.event_name == 'workflow_dispatch' && inputs.stage == 'production'
+        if: github.event_name == 'workflow_dispatch' && inputs.stage == 'production' && (inputs.stack == '' || inputs.stack == 'all' || inputs.stack == 'edge')
         run: pnpm deploy:edge --yes
