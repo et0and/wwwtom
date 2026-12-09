@@ -64,6 +64,8 @@ const registerWebhook = (url: string, token: string, secret: string) =>
         decoded._tag === "Some" ? decoded.value.description : "unexpected response body";
       return yield* failed(`Telegram rejected the webhook: ${description ?? "no reason given"}`);
     }
+
+    yield* Effect.logInfo(`telegram webhook registered: ${url}`);
   });
 
 export const bot = Effect.gen(function* () {
