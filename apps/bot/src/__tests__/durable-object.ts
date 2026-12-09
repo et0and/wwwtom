@@ -89,6 +89,7 @@ export const botEnv = (overrides: Partial<BotEnv> = {}): BotEnv => ({
   OPENCODE_GO_API_KEY: "agent-key",
   AGENT_BASE_URL: "https://agent.test",
   AGENT_MODEL: "test-model",
+  OWNER_TIMEZONE: "Pacific/Auckland",
   TELEGRAM_AGENT_BOT_TOKEN: "bot-token",
   TELEGRAM_OWNER_ID: "424242",
   TELEGRAM_WEBHOOK_SECRET: "webhook-secret",

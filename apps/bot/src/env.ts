@@ -13,7 +13,7 @@ export const BotSecrets = Schema.Struct({
   /** The one Telegram user id allowed to talk to the bot. */
   TELEGRAM_OWNER_ID: Schema.String.check(Schema.isMinLength(1)),
   /** Optional: without it Clay can open a URL but cannot search the web. */
-  BRAVE_SEARCH_API_KEY: Schema.optional(Schema.String),
+  EXA_API_KEY: Schema.optional(Schema.String),
 });
 
 export type BotSecrets = Schema.Schema.Type<typeof BotSecrets>;
@@ -40,6 +40,8 @@ export type BotBindings = CloudflareEnv & {
   readonly AGENT_BASE_URL: string;
   /** Model id on that endpoint, e.g. `deepseek-v4.1-flash`. */
   readonly AGENT_MODEL: string;
+  /** IANA zone the owner lives in, e.g. `Pacific/Auckland`. */
+  readonly OWNER_TIMEZONE: string;
 };
 
 /** Bindings with the secret bundle resolved into top-level keys. */
@@ -72,4 +74,5 @@ export const resolveBotEnv = async (raw: BotBindings): Promise<BotEnv> => ({
   Bot: raw.Bot,
   AGENT_BASE_URL: raw.AGENT_BASE_URL,
   AGENT_MODEL: raw.AGENT_MODEL,
+  OWNER_TIMEZONE: raw.OWNER_TIMEZONE,
 });

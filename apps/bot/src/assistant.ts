@@ -61,7 +61,7 @@ export const runTurn = (ctx: DurableObjectState, env: BotEnv, turn: Turn) =>
 
     const chat = yield* Chat.fromPrompt(
       Prompt.make([
-        { role: "system", content: persona(facts, older) },
+        { role: "system", content: persona(facts, older, env.OWNER_TIMEZONE) },
         ...window,
         { role: "user", content: turn.text },
       ]),

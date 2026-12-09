@@ -3,7 +3,7 @@ import { persona, readableText } from "../clay.ts";
 
 describe("persona", () => {
   it("names him and states what he can do", () => {
-    const prompt = persona([], 0);
+    const prompt = persona([], 0, "Pacific/Auckland");
 
     expect(prompt).toContain("You are Clay");
     expect(prompt).toContain("remember");
@@ -12,15 +12,19 @@ describe("persona", () => {
   });
 
   it("lists stored facts oldest first", () => {
-    const prompt = persona(["My sister is called Ada", "I prefer short answers"], 0);
+    const prompt = persona(
+      ["My sister is called Ada", "I prefer short answers"],
+      0,
+      "Pacific/Auckland",
+    );
 
     expect(prompt).toContain("- My sister is called Ada");
     expect(prompt.indexOf("My sister")).toBeLessThan(prompt.indexOf("I prefer"));
   });
 
   it("points at search_history when older messages are out of view", () => {
-    expect(persona([], 42)).toContain("42 earlier messages are not in view");
-    expect(persona([], 42)).toContain("search_history");
+    expect(persona([], 42, "Pacific/Auckland")).toContain("42 earlier messages are not in view");
+    expect(persona([], 42, "Pacific/Auckland")).toContain("search_history");
   });
 });
 

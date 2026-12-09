@@ -1,6 +1,6 @@
-import { DateTime, Effect, Layer, Option, Schema } from "effect";
+import { Effect, Layer, Option, Schema } from "effect";
 import { Tool, Toolkit } from "effect/ai";
-import { Headers, HttpClient } from "effect/http";
+import { Headers, HttpBody, HttpClient } from "effect/http";
 import type { BotEnv } from "./env.ts";
 import { searchTranscript } from "./transcript.ts";
 
@@ -93,19 +93,15 @@ export const readableText = (html: string): string =>
     .replace(/\s+/g, " ")
     .trim();
 
-const BraveResults = Schema.Struct({
-  web: Schema.optional(
-    Schema.Struct({
-      results: Schema.optional(
-        Schema.Array(
-          Schema.Struct({
-            title: Schema.optional(Schema.String),
-            url: Schema.optional(Schema.String),
-            description: Schema.optional(Schema.String),
-          }),
-        ),
-      ),
-    }),
+const ExaResults = Schema.Struct({
+  results: Schema.optional(
+    Schema.Array(
+      Schema.Struct({
+        title: Schema.optional(Schema.NullOr(Schema.String)),
+        url: Schema.optional(Schema.String),
+        highlights: Schema.optional(Schema.NullOr(Schema.Array(Schema.String))),
+      }),
+    ),
   ),
 });
 
@@ -143,44 +139,60 @@ const fetchPage = (client: HttpClient.HttpClient, url: string) =>
     return text.length > MAX_PAGE_CHARS ? `${text.slice(0, MAX_PAGE_CHARS)}\n\n[truncated]` : text;
   });
 
+/**
+ * Exa search. `highlights` asks for the few sentences on each page that matter
+ * for the query, which is cheaper and more useful to a model than full text.
+ */
 const searchWeb = (client: HttpClient.HttpClient, env: BotEnv, query: string) =>
   Effect.gen(function* () {
-    const key = env.BRAVE_SEARCH_API_KEY;
+    const key = env.EXA_API_KEY;
     if (key === undefined || key.trim().length === 0) {
       return "Web search is not configured, so I can only open a URL you give me.";
     }
 
-    const response = yield* httpGet(
-      client,
-      `https://api.search.brave.com/res/v1/web/search?q=${encodeURIComponent(query)}&count=${MAX_RESULTS}`,
-      { "x-subscription-token": key, accept: "application/json" },
-    ).pipe(
-      Effect.tapError((cause) =>
-        Effect.logWarning("search_web failed", { query, error: String(cause) }),
-      ),
-      Effect.option,
-    );
+    const response = yield* client
+      .post("https://api.exa.ai/search", {
+        headers: Headers.fromInput({
+          "x-api-key": key,
+          "content-type": "application/json",
+          "user-agent": "tom-bot/1.0",
+        }),
+        body: HttpBody.jsonUnsafe({
+          query,
+          type: "auto",
+          numResults: MAX_RESULTS,
+          contents: { highlights: true },
+        }),
+      })
+      .pipe(
+        Effect.tapError((cause) =>
+          Effect.logWarning("search_web failed", { query, error: String(cause) }),
+        ),
+        Effect.option,
+      );
 
     if (Option.isNone(response)) return "I could not reach the search service.";
-    if (response.value.status !== 200) {
-      return `The search service answered ${response.value.status}.`;
+    if (response.value.status < 200 || response.value.status >= 300) {
+      const detail = yield* response.value.text.pipe(Effect.orElseSucceed(() => ""));
+      return `The search service answered ${response.value.status}: ${detail.slice(0, 200)}`;
     }
 
     const decoded = yield* response.value.json.pipe(
-      Effect.map((json) => Schema.decodeUnknownOption(BraveResults)(json)),
-      Effect.orElseSucceed(() => Schema.decodeUnknownOption(BraveResults)({})),
+      Effect.map((json) => Schema.decodeUnknownOption(ExaResults)(json)),
+      Effect.orElseSucceed(() => Schema.decodeUnknownOption(ExaResults)({})),
     );
     if (Option.isNone(decoded)) return "The search service returned something unexpected.";
 
-    const results = decoded.value.web?.results ?? [];
+    const results = decoded.value.results ?? [];
     if (results.length === 0) return `Nothing came back for "${query}".`;
 
     return results
       .flatMap((result, index) => {
         if (result.url === undefined) return [];
         const title = result.title ?? result.url;
-        const description = result.description === undefined ? "" : `\n   ${result.description}`;
-        return [`${index + 1}. ${title}\n   ${result.url}${description}`];
+        const highlight = (result.highlights ?? []).join(" ").trim();
+        const snippet = highlight.length === 0 ? "" : `\n   ${highlight.slice(0, 300)}`;
+        return [`${index + 1}. ${title}\n   ${result.url}${snippet}`];
       })
       .join("\n");
   });
@@ -251,7 +263,14 @@ export const clayTools = (storage: DurableObjectStorage, env: BotEnv) =>
         ClayToolkit.of({
           remember: ({ fact }) => addFact(storage, fact),
           forget: ({ phrase }) => removeFacts(storage, phrase),
-          current_time: () => Effect.map(DateTime.now, DateTime.formatIso),
+          current_time: () =>
+            Effect.sync(() =>
+              new Intl.DateTimeFormat("en-GB", {
+                timeZone: env.OWNER_TIMEZONE,
+                dateStyle: "full",
+                timeStyle: "short",
+              }).format(new Date()),
+            ),
           fetch_url: ({ url }) => fetchPage(client, url),
           search_web: ({ query }) => searchWeb(client, env, query),
           search_history: ({ query }) => searchTranscript(storage.sql, query),
@@ -271,7 +290,7 @@ const factsSection = (facts: ReadonlyArray<string>): string =>
  * `compacted` is how many earlier messages were dropped to fit the context
  * window. Saying so is better than pretending the conversation began just now.
  */
-export const persona = (facts: ReadonlyArray<string>, older: number): string =>
+export const persona = (facts: ReadonlyArray<string>, older: number, timezone: string): string =>
   [
     "You are Clay, a personal assistant who talks to exactly one person over Telegram.",
     "",
@@ -283,7 +302,7 @@ export const persona = (facts: ReadonlyArray<string>, older: number): string =>
     "",
     "What you can do:",
     "- `remember` and `forget` change the facts below. Store nothing your owner has not told you.",
-    "- `current_time` reads the clock. Use it rather than guessing the date.",
+    `- \`current_time\` reads the clock in ${timezone}. Use it rather than guessing the date.`,
     "- `search_web` finds pages, `fetch_url` reads one. Cite the URL when you use them.",
     "",
     factsSection(facts),

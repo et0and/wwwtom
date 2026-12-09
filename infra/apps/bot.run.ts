@@ -116,6 +116,8 @@ export const bot = Effect.gen(function* () {
       // values are stage config, not secrets.
       AGENT_BASE_URL: "https://opencode.ai/inference/go/openai/v1",
       AGENT_MODEL: "deepseek-v4.1-flash",
+      // IANA zone for `current_time` and anything time-shaped Clay says.
+      OWNER_TIMEZONE: "Pacific/Auckland",
       ...devSecrets,
       // The classic Durable Object class exported by src/index.ts. Cloudflare
       // env keys are exact and `className` defaults to the binding name, so

@@ -183,6 +183,7 @@ describe("Bot queue", () => {
       Bot: botEnv().Bot,
       AGENT_BASE_URL: "https://agent.test",
       AGENT_MODEL: "test-model",
+      OWNER_TIMEZONE: "Pacific/Auckland",
       TOM_SECRETS: {
         get: async () =>
           JSON.stringify({
