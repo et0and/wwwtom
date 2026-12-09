@@ -1,4 +1,4 @@
-import { Effect, Layer, Ref, Schema } from "effect";
+import { Effect, Fiber, Layer, Ref, Schema } from "effect";
 import { Chat, Prompt } from "effect/ai";
 import type { LanguageModel } from "effect/ai";
 import type { HttpClient } from "effect/http";
@@ -6,7 +6,7 @@ import { liveHttpClient } from "@tom/utils/http";
 import { ClayToolkit, clayTools, persona, readFacts } from "./clay.ts";
 import type { BotEnv } from "./env.ts";
 import { modelLayer as openAiChatLayer } from "./openai-chat.ts";
-import { replyTo, type Turn } from "./telegram.ts";
+import { replyTo, sendTyping, type Turn } from "./telegram.ts";
 import { appendMessages, countMessages, ensureTranscript, loadWindow } from "./transcript.ts";
 
 const MAX_TOOL_ROUNDS = 3;
@@ -43,7 +43,18 @@ export const botLayer = (ctx: DurableObjectState, env: BotEnv) =>
  * with the message already stored, which is harmless duplicate context, rather
  * than a duplicate message on the owner's phone.
  */
-export const runTurn = (ctx: DurableObjectState, env: BotEnv, turn: Turn) =>
+/**
+ * Keep Telegram's typing indicator alive for as long as the turn takes. It
+ * lasts about five seconds per call, so this asks every four and never
+ * completes on its own; the caller interrupts it when the turn ends.
+ */
+const keepTyping = (env: BotEnv, turn: Turn) =>
+  Effect.gen(function* () {
+    yield* Effect.sleep("4 seconds");
+    yield* sendTyping(env, turn.chatId).pipe(Effect.ignore);
+  }).pipe(Effect.forever);
+
+const turnBody = (ctx: DurableObjectState, env: BotEnv, turn: Turn) =>
   Effect.gen(function* () {
     const toolkit = yield* ClayToolkit;
     const sql = ctx.storage.sql;
@@ -79,4 +90,16 @@ export const runTurn = (ctx: DurableObjectState, env: BotEnv, turn: Turn) =>
     }
 
     return yield* new TurnError({ message: "The model never stopped calling tools" });
+  });
+
+export const runTurn = (ctx: DurableObjectState, env: BotEnv, turn: Turn) =>
+  Effect.gen(function* () {
+    // Sent before the model call, so the indicator is up as soon as the turn
+    // starts. The loop only refreshes it, because Telegram clears it after ~5s.
+    yield* sendTyping(env, turn.chatId).pipe(Effect.ignore);
+
+    // A forked fiber rather than `Effect.race`: a failed turn must not wait on
+    // an indicator that never finishes.
+    const typing = yield* Effect.forkChild(keepTyping(env, turn));
+    return yield* turnBody(ctx, env, turn).pipe(Effect.ensuring(Fiber.interrupt(typing)));
   });

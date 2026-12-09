@@ -42,10 +42,15 @@ const stubTelegram = (telegramStatus = 200, modelStatus = 200) => {
   const sessions: string[] = [];
   const userAgents: string[] = [];
   const systemPrompts: string[] = [];
+  const typingUpdates: string[] = [];
 
   vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
     const request = new Request(input, init);
     if (new URL(request.url).origin === "https://api.telegram.org") {
+      if (request.url.includes("/sendChatAction")) {
+        typingUpdates.push(request.url);
+        return Response.json({ ok: true });
+      }
       sendUrls.push(request.url);
       const payload = Schema.decodeUnknownSync(Schema.fromJsonString(TelegramSend))(
         await request.text(),
@@ -75,7 +80,16 @@ const stubTelegram = (telegramStatus = 200, modelStatus = 200) => {
     return chatReply(lastUserText(body));
   });
 
-  return { sent, historyLengths, models, sendUrls, sessions, userAgents, systemPrompts };
+  return {
+    sent,
+    historyLengths,
+    models,
+    sendUrls,
+    sessions,
+    userAgents,
+    systemPrompts,
+    typingUpdates,
+  };
 };
 
 const makeTurn = (messageId: string, text: string, eventId = `evt_${messageId}`): Turn => ({
@@ -122,7 +136,8 @@ describe("Bot queue", () => {
 
   it("answers queued turns in arrival order and keeps the conversation", async () => {
     const { state, data } = fakeState();
-    const { sent, historyLengths, models, sessions, userAgents, systemPrompts } = stubTelegram();
+    const { sent, historyLengths, models, sessions, userAgents, systemPrompts, typingUpdates } =
+      stubTelegram();
     const bot = new Bot(state, botEnv());
 
     await enqueue(bot, makeTurn("1", "one"));
@@ -142,6 +157,8 @@ describe("Bot queue", () => {
     expect(new Set(systemPrompts.map((prompt) => prompt.includes("You are Clay")))).toEqual(
       new Set([true]),
     );
+    // Telegram clears the indicator after ~5s, so a turn asks for it up front.
+    expect(typingUpdates).toContain("https://api.telegram.org/botbot-token/sendChatAction");
     expect(queuedTurns(data)).toEqual([]);
   });
 

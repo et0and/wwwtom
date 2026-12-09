@@ -149,6 +149,34 @@ const sendMessage = (
     }
   });
 
+/**
+ * Show "typing…" in the chat. Telegram clears it after about five seconds, so a
+ * long turn has to keep asking; the caller repeats this every four.
+ */
+export const sendTyping = (
+  credentials: TelegramCredentials,
+  chatId: string,
+): Effect.Effect<void, TelegramSendError, HttpClient.HttpClient> =>
+  Effect.gen(function* () {
+    const client = yield* HttpClient.HttpClient;
+    const response = yield* client
+      .post(`https://api.telegram.org/bot${credentials.TELEGRAM_AGENT_BOT_TOKEN}/sendChatAction`, {
+        headers: Headers.fromInput({ "Content-Type": "application/json" }),
+        body: HttpBody.jsonUnsafe({ chat_id: chatId, action: "typing" }),
+      })
+      .pipe(
+        Effect.mapError(
+          (cause) => new TelegramSendError({ message: "Telegram typing update failed", cause }),
+        ),
+      );
+
+    if (response.status < 200 || response.status >= 300) {
+      return yield* new TelegramSendError({
+        message: `Telegram typing update failed with status ${response.status}`,
+      });
+    }
+  });
+
 /** Sends the answer into the chat, first chunk answering the inbound message. */
 export const replyTo = (
   credentials: TelegramCredentials,
