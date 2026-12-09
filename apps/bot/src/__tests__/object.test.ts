@@ -41,6 +41,7 @@ const stubTelegram = (telegramStatus = 200, modelStatus = 200) => {
   const sendUrls: string[] = [];
   const sessions: string[] = [];
   const userAgents: string[] = [];
+  const systemPrompts: string[] = [];
 
   vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
     const request = new Request(input, init);
@@ -64,11 +65,17 @@ const stubTelegram = (telegramStatus = 200, modelStatus = 200) => {
     if (Option.isSome(decoded)) {
       historyLengths.push(decoded.value.messages.length);
       models.push(decoded.value.model);
+      systemPrompts.push(
+        decoded.value.messages
+          .filter((message) => message.role === "system")
+          .map((message) => message.content ?? "")
+          .join("\n"),
+      );
     }
     return chatReply(lastUserText(body));
   });
 
-  return { sent, historyLengths, models, sendUrls, sessions, userAgents };
+  return { sent, historyLengths, models, sendUrls, sessions, userAgents, systemPrompts };
 };
 
 const makeTurn = (messageId: string, text: string, eventId = `evt_${messageId}`): Turn => ({
@@ -115,7 +122,7 @@ describe("Bot queue", () => {
 
   it("answers queued turns in arrival order and keeps the conversation", async () => {
     const { state, data } = fakeState();
-    const { sent, historyLengths, models, sessions, userAgents } = stubTelegram();
+    const { sent, historyLengths, models, sessions, userAgents, systemPrompts } = stubTelegram();
     const bot = new Bot(state, botEnv());
 
     await enqueue(bot, makeTurn("1", "one"));
@@ -123,12 +130,18 @@ describe("Bot queue", () => {
     await bot.alarm();
 
     expect(sent).toEqual(["one", "two"]);
-    expect(historyLengths).toEqual([1, 3]);
+    // Each request carries the persona plus that turn's user message, so the
+    // second turn sees the first exchange too: [user, assistant, system, user].
+    expect(historyLengths).toEqual([2, 4]);
     // The configured model reaches the wire, so the stack's choice is honoured.
     expect(new Set(models)).toEqual(new Set(["test-model"]));
     // OpenCode Go answers 400 MissingSessionID without these two headers.
     expect(new Set(sessions)).toEqual(new Set(["do-id-1"]));
     expect(new Set(userAgents)).toEqual(new Set(["tom-bot/1.0"]));
+    // Exactly one persona per request, and it names him.
+    expect(new Set(systemPrompts.map((prompt) => prompt.includes("You are Clay")))).toEqual(
+      new Set([true]),
+    );
     expect(queuedTurns(data)).toEqual([]);
   });
 

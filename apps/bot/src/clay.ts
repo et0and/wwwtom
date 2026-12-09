@@ -1,0 +1,289 @@
+import { DateTime, Effect, Layer, Option, Schema } from "effect";
+import { Tool, Toolkit } from "effect/ai";
+import { Headers, HttpClient } from "effect/http";
+import type { BotEnv } from "./env.ts";
+
+/**
+ * Clay's identity, his durable memory, and the tools he can actually use.
+ *
+ * The persona is rebuilt every turn from storage rather than written once into
+ * the transcript, so a fact learned a year ago is present on the turn that
+ * needs it, and the system message never accumulates duplicates.
+ */
+
+/** One owner, one chat, so memory is a flat list rather than a retrieval index. */
+const FACTS_KEY = "facts";
+const COMPACTED_KEY = "compacted";
+
+/** A fact is a sentence, not a document. Old ones fall off the front. */
+const MAX_FACTS = 200;
+const MAX_FACT_LENGTH = 280;
+
+/** Pages and search results are truncated: the model reads a summary of the web. */
+const MAX_PAGE_CHARS = 8000;
+const MAX_RESULTS = 5;
+
+const Facts = Schema.Array(Schema.String);
+
+export const readFacts = (storage: DurableObjectStorage): Effect.Effect<ReadonlyArray<string>> =>
+  Effect.promise(() => storage.get<unknown>(FACTS_KEY)).pipe(
+    Effect.map((stored) => {
+      const decoded = Schema.decodeUnknownOption(Facts)(stored);
+      return decoded._tag === "Some" ? decoded.value : [];
+    }),
+  );
+
+const writeFacts = (
+  storage: DurableObjectStorage,
+  facts: ReadonlyArray<string>,
+): Effect.Effect<void> =>
+  Effect.promise(() => storage.put({ [FACTS_KEY]: facts })).pipe(
+    Effect.catch((cause) => Effect.logError("failed to store facts", { error: String(cause) })),
+  );
+
+const normalize = (fact: string): string =>
+  fact.trim().replace(/\s+/g, " ").slice(0, MAX_FACT_LENGTH);
+
+const addFact = (storage: DurableObjectStorage, fact: string): Effect.Effect<string> =>
+  Effect.gen(function* () {
+    const clean = normalize(fact);
+    if (clean.length === 0) return "That fact was empty, so nothing was remembered.";
+
+    const facts = yield* readFacts(storage);
+    // Re-stating a fact moves it to the end rather than duplicating it.
+    const withoutDuplicate = facts.filter(
+      (existing) => existing.toLowerCase() !== clean.toLowerCase(),
+    );
+    yield* writeFacts(storage, [...withoutDuplicate, clean].slice(-MAX_FACTS));
+    return `Remembered: ${clean}`;
+  });
+
+const removeFacts = (storage: DurableObjectStorage, match: string): Effect.Effect<string> =>
+  Effect.gen(function* () {
+    const needle = match.trim().toLowerCase();
+    if (needle.length === 0) return "Nothing to forget without a match.";
+
+    const facts = yield* readFacts(storage);
+    const kept = facts.filter((fact) => !fact.toLowerCase().includes(needle));
+    const removed = facts.length - kept.length;
+    if (removed === 0) return `No fact mentions "${match}".`;
+
+    yield* writeFacts(storage, kept);
+    return `Forgot ${removed} fact${removed === 1 ? "" : "s"}.`;
+  });
+
+/**
+ * Readable text from an HTML document. Good enough for articles, docs and blog
+ * posts, which is what a personal assistant actually reads. It does not run
+ * JavaScript, so a client-rendered page comes back mostly empty.
+ */
+export const readableText = (html: string): string =>
+  html
+    .replace(/<head[\s\S]*?<\/head>/gi, " ")
+    .replace(/<script[\s\S]*?<\/script>/gi, " ")
+    .replace(/<style[\s\S]*?<\/style>/gi, " ")
+    .replace(/<noscript[\s\S]*?<\/noscript>/gi, " ")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/&nbsp;/gi, " ")
+    .replace(/&amp;/gi, "&")
+    .replace(/&lt;/gi, "<")
+    .replace(/&gt;/gi, ">")
+    .replace(/&quot;/gi, '"')
+    .replace(/&#0?39;/g, "'")
+    .replace(/\s+/g, " ")
+    .trim();
+
+const BraveResults = Schema.Struct({
+  web: Schema.optional(
+    Schema.Struct({
+      results: Schema.optional(
+        Schema.Array(
+          Schema.Struct({
+            title: Schema.optional(Schema.String),
+            url: Schema.optional(Schema.String),
+            description: Schema.optional(Schema.String),
+          }),
+        ),
+      ),
+    }),
+  ),
+});
+
+const httpGet = (client: HttpClient.HttpClient, url: string, headers: Record<string, string>) =>
+  client.get(url, { headers: Headers.fromInput(headers) });
+
+const fetchPage = (client: HttpClient.HttpClient, url: string) =>
+  Effect.gen(function* () {
+    const parsed = Option.getOrUndefined(Schema.decodeUnknownOption(Schema.URLFromString)(url));
+    if (parsed === undefined) return `"${url}" is not a URL I can open.`;
+    if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
+      return "I can only open http and https addresses.";
+    }
+
+    const response = yield* httpGet(client, parsed.toString(), {
+      "user-agent": "tom-bot/1.0",
+      accept: "text/html,application/xhtml+xml,text/plain",
+    }).pipe(
+      Effect.tapError((cause) =>
+        Effect.logWarning("fetch_url failed", { url, error: String(cause) }),
+      ),
+      Effect.option,
+    );
+
+    if (Option.isNone(response)) return `I could not reach ${url}.`;
+
+    const page = response.value;
+    if (page.status < 200 || page.status >= 300) {
+      return `I could not read ${url}: it answered ${page.status}.`;
+    }
+
+    const body = yield* page.text.pipe(Effect.orElseSucceed(() => ""));
+    const text = readableText(body);
+    if (text.length === 0) return `${url} had no readable text.`;
+    return text.length > MAX_PAGE_CHARS ? `${text.slice(0, MAX_PAGE_CHARS)}\n\n[truncated]` : text;
+  });
+
+const searchWeb = (client: HttpClient.HttpClient, env: BotEnv, query: string) =>
+  Effect.gen(function* () {
+    const key = env.BRAVE_SEARCH_API_KEY;
+    if (key === undefined || key.trim().length === 0) {
+      return "Web search is not configured, so I can only open a URL you give me.";
+    }
+
+    const response = yield* httpGet(
+      client,
+      `https://api.search.brave.com/res/v1/web/search?q=${encodeURIComponent(query)}&count=${MAX_RESULTS}`,
+      { "x-subscription-token": key, accept: "application/json" },
+    ).pipe(
+      Effect.tapError((cause) =>
+        Effect.logWarning("search_web failed", { query, error: String(cause) }),
+      ),
+      Effect.option,
+    );
+
+    if (Option.isNone(response)) return "I could not reach the search service.";
+    if (response.value.status !== 200) {
+      return `The search service answered ${response.value.status}.`;
+    }
+
+    const decoded = yield* response.value.json.pipe(
+      Effect.map((json) => Schema.decodeUnknownOption(BraveResults)(json)),
+      Effect.orElseSucceed(() => Schema.decodeUnknownOption(BraveResults)({})),
+    );
+    if (Option.isNone(decoded)) return "The search service returned something unexpected.";
+
+    const results = decoded.value.web?.results ?? [];
+    if (results.length === 0) return `Nothing came back for "${query}".`;
+
+    return results
+      .flatMap((result, index) => {
+        if (result.url === undefined) return [];
+        const title = result.title ?? result.url;
+        const description = result.description === undefined ? "" : `\n   ${result.description}`;
+        return [`${index + 1}. ${title}\n   ${result.url}${description}`];
+      })
+      .join("\n");
+  });
+
+const Remember = Tool.make("remember", {
+  description:
+    "Store one durable fact about your owner so you still know it in future conversations. Use it for names, preferences, projects and standing decisions. One short sentence per call.",
+  parameters: Schema.Struct({ fact: Schema.String }),
+  success: Schema.String,
+});
+
+const Forget = Tool.make("forget", {
+  description:
+    "Remove every stored fact that mentions a phrase. Use when your owner corrects or retracts one.",
+  parameters: Schema.Struct({ phrase: Schema.String }),
+  success: Schema.String,
+});
+
+const CurrentTime = Tool.make("current_time", {
+  description: "Read the current time in ISO 8601 format, in UTC.",
+  success: Schema.String,
+});
+
+const FetchUrl = Tool.make("fetch_url", {
+  description:
+    "Open one web page and return its readable text. Use it when you have a URL to read. It does not run JavaScript, so app-like pages may come back empty.",
+  parameters: Schema.Struct({ url: Schema.String }),
+  success: Schema.String,
+});
+
+const SearchWeb = Tool.make("search_web", {
+  description:
+    "Search the web and return the top results with titles, URLs and snippets. Use it to find a page, then fetch_url to read one.",
+  parameters: Schema.Struct({ query: Schema.String }),
+  success: Schema.String,
+});
+
+export const ClayToolkit = Toolkit.make(Remember, Forget, CurrentTime, FetchUrl, SearchWeb);
+
+/**
+ * Handlers are bound to one Durable Object's storage, so a fact is written to
+ * the same place the persona reads it from. The web tools need `HttpClient`,
+ * which the bot layer provides.
+ */
+export const clayTools = (storage: DurableObjectStorage, env: BotEnv) =>
+  Layer.unwrap(
+    Effect.gen(function* () {
+      // A tool handler cannot require a service: `Toolkit.toLayer` types its
+      // effects as self-contained. So the client is captured when the layer is
+      // built, and every handler closes over it.
+      const client = yield* HttpClient.HttpClient;
+
+      return ClayToolkit.toLayer(
+        ClayToolkit.of({
+          remember: ({ fact }) => addFact(storage, fact),
+          forget: ({ phrase }) => removeFacts(storage, phrase),
+          current_time: () => Effect.map(DateTime.now, DateTime.formatIso),
+          fetch_url: ({ url }) => fetchPage(client, url),
+          search_web: ({ query }) => searchWeb(client, env, query),
+        }),
+      );
+    }),
+  );
+
+const factsSection = (facts: ReadonlyArray<string>): string =>
+  facts.length === 0
+    ? "You have no stored facts about your owner yet."
+    : `Facts you have stored about your owner, oldest first:\n${facts.map((fact) => `- ${fact}`).join("\n")}`;
+
+/**
+ * The turn's system message.
+ *
+ * `compacted` is how many earlier messages were dropped to fit the context
+ * window. Saying so is better than pretending the conversation began just now.
+ */
+export const persona = (facts: ReadonlyArray<string>, compacted: number): string =>
+  [
+    "You are Clay, a personal assistant who talks to exactly one person over Telegram.",
+    "",
+    "How you speak:",
+    "- Plain text only. No headings, tables or code fences unless asked for code.",
+    "- Short by default. One or two sentences unless the question needs more.",
+    "- Never open with filler like 'Certainly' or 'Great question'. Answer.",
+    "- If you do not know, say so instead of inventing a fact.",
+    "",
+    "What you can do:",
+    "- `remember` and `forget` change the facts below. Store nothing your owner has not told you.",
+    "- `current_time` reads the clock. Use it rather than guessing the date.",
+    "- `search_web` finds pages, `fetch_url` reads one. Cite the URL when you use them.",
+    "",
+    factsSection(facts),
+    ...(compacted > 0
+      ? ["", `${compacted} earlier messages were compacted to fit your context window.`]
+      : []),
+  ].join("\n");
+
+export const readCompacted = (storage: DurableObjectStorage): Effect.Effect<number> =>
+  Effect.promise(() => storage.get<unknown>(COMPACTED_KEY)).pipe(
+    Effect.map((stored) => {
+      const decoded = Schema.decodeUnknownOption(Schema.Finite)(stored);
+      return decoded._tag === "Some" ? decoded.value : 0;
+    }),
+  );
+
+export const writeCompacted = (storage: DurableObjectStorage, total: number): Effect.Effect<void> =>
+  Effect.promise(() => storage.put({ [COMPACTED_KEY]: total })).pipe(Effect.asVoid);

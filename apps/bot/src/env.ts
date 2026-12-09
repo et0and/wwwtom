@@ -12,6 +12,8 @@ export const BotSecrets = Schema.Struct({
   TELEGRAM_WEBHOOK_SECRET: Schema.String.check(Schema.isMinLength(1)),
   /** The one Telegram user id allowed to talk to the bot. */
   TELEGRAM_OWNER_ID: Schema.String.check(Schema.isMinLength(1)),
+  /** Optional: without it Clay can open a URL but cannot search the web. */
+  BRAVE_SEARCH_API_KEY: Schema.optional(Schema.String),
 });
 
 export type BotSecrets = Schema.Schema.Type<typeof BotSecrets>;

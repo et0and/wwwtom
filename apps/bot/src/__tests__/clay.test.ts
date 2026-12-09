@@ -1,0 +1,43 @@
+import { describe, expect, it } from "vitest";
+import { persona, readableText } from "../clay.ts";
+
+describe("persona", () => {
+  it("names him and states what he can do", () => {
+    const prompt = persona([], 0);
+
+    expect(prompt).toContain("You are Clay");
+    expect(prompt).toContain("remember");
+    expect(prompt).toContain("search_web");
+    expect(prompt).toContain("no stored facts");
+  });
+
+  it("lists stored facts oldest first", () => {
+    const prompt = persona(["My sister is called Ada", "I prefer short answers"], 0);
+
+    expect(prompt).toContain("- My sister is called Ada");
+    expect(prompt.indexOf("My sister")).toBeLessThan(prompt.indexOf("I prefer"));
+  });
+
+  it("says so when earlier messages were compacted", () => {
+    expect(persona([], 42)).toContain("42 earlier messages were compacted");
+  });
+});
+
+describe("readableText", () => {
+  it("keeps the text and drops the markup", () => {
+    const html =
+      "<html><head><title>t</title><style>p{}</style></head><body><h1>Hi</h1><p>There &amp; back.</p></body></html>";
+
+    expect(readableText(html)).toBe("Hi There & back.");
+  });
+
+  it("drops scripts and noscript blocks entirely", () => {
+    const html = "<p>keep</p><script>alert(1)</script><noscript>fallback</noscript>";
+
+    expect(readableText(html)).toBe("keep");
+  });
+
+  it("collapses whitespace", () => {
+    expect(readableText("<p>a\n\n   b</p>")).toBe("a b");
+  });
+});

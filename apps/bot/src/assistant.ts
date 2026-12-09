@@ -1,11 +1,19 @@
-import { DateTime, Effect, Layer, Ref, Schema } from "effect";
-import { Chat, Prompt, Tool, Toolkit } from "effect/ai";
+import { Effect, Layer, Ref, Schema } from "effect";
+import { Chat, Prompt } from "effect/ai";
 import type { LanguageModel } from "effect/ai";
 import * as Arr from "effect/Array";
 import type { HttpClient } from "effect/http";
 import { BackingPersistence, PersistenceError } from "effect/persistence/Persistence";
 import type { BackingPersistenceStore } from "effect/persistence/Persistence";
 import { liveHttpClient } from "@tom/utils/http";
+import {
+  clayTools,
+  ClayToolkit,
+  persona,
+  readCompacted,
+  readFacts,
+  writeCompacted,
+} from "./clay.ts";
 import type { BotEnv } from "./env.ts";
 import { modelLayer as openAiChatLayer } from "./openai-chat.ts";
 import { replyTo, type Turn } from "./telegram.ts";
@@ -90,23 +98,6 @@ const modelLayer = (
 ): Layer.Layer<LanguageModel.LanguageModel, never, HttpClient.HttpClient> =>
   openAiChatLayer(env, sessionId);
 
-const CurrentTime = Tool.make("current_time", {
-  description: "Read the current time in ISO 8601 format.",
-  success: Schema.String,
-});
-
-const BotToolkit = Toolkit.make(CurrentTime);
-
-const toolsLayer = BotToolkit.toLayer(
-  BotToolkit.of({
-    current_time: () =>
-      Effect.gen(function* () {
-        const now = yield* DateTime.now;
-        return DateTime.formatIso(now);
-      }),
-  }),
-);
-
 /** Everything one turn needs, built once per Durable Object instance. */
 export const botLayer = (ctx: DurableObjectState, env: BotEnv) =>
   Layer.mergeAll(
@@ -114,7 +105,7 @@ export const botLayer = (ctx: DurableObjectState, env: BotEnv) =>
     // The object id is one stable value per chat, which is what OpenCode Go
     // asks a client to send as its session.
     modelLayer(env, ctx.id.toString()),
-    toolsLayer,
+    clayTools(ctx.storage, env),
   ).pipe(Layer.provideMerge(liveHttpClient()));
 
 /**
@@ -156,14 +147,27 @@ export const trimHistory = (
   return previousUser === -1 ? content : content.slice(previousUser);
 };
 
-const compact = (chat: Chat.Persisted): Effect.Effect<void> =>
+/**
+ * Drop what no longer fits, and count it.
+ *
+ * The persona is rebuilt every turn, so any system message already in the
+ * history is stale by definition and is removed here rather than kept.
+ */
+const compact = (chat: Chat.Persisted, storage: DurableObjectStorage): Effect.Effect<void> =>
   Effect.gen(function* () {
     const history = yield* Ref.get(chat.history);
-    const content = trimHistory(history.content);
-    if (content.length === history.content.length) return;
+    const withoutSystem = history.content.filter((message) => message.role !== "system");
+    const content = trimHistory(withoutSystem);
+    const dropped = withoutSystem.length - content.length;
 
-    const note = `Compacted ${history.content.length - content.length} earlier messages.`;
-    yield* Ref.set(chat.history, Prompt.make([{ role: "system", content: note }, ...content]));
+    if (dropped > 0) {
+      const already = yield* readCompacted(storage);
+      yield* writeCompacted(storage, already + dropped);
+    }
+
+    if (content.length !== history.content.length) {
+      yield* Ref.set(chat.history, Prompt.make(content));
+    }
   });
 
 /**
@@ -173,14 +177,27 @@ const compact = (chat: Chat.Persisted): Effect.Effect<void> =>
 export const runTurn = (ctx: DurableObjectState, env: BotEnv, turn: Turn) =>
   Effect.gen(function* () {
     const persistence = yield* Chat.Persistence;
-    const toolkit = yield* BotToolkit;
+    const toolkit = yield* ClayToolkit;
     const chat = yield* persistence.getOrCreate(turn.chatId);
 
-    yield* compact(chat);
+    yield* compact(chat, ctx.storage);
+
+    const [facts, compacted] = yield* Effect.all([
+      readFacts(ctx.storage),
+      readCompacted(ctx.storage),
+    ]);
 
     for (const round of Array.from({ length: MAX_TOOL_ROUNDS }, (_, index) => index)) {
       const response = yield* chat.generateText({
-        prompt: round === 0 ? turn.text : [],
+        // The persona leads every turn, so the model always knows who it is and
+        // what it has been told, even after the transcript was trimmed.
+        prompt:
+          round === 0
+            ? Prompt.make([
+                { role: "system", content: persona(facts, compacted) },
+                { role: "user", content: turn.text },
+              ])
+            : [],
         toolkit,
       });
       if (response.toolCalls.length === 0) {
