@@ -1,6 +1,6 @@
 import * as Cloudflare from "@alchemy.run/cloudflare";
 import { ALCHEMY_DEV } from "alchemy";
-import { Effect } from "effect";
+import { Effect, Schema } from "effect";
 import { ConfigError } from "effect/Config";
 import { SourceError } from "effect/ConfigProvider";
 import { Stack } from "alchemy/Stack";
@@ -16,6 +16,55 @@ const requiredSecrets = [
   "TELEGRAM_WEBHOOK_SECRET",
   "TELEGRAM_OWNER_ID",
 ] as const;
+
+const TelegramWebhookResult = Schema.Struct({
+  ok: Schema.Boolean,
+  description: Schema.optional(Schema.String),
+});
+
+/**
+ * Point the bot's webhook at this stage.
+ *
+ * Telegram only delivers to a URL that was registered with it, and the token
+ * that does the registering is a secret no human should have to copy around.
+ * `setWebhook` is idempotent, so every deploy can call it. Only `message`
+ * updates are subscribed: the bot ignores every other kind.
+ */
+const registerWebhook = (url: string, token: string, secret: string) =>
+  Effect.gen(function* () {
+    const failed = (message: string, cause?: unknown) =>
+      new InfrastructureConfigError({
+        variable: "TELEGRAM_AGENT_BOT_TOKEN",
+        message,
+        ...(cause !== undefined && { cause }),
+      });
+
+    const response = yield* Effect.tryPromise({
+      try: () =>
+        fetch(`https://api.telegram.org/bot${token}/setWebhook`, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            url,
+            secret_token: secret,
+            allowed_updates: ["message"],
+          }),
+        }),
+      catch: (cause) => failed(`Telegram setWebhook request failed: ${String(cause)}`, cause),
+    });
+
+    const body: unknown = yield* Effect.tryPromise({
+      try: () => response.json(),
+      catch: (cause) => failed("Telegram setWebhook returned an unreadable body", cause),
+    });
+
+    const decoded = Schema.decodeUnknownOption(TelegramWebhookResult)(body);
+    if (decoded._tag === "None" || !decoded.value.ok) {
+      const description =
+        decoded._tag === "Some" ? decoded.value.description : "unexpected response body";
+      return yield* failed(`Telegram rejected the webhook: ${description ?? "no reason given"}`);
+    }
+  });
 
 export const bot = Effect.gen(function* () {
   const stage = yield* Stage;
@@ -47,7 +96,7 @@ export const bot = Effect.gen(function* () {
       ? yield* Cloudflare.SecretsStore.Secret.ref("AXIOM_TOKEN", { stack: "wwwtom" })
       : undefined;
 
-  return yield* Cloudflare.Worker("wwwtom-bot", {
+  const worker = yield* Cloudflare.Worker("wwwtom-bot", {
     main: `${import.meta.dirname}/../../apps/bot/src/index.ts`,
     compatibility: { date: "2026-08-12", flags: ["nodejs_compat"] },
     // Only the custom domain: workers.dev would bypass the zone edge rules.
@@ -74,6 +123,18 @@ export const bot = Effect.gen(function* () {
       ...(axiomToken && { AXIOM_TOKEN: axiomToken }),
     },
   });
+
+  // Register after the Worker exists, so the first delivery cannot race the
+  // deploy. Local dev has no public URL, so it is skipped there.
+  if (!isAlchemyDev) {
+    yield* registerWebhook(
+      `https://${stageHost(stage, "bot")}/telegram`,
+      source.secrets.TELEGRAM_AGENT_BOT_TOKEN ?? "",
+      source.secrets.TELEGRAM_WEBHOOK_SECRET ?? "",
+    );
+  }
+
+  return worker;
 });
 
 export default Stack(
