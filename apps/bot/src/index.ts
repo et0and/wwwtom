@@ -12,7 +12,7 @@ import {
   toErrorMessage,
   toProblemResponse,
 } from "@tom/utils/worker";
-import { resolveBotEnv, type BotBindings, type BotEnv } from "./env.ts";
+import { resolveBotEnv, type BotBindings } from "./env.ts";
 import { Bot } from "./object.ts";
 import { toTurn, Turn } from "./telegram.ts";
 
@@ -21,10 +21,12 @@ class BotRequestError extends Schema.TaggedError<BotRequestError>()("BotRequestE
   cause: Schema.optional(Schema.Defect()),
 }) {}
 
-const handleRequest = (request: Request, env: BotEnv): Effect.Effect<Response> =>
+const handleRequest = (request: Request, rawEnv: BotBindings): Effect.Effect<Response> =>
   Effect.gen(function* () {
     const url = new URL(request.url);
 
+    // Health must not depend on the secret bundle: a missing key is a deploy
+    // bug, and the probe that tells you the Worker is up should still answer.
     if (url.pathname === "/health" && request.method === "GET") {
       return Response.json(
         Schema.encodeSync(healthResponseSchema)({ status: "healthy", timestamp: Date.now() }),
@@ -37,20 +39,34 @@ const handleRequest = (request: Request, env: BotEnv): Effect.Effect<Response> =
       return toProblemResponse(HttpStatus.MethodNotAllowed, "Method not allowed");
     }
 
+    const env = yield* Effect.tryPromise({
+      try: () => resolveBotEnv(rawEnv),
+      catch: (cause) =>
+        new BotRequestError({ message: "The TOM_SECRETS bundle is invalid", cause }),
+    }).pipe(
+      Effect.tapError((error) =>
+        Effect.logError(error.message, { error: toErrorMessage(error.cause) }),
+      ),
+      Effect.option,
+    );
+    if (Option.isNone(env)) {
+      return toProblemResponse(HttpStatus.InternalServerError, "Bot is misconfigured");
+    }
+
     const provided = request.headers.get("x-telegram-bot-api-secret-token") ?? "";
-    if (!(yield* Effect.sync(() => timingSafeEqual(provided, env.TELEGRAM_WEBHOOK_SECRET)))) {
+    if (!(yield* Effect.sync(() => timingSafeEqual(provided, env.value.TELEGRAM_WEBHOOK_SECRET)))) {
       return toProblemResponse(HttpStatus.BadRequest, "Invalid Telegram secret token", {
         type: ProblemType.Unauthorized,
       });
     }
 
     const body = yield* Effect.promise(() => request.text());
-    const turn = toTurn(body, env.TELEGRAM_OWNER_ID);
+    const turn = toTurn(body, env.value.TELEGRAM_OWNER_ID);
     if (turn === undefined) return new Response(null, { status: HttpStatus.NoContent });
 
     const queued = yield* Effect.tryPromise({
       try: () =>
-        env.Bot.getByName(turn.chatId).fetch("https://bot/enqueue", {
+        env.value.Bot.getByName(turn.chatId).fetch("https://bot/enqueue", {
           method: "POST",
           body: JSON.stringify(Schema.encodeSync(Turn)(turn)),
         }),
@@ -75,10 +91,9 @@ const handleRequest = (request: Request, env: BotEnv): Effect.Effect<Response> =
 
 const worker = {
   fetch: async (request: Request, rawEnv: BotBindings): Promise<Response> => {
-    // A misconfigured bundle is a deploy error, not a request error: let it
-    // throw so the runtime logs it and Telegram retries the delivery.
+    // Only the shared env is resolved here. The bot's own secrets resolve
+    // inside the handler, so a bad bundle cannot take `/health` down with it.
     const meta = await readCloudflareEnv(rawEnv);
-    const env = await resolveBotEnv(rawEnv);
 
     const otel = otelConfigFromResolvedEnv(meta);
     attachRequestContext(request, {
@@ -87,7 +102,7 @@ const worker = {
       ...(otel && { otel }),
     });
 
-    return runEffect(handleRequest(request, env), logContextFromRequest(request, "wwwtom-bot"));
+    return runEffect(handleRequest(request, rawEnv), logContextFromRequest(request, "wwwtom-bot"));
   },
 };
 
