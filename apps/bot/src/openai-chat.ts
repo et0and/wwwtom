@@ -217,7 +217,7 @@ const request = (
     const response = yield* client
       .post(`${env.AGENT_BASE_URL}/chat/completions`, {
         headers: Headers.fromInput({
-          Authorization: `Bearer ${env.AGENT_API_KEY}`,
+          Authorization: `Bearer ${env.OPENCODE_API_KEY}`,
           "Content-Type": "application/json",
         }),
         body: HttpBody.jsonUnsafe(body),

@@ -53,7 +53,7 @@ const unusedNamespace: BotNamespace = {
 
 export const botEnv = (overrides: Partial<BotEnv> = {}): BotEnv => ({
   Bot: unusedNamespace,
-  AGENT_API_KEY: "agent-key",
+  OPENCODE_API_KEY: "agent-key",
   AGENT_BASE_URL: "https://agent.test",
   AGENT_MODEL: "test-model",
   PHOTON_API_KEY: "photon-key",

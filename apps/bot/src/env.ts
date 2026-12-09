@@ -6,7 +6,7 @@ import { readCloudflareEnv, type CloudflareEnv } from "@tom/utils/config";
  * merged into `BotEnv` before anything else reads the env.
  */
 export const BotSecrets = Schema.Struct({
-  AGENT_API_KEY: Schema.String.check(Schema.isMinLength(1)),
+  OPENCODE_API_KEY: Schema.String.check(Schema.isMinLength(1)),
   PHOTON_API_KEY: Schema.String.check(Schema.isMinLength(1)),
   PHOTON_PROJECT_ID: Schema.String.check(Schema.isMinLength(1)),
   PHOTON_WEBHOOK_SECRET: Schema.String.check(Schema.isMinLength(1)),

@@ -147,7 +147,7 @@ describe("Bot queue", () => {
       TOM_SECRETS: {
         get: async () =>
           JSON.stringify({
-            AGENT_API_KEY: "agent-key",
+            OPENCODE_API_KEY: "agent-key",
             PHOTON_API_KEY: "photon-key",
             PHOTON_PROJECT_ID: "project-id",
             PHOTON_WEBHOOK_SECRET: "whsec_c2VjcmV0",
