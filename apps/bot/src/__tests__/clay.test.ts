@@ -18,8 +18,9 @@ describe("persona", () => {
     expect(prompt.indexOf("My sister")).toBeLessThan(prompt.indexOf("I prefer"));
   });
 
-  it("says so when earlier messages were compacted", () => {
-    expect(persona([], 42)).toContain("42 earlier messages were compacted");
+  it("points at search_history when older messages are out of view", () => {
+    expect(persona([], 42)).toContain("42 earlier messages are not in view");
+    expect(persona([], 42)).toContain("search_history");
   });
 });
 

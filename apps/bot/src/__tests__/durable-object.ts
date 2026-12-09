@@ -1,8 +1,33 @@
+import { DatabaseSync } from "node:sqlite";
 import type { BotEnv, BotNamespace } from "../env.ts";
 
 type FakeTransaction = {
   readonly get: <T>(key: string) => Promise<T | undefined>;
   readonly put: <T>(entries: Record<string, T>) => Promise<void>;
+};
+
+/** Real SQLite for the Durable Object's SQL storage, with the cursor shape it needs. */
+export const fakeSql = (): SqlStorage => {
+  const db = new DatabaseSync(":memory:");
+
+  const cursor = (rows: ReadonlyArray<unknown>) => ({
+    toArray: () => [...rows],
+    one: () => {
+      if (rows.length !== 1) throw new Error("one() needs exactly one row");
+      return rows[0];
+    },
+  });
+
+  return {
+    exec: (query: string, ...bindings: ReadonlyArray<string | number | null>) => {
+      const statement = query.trim().replace(/;$/, "");
+      if (/^select\b/i.test(statement)) {
+        return cursor(db.prepare(statement).all(...bindings));
+      }
+      db.prepare(statement).run(...bindings);
+      return cursor([]);
+    },
+  } as SqlStorage;
 };
 
 /**
@@ -44,7 +69,10 @@ export const fakeState = () => {
   } as DurableObjectStorage;
 
   return {
-    state: { storage, id: { toString: () => "do-id-1" } } as DurableObjectState,
+    state: {
+      storage: { ...storage, sql: fakeSql() },
+      id: { toString: () => "do-id-1" },
+    } as DurableObjectState,
     data,
     alarmAt: () => alarm,
   };

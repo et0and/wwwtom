@@ -2,6 +2,7 @@ import { DateTime, Effect, Layer, Option, Schema } from "effect";
 import { Tool, Toolkit } from "effect/ai";
 import { Headers, HttpClient } from "effect/http";
 import type { BotEnv } from "./env.ts";
+import { searchTranscript } from "./transcript.ts";
 
 /**
  * Clay's identity, his durable memory, and the tools he can actually use.
@@ -13,7 +14,6 @@ import type { BotEnv } from "./env.ts";
 
 /** One owner, one chat, so memory is a flat list rather than a retrieval index. */
 const FACTS_KEY = "facts";
-const COMPACTED_KEY = "compacted";
 
 /** A fact is a sentence, not a document. Old ones fall off the front. */
 const MAX_FACTS = 200;
@@ -218,7 +218,21 @@ const SearchWeb = Tool.make("search_web", {
   success: Schema.String,
 });
 
-export const ClayToolkit = Toolkit.make(Remember, Forget, CurrentTime, FetchUrl, SearchWeb);
+const SearchHistory = Tool.make("search_history", {
+  description:
+    "Search every message your owner has ever sent, including ones outside your current context window. Use it when they refer to something you cannot see.",
+  parameters: Schema.Struct({ query: Schema.String }),
+  success: Schema.String,
+});
+
+export const ClayToolkit = Toolkit.make(
+  Remember,
+  Forget,
+  CurrentTime,
+  FetchUrl,
+  SearchWeb,
+  SearchHistory,
+);
 
 /**
  * Handlers are bound to one Durable Object's storage, so a fact is written to
@@ -240,6 +254,7 @@ export const clayTools = (storage: DurableObjectStorage, env: BotEnv) =>
           current_time: () => Effect.map(DateTime.now, DateTime.formatIso),
           fetch_url: ({ url }) => fetchPage(client, url),
           search_web: ({ query }) => searchWeb(client, env, query),
+          search_history: ({ query }) => searchTranscript(storage.sql, query),
         }),
       );
     }),
@@ -256,7 +271,7 @@ const factsSection = (facts: ReadonlyArray<string>): string =>
  * `compacted` is how many earlier messages were dropped to fit the context
  * window. Saying so is better than pretending the conversation began just now.
  */
-export const persona = (facts: ReadonlyArray<string>, compacted: number): string =>
+export const persona = (facts: ReadonlyArray<string>, older: number): string =>
   [
     "You are Clay, a personal assistant who talks to exactly one person over Telegram.",
     "",
@@ -272,18 +287,7 @@ export const persona = (facts: ReadonlyArray<string>, compacted: number): string
     "- `search_web` finds pages, `fetch_url` reads one. Cite the URL when you use them.",
     "",
     factsSection(facts),
-    ...(compacted > 0
-      ? ["", `${compacted} earlier messages were compacted to fit your context window.`]
+    ...(older > 0
+      ? ["", `${older} earlier messages are not in view. Use \`search_history\` to find them.`]
       : []),
   ].join("\n");
-
-export const readCompacted = (storage: DurableObjectStorage): Effect.Effect<number> =>
-  Effect.promise(() => storage.get<unknown>(COMPACTED_KEY)).pipe(
-    Effect.map((stored) => {
-      const decoded = Schema.decodeUnknownOption(Schema.Finite)(stored);
-      return decoded._tag === "Some" ? decoded.value : 0;
-    }),
-  );
-
-export const writeCompacted = (storage: DurableObjectStorage, total: number): Effect.Effect<void> =>
-  Effect.promise(() => storage.put({ [COMPACTED_KEY]: total })).pipe(Effect.asVoid);
