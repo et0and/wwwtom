@@ -4,7 +4,7 @@ import { trimHistory } from "../assistant.ts";
 
 const history = (turns: number, text = "message") => {
   const messages: Array<{ role: "system" | "user" | "assistant"; content: string }> = [
-    { role: "system", content: "You answer iMessages." },
+    { role: "system", content: "You answer Telegram messages." },
   ];
   for (let index = 0; index < turns; index += 1) {
     messages.push({ role: index % 2 === 0 ? "user" : "assistant", content: `${text} ${index}` });

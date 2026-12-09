@@ -56,8 +56,8 @@ export const botEnv = (overrides: Partial<BotEnv> = {}): BotEnv => ({
   OPENCODE_API_KEY: "agent-key",
   AGENT_BASE_URL: "https://agent.test",
   AGENT_MODEL: "test-model",
-  PHOTON_API_KEY: "photon-key",
-  PHOTON_PROJECT_ID: "project-id",
-  PHOTON_WEBHOOK_SECRET: "whsec_c2VjcmV0",
+  TELEGRAM_AGENT_BOT_TOKEN: "bot-token",
+  TELEGRAM_OWNER_ID: "424242",
+  TELEGRAM_WEBHOOK_SECRET: "webhook-secret",
   ...overrides,
 });

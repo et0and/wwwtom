@@ -4,15 +4,15 @@ import { ProblemType } from "@tom/constants/problem";
 import { toErrorMessage, toProblemResponse } from "@tom/utils/worker";
 import { botLayer, runTurn } from "./assistant.ts";
 import { resolveBotEnv, type BotBindings, type BotEnv } from "./env.ts";
-import { Turn } from "./photon.ts";
+import { Turn } from "./telegram.ts";
 
 const TURN_PREFIX = "turn:";
 const NEXT_SEQ_KEY = "nextSeq";
 const SEEN_PREFIX = "seen:";
-/** Photon stops retrying a delivery after four days. */
+/** Telegram retries a delivery for about a day; keep keys well past that. */
 const SEEN_RETENTION_MS = 5 * 24 * 60 * 60 * 1000;
 const PRUNE_EVERY = 100;
-/** A failed turn retries soon, but not in a hot loop against Photon. */
+/** A failed turn retries soon, but not in a hot loop against Telegram. */
 const RETRY_DELAY_MS = 30_000;
 
 const turnKey = (seq: number) => `${TURN_PREFIX}${seq}`;
@@ -38,7 +38,7 @@ const pendingTurns = (storage: DurableObjectStorage): Effect.Effect<ReadonlyArra
   });
 
 /**
- * One transaction, so a Photon retry of the same `webhook-id` never enqueues a
+ * One transaction, so a Telegram retry of the same `update_id` never enqueues a
  * second turn: the dedupe read and the queue write commit together.
  */
 const enqueue = (
@@ -63,7 +63,7 @@ const enqueue = (
   );
 
 /**
- * Photon retries a delivery for four days, so a dedupe key is only needed that
+ * Telegram retries a delivery for about a day, so a dedupe key is only needed that
  * long. Prune on every hundredth enqueue so the `seen:*` set stays bounded
  * instead of growing by one key per message forever.
  */
@@ -93,7 +93,7 @@ const drain = (ctx: DurableObjectState, env: BotEnv) =>
         Effect.catch((error) =>
           Effect.gen(function* () {
             yield* Effect.logError("turn failed; leaving it queued", {
-              spaceId: head.turn.spaceId,
+              chatId: head.turn.chatId,
               messageId: head.turn.messageId,
               error: toErrorMessage(error),
             });
@@ -108,15 +108,15 @@ const drain = (ctx: DurableObjectState, env: BotEnv) =>
       }
 
       yield* Effect.promise(() => ctx.storage.delete(turnKey(head.seq)));
-      yield* Effect.logInfo("replied to a Photon message", {
-        spaceId: head.turn.spaceId,
+      yield* Effect.logInfo("replied to a Telegram message", {
+        chatId: head.turn.chatId,
         messageId: head.turn.messageId,
       });
     }
   });
 
 /**
- * One Durable Object per Photon space. The Worker forwards a `Turn`; this class
+ * One Durable Object per Telegram chat. The Worker forwards a `Turn`; this class
  * owns the Chat, the queue and the single alarm-driven turn at a time.
  */
 export class Bot {
@@ -160,7 +160,7 @@ export class Bot {
   async alarm(): Promise<void> {
     // A Durable Object receives the Worker's raw bindings, so the TOM_SECRETS
     // bundle is still a binding here. Resolve it before building the layer, or
-    // the model and Photon calls would read `undefined` credentials.
+    // the model and Telegram calls would read `undefined` credentials.
     const env = await resolveBotEnv(this.env);
 
     await Effect.runPromise(drain(this.ctx, env).pipe(Effect.provide(botLayer(this.ctx, env))));

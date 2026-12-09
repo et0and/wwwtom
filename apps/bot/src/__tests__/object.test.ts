@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Option, Schema } from "effect";
 import { Bot } from "../object.ts";
-import type { Turn } from "../photon.ts";
+import { Turn } from "../telegram.ts";
 import type { BotBindings } from "../env.ts";
 import { botEnv, fakeState } from "./durable-object.ts";
 
@@ -16,7 +16,7 @@ const ChatRequest = Schema.Struct({
   ),
 });
 
-const PhotonReply = Schema.Struct({ content: Schema.Struct({ text: Schema.String }) });
+const TelegramSend = Schema.Struct({ chat_id: Schema.String, text: Schema.String });
 
 /** Echo the last user text so a recorded reply proves which turn produced it. */
 const lastUserText = (body: string): string => {
@@ -34,21 +34,21 @@ const chatReply = (text: string) =>
     usage: { prompt_tokens: 1, completion_tokens: 1 },
   });
 
-const stubPhoton = (photonStatus = 202) => {
+const stubTelegram = (telegramStatus = 200) => {
   const sent: string[] = [];
   const historyLengths: number[] = [];
   const models: string[] = [];
-  const photonAuth: string[] = [];
+  const sendUrls: string[] = [];
 
   vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
     const request = new Request(input, init);
-    if (new URL(request.url).origin === "https://api.photon.codes") {
-      photonAuth.push(request.headers.get("authorization") ?? "");
-      const reply = Schema.decodeUnknownSync(Schema.fromJsonString(PhotonReply))(
+    if (new URL(request.url).origin === "https://api.telegram.org") {
+      sendUrls.push(request.url);
+      const payload = Schema.decodeUnknownSync(Schema.fromJsonString(TelegramSend))(
         await request.text(),
       );
-      sent.push(reply.content.text);
-      return new Response(null, { status: photonStatus });
+      sent.push(payload.text);
+      return Response.json({ ok: true }, { status: telegramStatus });
     }
 
     const body = await request.text();
@@ -60,14 +60,13 @@ const stubPhoton = (photonStatus = 202) => {
     return chatReply(lastUserText(body));
   });
 
-  return { sent, historyLengths, models, photonAuth };
+  return { sent, historyLengths, models, sendUrls };
 };
 
 const makeTurn = (messageId: string, text: string, eventId = `evt_${messageId}`): Turn => ({
   eventId,
   messageId,
-  spaceId: "pho_space_1",
-  senderId: "pho_agent_1",
+  chatId: "424242",
   text,
   receivedAt: 1_700_000_000_000,
 });
@@ -83,7 +82,7 @@ afterEach(() => {
 });
 
 describe("Bot queue", () => {
-  it("enqueues a webhook once and treats the retry as a duplicate", async () => {
+  it("enqueues an update once and treats the retry as a duplicate", async () => {
     const { state, data } = fakeState();
     const bot = new Bot(state, botEnv());
     const turn = makeTurn("pho_msg_1", "hello");
@@ -108,11 +107,11 @@ describe("Bot queue", () => {
 
   it("answers queued turns in arrival order and keeps the conversation", async () => {
     const { state, data } = fakeState();
-    const { sent, historyLengths, models } = stubPhoton();
+    const { sent, historyLengths, models } = stubTelegram();
     const bot = new Bot(state, botEnv());
-    // A successful turn compacts the history: one user message, then the pair.
-    await enqueue(bot, makeTurn("pho_msg_1", "one"));
-    await enqueue(bot, makeTurn("pho_msg_2", "two"));
+
+    await enqueue(bot, makeTurn("1", "one"));
+    await enqueue(bot, makeTurn("2", "two"));
     await bot.alarm();
 
     expect(sent).toEqual(["one", "two"]);
@@ -124,10 +123,10 @@ describe("Bot queue", () => {
 
   it("keeps the turn queued when the reply cannot be sent", async () => {
     const { state, data, alarmAt } = fakeState();
-    const { sent } = stubPhoton(503);
+    const { sent } = stubTelegram(500);
     const bot = new Bot(state, botEnv());
 
-    await enqueue(bot, makeTurn("pho_msg_1", "one"));
+    await enqueue(bot, makeTurn("1", "one"));
     await bot.alarm();
 
     expect(sent).toEqual(["one"]);
@@ -137,7 +136,7 @@ describe("Bot queue", () => {
 
   it("resolves the secret bundle inside the Durable Object", async () => {
     const { state } = fakeState();
-    const { sent, photonAuth } = stubPhoton();
+    const { sent, sendUrls } = stubTelegram();
     // Production hands the object raw bindings: the credentials exist only
     // inside the TOM_SECRETS bundle, never as top-level env keys.
     const raw: BotBindings = {
@@ -148,19 +147,19 @@ describe("Bot queue", () => {
         get: async () =>
           JSON.stringify({
             OPENCODE_API_KEY: "agent-key",
-            PHOTON_API_KEY: "photon-key",
-            PHOTON_PROJECT_ID: "project-id",
-            PHOTON_WEBHOOK_SECRET: "whsec_c2VjcmV0",
+            TELEGRAM_AGENT_BOT_TOKEN: "bot-token",
+            TELEGRAM_WEBHOOK_SECRET: "webhook-secret",
+            TELEGRAM_OWNER_ID: "424242",
           }),
       },
     };
 
     const bot = new Bot(state, raw);
-    await enqueue(bot, makeTurn("pho_msg_1", "one"));
+    await enqueue(bot, makeTurn("1", "one"));
     await bot.alarm();
 
     expect(sent).toEqual(["one"]);
-    // An unresolved bundle would send `Bearer undefined` here.
-    expect(photonAuth).toEqual(["Bearer photon-key"]);
+    // An unresolved bundle would send to `/botundefined/sendMessage` here.
+    expect(sendUrls).toEqual(["https://api.telegram.org/botbot-token/sendMessage"]);
   });
 });

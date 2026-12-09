@@ -7,7 +7,7 @@ import { BackingPersistence, PersistenceError } from "effect/persistence/Persist
 import type { BackingPersistenceStore } from "effect/persistence/Persistence";
 import type { BotEnv } from "./env.ts";
 import { modelLayer as openAiChatLayer } from "./openai-chat.ts";
-import { replyTo, type Turn } from "./photon.ts";
+import { replyTo, type Turn } from "./telegram.ts";
 
 /** The store id `Chat.layerPersisted` prefixes every chat key with. */
 const CHAT_STORE_ID = "alchemy.chat";
@@ -162,7 +162,7 @@ export const runTurn = (ctx: DurableObjectState, env: BotEnv, turn: Turn) =>
   Effect.gen(function* () {
     const persistence = yield* Chat.Persistence;
     const toolkit = yield* BotToolkit;
-    const chat = yield* persistence.getOrCreate(turn.spaceId);
+    const chat = yield* persistence.getOrCreate(turn.chatId);
 
     yield* compact(chat);
 

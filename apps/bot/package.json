@@ -15,8 +15,7 @@
     "@tom/constants": "workspace:*",
     "@tom/schemas": "workspace:*",
     "@tom/utils": "workspace:*",
-    "effect": "catalog:",
-    "standardwebhooks": "1.4.2"
+    "effect": "catalog:"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^4.20250408.0",

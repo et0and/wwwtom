@@ -1,5 +1,4 @@
 import { Effect, Option, Schema } from "effect";
-import { Webhook } from "standardwebhooks";
 import { HttpStatus } from "@tom/constants/http";
 import { ProblemType } from "@tom/constants/problem";
 import { healthResponseSchema } from "@tom/schemas/health";
@@ -14,7 +13,7 @@ import {
 } from "@tom/utils/worker";
 import { BotSecrets, type BotBindings } from "./env.ts";
 import { Bot } from "./object.ts";
-import { toTurn, Turn } from "./photon.ts";
+import { toTurn, Turn } from "./telegram.ts";
 
 /** The Worker's env before the secret bundle is parsed and merged in. */
 type WorkerEnv = BotBindings;
@@ -24,32 +23,22 @@ class BotRequestError extends Schema.TaggedError<BotRequestError>()("BotRequestE
   cause: Schema.optional(Schema.Defect()),
 }) {}
 
-const webhookHeaders = (request: Request) => ({
-  "webhook-id": request.headers.get("webhook-id") ?? "",
-  "webhook-timestamp": request.headers.get("webhook-timestamp") ?? "",
-  "webhook-signature": request.headers.get("webhook-signature") ?? "",
-});
+const encoder = new TextEncoder();
 
 /**
- * Verify the signature over the exact bytes Photon signed, before parsing
- * anything. A rejected request never reaches a Durable Object.
+ * Constant-time byte compare, so a wrong secret guess leaks nothing through
+ * timing. Lengths are compared first, which is not secret. WebCrypto has no
+ * portable primitive for this, and the Cloudflare-only `timingSafeEqual` would
+ * not run under Node in the tests.
  */
-const verifyWebhook = (secret: string, request: Request, body: string): Effect.Effect<boolean> =>
-  Effect.try({
-    try: () => {
-      new Webhook(secret).verify(body, webhookHeaders(request), { jsonParse: false });
-    },
-    catch: (cause) =>
-      new BotRequestError({ message: "Photon signature verification failed", cause }),
-  }).pipe(
-    Effect.as(true),
-    Effect.catch((error) =>
-      Effect.gen(function* () {
-        yield* Effect.logWarning(error.message, { error: toErrorMessage(error) });
-        return false;
-      }),
-    ),
-  );
+const constantTimeEqual = (left: Uint8Array, right: Uint8Array): boolean => {
+  if (left.byteLength !== right.byteLength) return false;
+  const diff = left.reduce((acc, byte, index) => acc | (byte ^ (right[index] ?? 0)), 0);
+  return diff === 0;
+};
+
+const secretMatches = (provided: string, expected: string): Effect.Effect<boolean> =>
+  Effect.sync(() => constantTimeEqual(encoder.encode(provided), encoder.encode(expected)));
 
 const handleRequest = (request: Request, env: WorkerEnv): Effect.Effect<Response> =>
   Effect.gen(function* () {
@@ -60,7 +49,7 @@ const handleRequest = (request: Request, env: WorkerEnv): Effect.Effect<Response
         Schema.encodeSync(healthResponseSchema)({ status: "healthy", timestamp: Date.now() }),
       );
     }
-    if (url.pathname !== "/photon") {
+    if (url.pathname !== "/telegram") {
       return toProblemResponse(HttpStatus.NotFound, "Not found", { type: ProblemType.NotFound });
     }
     if (request.method !== "POST") {
@@ -73,32 +62,33 @@ const handleRequest = (request: Request, env: WorkerEnv): Effect.Effect<Response
       return toProblemResponse(HttpStatus.InternalServerError, "Bot secrets are invalid");
     }
 
-    const body = yield* Effect.promise(() => request.text());
-    if (!(yield* verifyWebhook(secrets.PHOTON_WEBHOOK_SECRET, request, body))) {
-      return toProblemResponse(HttpStatus.BadRequest, "Invalid Photon signature", {
+    const provided = request.headers.get("x-telegram-bot-api-secret-token") ?? "";
+    if (!(yield* secretMatches(provided, secrets.TELEGRAM_WEBHOOK_SECRET))) {
+      return toProblemResponse(HttpStatus.BadRequest, "Invalid Telegram secret token", {
         type: ProblemType.Unauthorized,
       });
     }
 
-    const turn = toTurn(request.headers.get("webhook-id") ?? "", body);
+    const body = yield* Effect.promise(() => request.text());
+    const turn = toTurn(body, secrets.TELEGRAM_OWNER_ID);
     if (turn === undefined) return new Response(null, { status: HttpStatus.NoContent });
 
     const queued = yield* Effect.tryPromise({
       try: () =>
-        env.Bot.getByName(turn.spaceId).fetch("https://bot/enqueue", {
+        env.Bot.getByName(turn.chatId).fetch("https://bot/enqueue", {
           method: "POST",
           body: JSON.stringify(Schema.encodeSync(Turn)(turn)),
         }),
       catch: (cause) =>
-        new BotRequestError({ message: "Failed to reach the space Durable Object", cause }),
+        new BotRequestError({ message: "Failed to reach the chat Durable Object", cause }),
     }).pipe(
       Effect.tapError((error) =>
-        Effect.logError(error.message, { spaceId: turn.spaceId, error: toErrorMessage(error) }),
+        Effect.logError(error.message, { chatId: turn.chatId, error: toErrorMessage(error) }),
       ),
       Effect.option,
     );
 
-    // Photon retries a non-2xx, and the turn's dedupe key makes that safe.
+    // Telegram retries a non-2xx, and the turn's dedupe key makes that safe.
     if (Option.isNone(queued) || !queued.value.ok) {
       return toProblemResponse(HttpStatus.ServiceUnavailable, "Failed to queue the turn", {
         type: ProblemType.Upstream,

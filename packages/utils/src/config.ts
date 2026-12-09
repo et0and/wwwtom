@@ -207,9 +207,9 @@ const secretKeys = [
   "TURBO_CACHE_TOKEN",
   "TURBO_CACHE_SIGNATURE_KEY",
   "OPENCODE_API_KEY",
-  "PHOTON_API_KEY",
-  "PHOTON_PROJECT_ID",
-  "PHOTON_WEBHOOK_SECRET",
+  "TELEGRAM_AGENT_BOT_TOKEN",
+  "TELEGRAM_OWNER_ID",
+  "TELEGRAM_WEBHOOK_SECRET",
 ] as const;
 
 export type ResolvedCloudflareEnv = CloudflareEnv & { AXIOM_TOKEN?: string };

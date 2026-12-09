@@ -1,43 +1,36 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { Webhook } from "standardwebhooks";
 import worker from "../index.ts";
 import { Bot } from "../object.ts";
 import { botEnv, fakeState } from "./durable-object.ts";
 
-const secret = "whsec_c2VjcmV0";
+const SECRET = "webhook-secret";
 
 const body = JSON.stringify({
-  type: "message.received",
-  data: {
-    object: {
-      id: "pho_msg_1",
-      platform: "imessage",
-      status: "received",
-      content: { type: "text", format: "plain", text: "hello" },
-      sentBy: { id: "pho_user_1", kind: "human" },
-      receivedBy: { id: "pho_agent_1", kind: "agent" },
-      space: { id: "pho_space_1", kind: "direct" },
-    },
+  update_id: 991,
+  message: {
+    message_id: 77,
+    chat: { id: 424242, type: "private" },
+    from: { id: 424242, is_bot: false },
+    text: "hello",
   },
 });
 
-const signedRequest = (options: { signature?: string } = {}) => {
-  const timestamp = new Date();
-  const headers = {
-    "content-type": "application/json",
-    "webhook-id": "evt_1",
-    "webhook-timestamp": String(Math.floor(timestamp.getTime() / 1000)),
-    "webhook-signature": options.signature ?? new Webhook(secret).sign("evt_1", timestamp, body),
-  };
-  return new Request("https://bot.tom.so/photon", { method: "POST", headers, body });
-};
+const post = (options: { secret?: string; payload?: string } = {}) =>
+  new Request("https://bot.tom.so/telegram", {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      "x-telegram-bot-api-secret-token": options.secret ?? SECRET,
+    },
+    body: options.payload ?? body,
+  });
 
 afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe("POST /photon", () => {
-  it("rejects a bad signature before the turn reaches a Durable Object", async () => {
+describe("POST /telegram", () => {
+  it("rejects a bad secret token before the update reaches a Durable Object", async () => {
     const forwarded: string[] = [];
     const env = botEnv({
       Bot: {
@@ -52,36 +45,58 @@ describe("POST /photon", () => {
       },
     });
 
-    const response = await worker.fetch(signedRequest({ signature: "v1,bogus" }), env);
+    const response = await worker.fetch(post({ secret: "not-the-secret" }), env);
 
     expect(response.status).toBe(400);
     expect(forwarded).toEqual([]);
   });
 
-  it("forwards a signed message to the space Durable Object and acks", async () => {
+  it("forwards an owner update to the chat Durable Object and acks", async () => {
     const { state, data } = fakeState();
     const bot = new Bot(state, botEnv());
-    const spaces: string[] = [];
+    const chats: string[] = [];
     const env = botEnv({
       Bot: {
         getByName: (name) => {
-          spaces.push(name);
+          chats.push(name);
           return { fetch: (input, init) => bot.fetch(new Request(input, init)) };
         },
       },
     });
 
-    const response = await worker.fetch(signedRequest(), env);
+    const response = await worker.fetch(post(), env);
 
     expect(response.status).toBe(204);
-    expect(spaces).toEqual(["pho_space_1"]);
+    expect(chats).toEqual(["424242"]);
     expect(data.get("turn:0")).toMatchObject({
-      eventId: "evt_1",
-      messageId: "pho_msg_1",
-      spaceId: "pho_space_1",
-      senderId: "pho_agent_1",
+      eventId: "991",
+      messageId: "77",
+      chatId: "424242",
       text: "hello",
     });
+  });
+
+  it("acks an update from a stranger without queuing it", async () => {
+    const { state, data } = fakeState();
+    const bot = new Bot(state, botEnv());
+    const env = botEnv({
+      Bot: { getByName: () => ({ fetch: (input, init) => bot.fetch(new Request(input, init)) }) },
+    });
+
+    const stranger = JSON.stringify({
+      update_id: 992,
+      message: {
+        message_id: 78,
+        chat: { id: 9, type: "private" },
+        from: { id: 9, is_bot: false },
+        text: "let me in",
+      },
+    });
+
+    const response = await worker.fetch(post({ payload: stranger }), env);
+
+    expect(response.status).toBe(204);
+    expect([...data.keys()].filter((key) => key.startsWith("turn:"))).toEqual([]);
   });
 
   it("reports healthy", async () => {

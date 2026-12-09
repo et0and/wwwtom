@@ -7,9 +7,10 @@ import { readCloudflareEnv, type CloudflareEnv } from "@tom/utils/config";
  */
 export const BotSecrets = Schema.Struct({
   OPENCODE_API_KEY: Schema.String.check(Schema.isMinLength(1)),
-  PHOTON_API_KEY: Schema.String.check(Schema.isMinLength(1)),
-  PHOTON_PROJECT_ID: Schema.String.check(Schema.isMinLength(1)),
-  PHOTON_WEBHOOK_SECRET: Schema.String.check(Schema.isMinLength(1)),
+  TELEGRAM_AGENT_BOT_TOKEN: Schema.String.check(Schema.isMinLength(1)),
+  TELEGRAM_WEBHOOK_SECRET: Schema.String.check(Schema.isMinLength(1)),
+  /** The one Telegram user id allowed to talk to the bot. */
+  TELEGRAM_OWNER_ID: Schema.String.check(Schema.isMinLength(1)),
 });
 
 export type BotSecrets = Schema.Schema.Type<typeof BotSecrets>;
@@ -30,7 +31,7 @@ export type BotNamespace = {
  * resolve them before reading one.
  */
 export type BotBindings = CloudflareEnv & {
-  /** One Durable Object per Photon space; the object name is the space id. */
+  /** One Durable Object per Telegram chat; the object name is the chat id. */
   readonly Bot: BotNamespace;
   /** OpenAI chat-completions base URL, e.g. OpenCode Go's `/openai/v1`. */
   readonly AGENT_BASE_URL: string;

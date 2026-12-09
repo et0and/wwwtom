@@ -283,9 +283,6 @@ importers:
       effect:
         specifier: 'catalog:'
         version: 4.1.2
-      standardwebhooks:
-        specifier: 1.4.2
-        version: 1.4.2
     devDependencies:
       '@cloudflare/workers-types':
         specifier: ^4.20250408.0
@@ -7470,9 +7467,6 @@ packages:
   standardized-audio-context@25.3.77:
     resolution: {integrity: sha512-Ki9zNz6pKcC5Pi+QPjPyVsD9GwJIJWgryji0XL9cAJXMGyn+dPOf6Qik1AHei0+UNVcc4BOCa0hWLBzlwqsW/A==}
 
-  standardwebhooks@1.4.2:
-    resolution: {integrity: sha512-o+vfJtMhDfyEYh9d8qdPcr4OWN7uhru7CARM+sGaGtvc4c8+Sc/tCCFIsixuZK+lGFexM1TRXY4rAKUe7QUHbA==}
-
   std-env@3.10.0:
     resolution: {integrity: sha512-5GS12FdOZNliM5mAOxFRg7Ir0pWz8MdpYm6AY6VPkGpbA7ZzmbzNcBJQ0GPvvyWgcY7QAhCgf9Uy89I03faLkg==}
 
@@ -14310,8 +14304,6 @@ snapshots:
       '@babel/runtime': 7.29.2
       automation-events: 7.1.19
       tslib: 2.8.1
-
-  standardwebhooks@1.4.2: {}
 
   std-env@3.10.0: {}
 
