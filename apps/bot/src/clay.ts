@@ -133,12 +133,22 @@ const ExaResults = Schema.Struct({
 const httpGet = (client: HttpClient.HttpClient, url: string, headers: Record<string, string>) =>
   client.get(url, { headers: Headers.fromInput(headers) });
 
+/**
+ * A tool told the model something went wrong. The Effect channel carries it so
+ * a failure is not mistaken for content; the tool layer turns it into the
+ * sentence the model reads.
+ */
+export class ToolError extends Schema.TaggedError<ToolError>()("ToolError", {
+  message: Schema.String,
+  cause: Schema.optional(Schema.Defect()),
+}) {}
+
 /** Exa extracts clean text, including from pages that need JavaScript. */
 const exaExtract = (
   client: HttpClient.HttpClient,
   key: string,
   url: string,
-): Effect.Effect<string | undefined> =>
+): Effect.Effect<string, ToolError> =>
   Effect.gen(function* () {
     const response = yield* client
       .post("https://api.exa.ai/contents", {
@@ -151,89 +161,103 @@ const exaExtract = (
         body: HttpBody.jsonUnsafe({ urls: [url], text: { maxCharacters: MAX_PAGE_CHARS } }),
       })
       .pipe(
-        Effect.tapError((cause) =>
-          Effect.logWarning("exa contents failed", { url, error: String(cause) }),
+        Effect.mapError(
+          (cause) => new ToolError({ message: "Exa extraction request failed", cause }),
         ),
-        Effect.option,
       );
 
-    if (Option.isNone(response)) return undefined;
-    if (response.value.status < 200 || response.value.status >= 300) return undefined;
+    if (response.status < 200 || response.status >= 300) {
+      return yield* new ToolError({
+        message: `Exa answered ${response.status}`,
+      });
+    }
 
-    const decoded = yield* response.value.json.pipe(
+    const decoded = yield* response.json.pipe(
       Effect.map((json) => Schema.decodeUnknownOption(ExaContents)(json)),
       Effect.orElseSucceed(() => Schema.decodeUnknownOption(ExaContents)({})),
     );
-    if (Option.isNone(decoded)) return undefined;
+    if (Option.isNone(decoded)) {
+      return yield* new ToolError({ message: "Exa returned something unexpected" });
+    }
 
     const text = (decoded.value.results ?? [])
       .flatMap((result) => (result.text === undefined || result.text === null ? [] : [result.text]))
       .join("\n\n")
       .trim();
-    return text.length === 0 ? undefined : text;
+
+    if (text.length === 0) return yield* new ToolError({ message: "Exa found no text" });
+    return text;
   });
 
-/** Direct fetch and a tag strip. Works without a key, and does not run JavaScript. */
-const plainFetch = (client: HttpClient.HttpClient, url: string) =>
+/** Direct fetch and a parsed strip. Needs no key, and does not run JavaScript. */
+const plainFetch = (client: HttpClient.HttpClient, url: string): Effect.Effect<string, ToolError> =>
   Effect.gen(function* () {
     const response = yield* httpGet(client, url, {
       "user-agent": "tom-bot/1.0",
       accept: "text/html,application/xhtml+xml,text/plain",
     }).pipe(
-      Effect.tapError((cause) =>
-        Effect.logWarning("fetch_url failed", { url, error: String(cause) }),
-      ),
-      Effect.option,
+      Effect.mapError((cause) => new ToolError({ message: `Could not reach ${url}`, cause })),
     );
 
-    if (Option.isNone(response)) return `I could not reach ${url}.`;
-
-    const page = response.value;
-    if (page.status < 200 || page.status >= 300) {
-      return `I could not read ${url}: it answered ${page.status}.`;
+    if (response.status < 200 || response.status >= 300) {
+      return yield* new ToolError({ message: `${url} answered ${response.status}` });
     }
 
-    const body = yield* page.text.pipe(Effect.orElseSucceed(() => ""));
-    const text = readableText(body);
-    if (text.length === 0) return `${url} had no readable text.`;
-    return text.length > MAX_PAGE_CHARS ? `${text.slice(0, MAX_PAGE_CHARS)}\n\n[truncated]` : text;
+    const body = yield* response.text.pipe(
+      Effect.mapError((cause) => new ToolError({ message: `Could not read ${url}`, cause })),
+    );
+
+    // A tolerant parser, but a defect here should not escape as one.
+    const text = yield* Effect.try({
+      try: () => readableText(body),
+      catch: (cause) => new ToolError({ message: `${url} is not readable HTML`, cause }),
+    });
+
+    if (text.length === 0) return yield* new ToolError({ message: `${url} had no readable text` });
+    return text;
   });
 
+/**
+ * Exa first when it is configured, direct fetch otherwise. `orElse` is the
+ * fallback: a failure in the extractor is a reason to try the next way of
+ * reading the page, not the end of the tool.
+ */
 const fetchPage = (client: HttpClient.HttpClient, env: BotEnv, url: string) =>
   Effect.gen(function* () {
     const parsed = Option.getOrUndefined(Schema.decodeUnknownOption(Schema.URLFromString)(url));
-    if (parsed === undefined) return `"${url}" is not a URL I can open.`;
+    if (parsed === undefined) {
+      return yield* new ToolError({ message: `"${url}" is not a URL I can open` });
+    }
     if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
-      return "I can only open http and https addresses.";
+      return yield* new ToolError({ message: "I can only open http and https addresses" });
     }
 
     const target = parsed.toString();
     const key = env.EXA_API_KEY;
+    const extractor =
+      key === undefined || key.trim().length === 0
+        ? Effect.fail(new ToolError({ message: "No extractor is configured" }))
+        : exaExtract(client, key, target);
 
-    // Prefer Exa when it is configured: it renders JavaScript and returns
-    // markdown. A failure falls through to the direct fetch rather than failing
-    // the tool, so a page Exa cannot extract still gets a second chance.
-    if (key !== undefined && key.trim().length > 0) {
-      const extracted = yield* exaExtract(client, key, target);
-      if (extracted !== undefined) {
-        return extracted.length > MAX_PAGE_CHARS
-          ? `${extracted.slice(0, MAX_PAGE_CHARS)}\n\n[truncated]`
-          : extracted;
-      }
-    }
-
-    return yield* plainFetch(client, target);
+    const text = yield* extractor.pipe(Effect.catch(() => plainFetch(client, target)));
+    return text.length > MAX_PAGE_CHARS ? `${text.slice(0, MAX_PAGE_CHARS)}\n\n[truncated]` : text;
   });
 
 /**
  * Exa search. `highlights` asks for the few sentences on each page that matter
  * for the query, which is cheaper and more useful to a model than full text.
  */
-const searchWeb = (client: HttpClient.HttpClient, env: BotEnv, query: string) =>
+const searchWeb = (
+  client: HttpClient.HttpClient,
+  env: BotEnv,
+  query: string,
+): Effect.Effect<string, ToolError> =>
   Effect.gen(function* () {
     const key = env.EXA_API_KEY;
     if (key === undefined || key.trim().length === 0) {
-      return "Web search is not configured, so I can only open a URL you give me.";
+      return yield* new ToolError({
+        message: "Web search is not configured, so I can only open a URL you give me",
+      });
     }
 
     const response = yield* client
@@ -250,24 +274,19 @@ const searchWeb = (client: HttpClient.HttpClient, env: BotEnv, query: string) =>
           contents: { highlights: true },
         }),
       })
-      .pipe(
-        Effect.tapError((cause) =>
-          Effect.logWarning("search_web failed", { query, error: String(cause) }),
-        ),
-        Effect.option,
-      );
+      .pipe(Effect.mapError((cause) => new ToolError({ message: "Search request failed", cause })));
 
-    if (Option.isNone(response)) return "I could not reach the search service.";
-    if (response.value.status < 200 || response.value.status >= 300) {
-      const detail = yield* response.value.text.pipe(Effect.orElseSucceed(() => ""));
-      return `The search service answered ${response.value.status}: ${detail.slice(0, 200)}`;
+    if (response.status < 200 || response.status >= 300) {
+      return yield* new ToolError({ message: `The search service answered ${response.status}` });
     }
 
-    const decoded = yield* response.value.json.pipe(
+    const decoded = yield* response.json.pipe(
       Effect.map((json) => Schema.decodeUnknownOption(ExaResults)(json)),
       Effect.orElseSucceed(() => Schema.decodeUnknownOption(ExaResults)({})),
     );
-    if (Option.isNone(decoded)) return "The search service returned something unexpected.";
+    if (Option.isNone(decoded)) {
+      return yield* new ToolError({ message: "The search service returned something unexpected" });
+    }
 
     const results = decoded.value.results ?? [];
     if (results.length === 0) return `Nothing came back for "${query}".`;
@@ -282,6 +301,10 @@ const searchWeb = (client: HttpClient.HttpClient, env: BotEnv, query: string) =>
       })
       .join("\n");
   });
+
+/** A tool answers the model with text; a failure becomes that text, once. */
+const answered = <A>(effect: Effect.Effect<A, ToolError>): Effect.Effect<A | string> =>
+  effect.pipe(Effect.catchTag("ToolError", (error) => Effect.succeed(error.message)));
 
 const Remember = Tool.make("remember", {
   description:
@@ -357,8 +380,8 @@ export const clayTools = (storage: DurableObjectStorage, env: BotEnv) =>
                 timeStyle: "short",
               }).format(new Date()),
             ),
-          fetch_url: ({ url }) => fetchPage(client, env, url),
-          search_web: ({ query }) => searchWeb(client, env, query),
+          fetch_url: ({ url }) => answered(fetchPage(client, env, url)),
+          search_web: ({ query }) => answered(searchWeb(client, env, query)),
           search_history: ({ query }) => searchTranscript(storage.sql, query),
         }),
       );
