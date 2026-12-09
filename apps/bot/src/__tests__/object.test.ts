@@ -34,7 +34,7 @@ const chatReply = (text: string) =>
     usage: { prompt_tokens: 1, completion_tokens: 1 },
   });
 
-const stubTelegram = (telegramStatus = 200) => {
+const stubTelegram = (telegramStatus = 200, modelStatus = 200) => {
   const sent: string[] = [];
   const historyLengths: number[] = [];
   const models: string[] = [];
@@ -51,6 +51,10 @@ const stubTelegram = (telegramStatus = 200) => {
       );
       sent.push(payload.text);
       return Response.json({ ok: true }, { status: telegramStatus });
+    }
+
+    if (modelStatus !== 200) {
+      return Response.json({ error: { message: "provider exploded" } }, { status: modelStatus });
     }
 
     sessions.push(request.headers.get("x-opencode-session") ?? "");
@@ -139,6 +143,22 @@ describe("Bot queue", () => {
     expect(sent).toEqual(["one"]);
     expect(queuedTurns(data)).toEqual(["turn:0"]);
     expect(alarmAt()).toBeTypeOf("number");
+  });
+
+  it("tells the owner when a turn is dropped for good", async () => {
+    const { state, data } = fakeState();
+    const { sent } = stubTelegram(200, 500);
+    const bot = new Bot(state, botEnv());
+
+    await enqueue(bot, makeTurn("1", "one"));
+    // The alarm never fires by itself in the fake, so drive every attempt.
+    for (let attempt = 0; attempt < 5; attempt += 1) await bot.alarm();
+
+    expect(queuedTurns(data)).toEqual([]);
+    // Silence is what a real provider bug looked like, so the bot reports it.
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toContain("could not answer");
+    expect(sent[0]).toContain("500");
   });
 
   it("resolves the secret bundle inside the Durable Object", async () => {

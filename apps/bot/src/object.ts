@@ -1,10 +1,10 @@
-import { Effect, Option, Schema } from "effect";
+import { Cause, Effect, Option, Schema } from "effect";
 import { HttpStatus } from "@tom/constants/http";
 import { ProblemType } from "@tom/constants/problem";
 import { toErrorMessage, toProblemResponse } from "@tom/utils/worker";
 import { botLayer, runTurn } from "./assistant.ts";
 import { resolveBotEnv, type BotBindings, type BotEnv } from "./env.ts";
-import { Turn } from "./telegram.ts";
+import { replyTo, Turn } from "./telegram.ts";
 
 const TURN_PREFIX = "turn:";
 const ATTEMPTS_PREFIX = "attempts:";
@@ -81,6 +81,29 @@ const pruneSeen = (storage: DurableObjectStorage, now: number): Effect.Effect<vo
   });
 
 /**
+ * The innermost typed failure's message, or a rendered cause when the failure
+ * was a defect. Rendering the whole `Cause` gives the owner a screen of JSON
+ * for a one-line problem.
+ */
+const failureDetail = (cause: Cause.Cause<unknown>): string => {
+  const failure = Cause.findErrorOption(cause);
+  const text = Option.isSome(failure) ? toErrorMessage(failure.value) : toErrorMessage(cause);
+  return text.length > 400 ? `${text.slice(0, 400)}…` : text;
+};
+
+/** Tell the owner a turn was dropped. Best effort: a reply may be what failed. */
+const reportFailure = (env: BotEnv, turn: Turn, detail: string) =>
+  replyTo(env, turn, `I could not answer that one.\n\n${detail}`).pipe(
+    Effect.tapError((error) =>
+      Effect.logError("failed to report a dropped turn", {
+        chatId: turn.chatId,
+        error: toErrorMessage(error),
+      }),
+    ),
+    Effect.ignore,
+  );
+
+/**
  * Drain the queue oldest first, one turn at a time. A failed turn stays queued
  * and re-arms the alarm; nothing after it runs until it succeeds, so replies
  * keep the order the messages arrived in.
@@ -113,7 +136,9 @@ const drain = (ctx: DurableObjectState, env: BotEnv) =>
             });
 
             if (attempts >= MAX_TURN_ATTEMPTS) {
-              // Give up on this one so the chat can move on.
+              // Give up on this one so the chat can move on, and say so. A
+              // silent drop is indistinguishable from a message that never
+              // arrived, which is how the session-header bug presented itself.
               yield* Effect.logError("dropping a turn that repeatedly failed", {
                 chatId: head.turn.chatId,
                 messageId: head.turn.messageId,
@@ -122,10 +147,11 @@ const drain = (ctx: DurableObjectState, env: BotEnv) =>
               yield* Effect.promise(() =>
                 ctx.storage.delete([turnKey(head.seq), attemptsKey(head.seq)]),
               );
+              yield* reportFailure(env, head.turn, failureDetail(cause));
               return false;
             }
 
-            yield* Effect.promise(() => ctx.storage.put(attemptsKey(head.seq), attempts));
+            yield* Effect.promise(() => ctx.storage.put({ [attemptsKey(head.seq)]: attempts }));
             return true;
           }),
         ),
