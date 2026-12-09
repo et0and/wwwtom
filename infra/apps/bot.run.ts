@@ -5,14 +5,34 @@ import { ConfigError } from "effect/Config";
 import { SourceError } from "effect/ConfigProvider";
 import { Stack } from "alchemy/Stack";
 import { Stage } from "alchemy/Stage";
+import { InfrastructureConfigError } from "@tom/types/errors";
 import { stageHost, tomSecrets, workerObservability } from "../shared.run.ts";
 import { resolveTomSecrets } from "../secrets/tom-secrets.ts";
+
+/** The keys `BotSecrets` decodes, checked before a deploy instead of in a request. */
+const requiredSecrets = [
+  "OPENCODE_GO_API_KEY",
+  "TELEGRAM_AGENT_BOT_TOKEN",
+  "TELEGRAM_WEBHOOK_SECRET",
+  "TELEGRAM_OWNER_ID",
+] as const;
 
 export const bot = Effect.gen(function* () {
   const stage = yield* Stage;
   const isAlchemyDev = yield* ALCHEMY_DEV;
 
   const source = yield* resolveTomSecrets;
+
+  // The bundle is a string record, so a missing key would otherwise surface as
+  // a 500 on the first webhook. Fail the deploy and name the keys instead.
+  const missing = requiredSecrets.filter((key) => source.secrets[key] === undefined);
+  if (missing.length > 0) {
+    return yield* new InfrastructureConfigError({
+      variable: missing.join(", "),
+      message: `The Infisical TOM_SECRETS bundle is missing: ${missing.join(", ")}`,
+    });
+  }
+
   // Secrets Store bindings are not supported in local workerd mode, so under
   // `alchemy dev` the Infisical bundle is split into plain vars instead.
   const devSecrets = isAlchemyDev ? source.secrets : {};
