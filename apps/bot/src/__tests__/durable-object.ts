@@ -44,7 +44,7 @@ export const fakeState = () => {
   } as DurableObjectStorage;
 
   return {
-    state: { storage } as DurableObjectState,
+    state: { storage, id: { toString: () => "do-id-1" } } as DurableObjectState,
     data,
     alarmAt: () => alarm,
   };

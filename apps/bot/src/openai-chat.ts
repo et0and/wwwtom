@@ -205,6 +205,7 @@ const aiError = (method: string, description: string): AiError.AiError =>
 const request = (
   env: BotEnv,
   client: HttpClient.HttpClient,
+  sessionId: string,
   options: LanguageModel.ProviderOptions,
 ) =>
   Effect.gen(function* () {
@@ -219,6 +220,14 @@ const request = (
         headers: Headers.fromInput({
           Authorization: `Bearer ${env.OPENCODE_GO_API_KEY}`,
           "Content-Type": "application/json",
+          // OpenCode Go rejects a request without a stable session id: it uses
+          // the value for routing and prompt caching, and answers 400
+          // `MissingSessionID` when it is absent. The Durable Object id is one
+          // stable value per conversation.
+          "x-opencode-session": sessionId,
+          // Go asks clients to identify themselves rather than look like a bare
+          // SDK call.
+          "User-Agent": "tom-bot/1.0",
         }),
         body: HttpBody.jsonUnsafe(body),
       })
@@ -243,15 +252,20 @@ const request = (
     );
   });
 
+/**
+ * A `LanguageModel` for one conversation. `sessionId` is what OpenCode Go uses
+ * for routing and prompt caching, so it must be stable per chat.
+ */
 export const modelLayer = (
   env: BotEnv,
+  sessionId: string,
 ): Layer.Layer<LanguageModel.LanguageModel, never, HttpClient.HttpClient> =>
   Layer.effect(
     LanguageModel.LanguageModel,
     Effect.gen(function* () {
       const client = yield* HttpClient.HttpClient;
       const generateText = (options: LanguageModel.ProviderOptions) =>
-        request(env, client, options).pipe(Effect.map(toParts));
+        request(env, client, sessionId, options).pipe(Effect.map(toParts));
 
       return yield* LanguageModel.make({
         generateText,

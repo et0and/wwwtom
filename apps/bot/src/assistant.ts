@@ -86,7 +86,9 @@ export const chatLayer = (storage: DurableObjectStorage): Layer.Layer<Chat.Persi
 
 const modelLayer = (
   env: BotEnv,
-): Layer.Layer<LanguageModel.LanguageModel, never, HttpClient.HttpClient> => openAiChatLayer(env);
+  sessionId: string,
+): Layer.Layer<LanguageModel.LanguageModel, never, HttpClient.HttpClient> =>
+  openAiChatLayer(env, sessionId);
 
 const CurrentTime = Tool.make("current_time", {
   description: "Read the current time in ISO 8601 format.",
@@ -107,9 +109,13 @@ const toolsLayer = BotToolkit.toLayer(
 
 /** Everything one turn needs, built once per Durable Object instance. */
 export const botLayer = (ctx: DurableObjectState, env: BotEnv) =>
-  Layer.mergeAll(chatLayer(ctx.storage), modelLayer(env), toolsLayer).pipe(
-    Layer.provideMerge(liveHttpClient()),
-  );
+  Layer.mergeAll(
+    chatLayer(ctx.storage),
+    // The object id is one stable value per chat, which is what OpenCode Go
+    // asks a client to send as its session.
+    modelLayer(env, ctx.id.toString()),
+    toolsLayer,
+  ).pipe(Layer.provideMerge(liveHttpClient()));
 
 /**
  * Cut the history back to a byte budget without separating an assistant tool

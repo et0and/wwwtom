@@ -39,6 +39,8 @@ const stubTelegram = (telegramStatus = 200) => {
   const historyLengths: number[] = [];
   const models: string[] = [];
   const sendUrls: string[] = [];
+  const sessions: string[] = [];
+  const userAgents: string[] = [];
 
   vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
     const request = new Request(input, init);
@@ -51,6 +53,8 @@ const stubTelegram = (telegramStatus = 200) => {
       return Response.json({ ok: true }, { status: telegramStatus });
     }
 
+    sessions.push(request.headers.get("x-opencode-session") ?? "");
+    userAgents.push(request.headers.get("user-agent") ?? "");
     const body = await request.text();
     const decoded = Schema.decodeUnknownOption(Schema.fromJsonString(ChatRequest))(body);
     if (Option.isSome(decoded)) {
@@ -60,7 +64,7 @@ const stubTelegram = (telegramStatus = 200) => {
     return chatReply(lastUserText(body));
   });
 
-  return { sent, historyLengths, models, sendUrls };
+  return { sent, historyLengths, models, sendUrls, sessions, userAgents };
 };
 
 const makeTurn = (messageId: string, text: string, eventId = `evt_${messageId}`): Turn => ({
@@ -107,7 +111,7 @@ describe("Bot queue", () => {
 
   it("answers queued turns in arrival order and keeps the conversation", async () => {
     const { state, data } = fakeState();
-    const { sent, historyLengths, models } = stubTelegram();
+    const { sent, historyLengths, models, sessions, userAgents } = stubTelegram();
     const bot = new Bot(state, botEnv());
 
     await enqueue(bot, makeTurn("1", "one"));
@@ -118,6 +122,9 @@ describe("Bot queue", () => {
     expect(historyLengths).toEqual([1, 3]);
     // The configured model reaches the wire, so the stack's choice is honoured.
     expect(new Set(models)).toEqual(new Set(["test-model"]));
+    // OpenCode Go answers 400 MissingSessionID without these two headers.
+    expect(new Set(sessions)).toEqual(new Set(["do-id-1"]));
+    expect(new Set(userAgents)).toEqual(new Set(["tom-bot/1.0"]));
     expect(queuedTurns(data)).toEqual([]);
   });
 
