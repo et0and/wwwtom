@@ -23,7 +23,12 @@ export const fakeState = () => {
   const storage = {
     get,
     put,
-    delete: (key: string): Promise<boolean> => Promise.resolve(data.delete(key)),
+    delete: (key: string | Array<string>): Promise<boolean | number> =>
+      Promise.resolve(
+        Array.isArray(key)
+          ? key.reduce((count, each) => count + (data.delete(each) ? 1 : 0), 0)
+          : data.delete(key),
+      ),
     list: <T>(options: { prefix: string }): Promise<Map<string, T>> =>
       Promise.resolve(
         new Map(
@@ -53,7 +58,7 @@ const unusedNamespace: BotNamespace = {
 
 export const botEnv = (overrides: Partial<BotEnv> = {}): BotEnv => ({
   Bot: unusedNamespace,
-  OPENCODE_API_KEY: "agent-key",
+  OPENCODE_GO_API_KEY: "agent-key",
   AGENT_BASE_URL: "https://agent.test",
   AGENT_MODEL: "test-model",
   TELEGRAM_AGENT_BOT_TOKEN: "bot-token",

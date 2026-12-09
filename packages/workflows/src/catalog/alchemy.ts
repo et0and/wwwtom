@@ -41,9 +41,9 @@ const zoneStacks = ["edge"] as const;
 /**
  * On-demand stacks. `runner` starts from a control request, not a deploy
  * chain, and nothing in the pipeline depends on it. `bot` is here because a
- * Photon project has one webhook destination and a shared iMessage line, so a
- * bot per PR preview would register competing destinations against the same
- * project. Deploy it by hand, one stage at a time.
+ * Telegram bot has one webhook URL and one owner, so a bot per PR preview would
+ * point that webhook at an ephemeral Worker. Deploy it by hand, one stage at a
+ * time.
  */
 const onDemandStacks = ["runner", "bot"] as const;
 

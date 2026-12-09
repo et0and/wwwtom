@@ -41,6 +41,43 @@ describe("trimHistory", () => {
     expect(trimmed[0]?.role).toBe("user");
   });
 
+  it("never starts the window on a tool result", () => {
+    // The budget is chosen so the cut lands inside the tool pair, which is
+    // exactly where a naive slice would send a result with no tool call.
+    const content = Prompt.make([
+      { role: "user", content: "first" },
+      { role: "assistant", content: "ok" },
+      { role: "user", content: "what time is it" },
+      {
+        role: "assistant",
+        content: [
+          {
+            type: "tool-call",
+            id: "call_1",
+            name: "current_time",
+            params: {},
+          },
+        ],
+      },
+      {
+        role: "tool",
+        content: [
+          {
+            type: "tool-result",
+            id: "call_1",
+            name: "current_time",
+            isFailure: false,
+            result: "2026-12-09T00:00:00Z",
+          },
+        ],
+      },
+    ]).content;
+
+    const trimmed = trimHistory(content, 150);
+
+    expect(trimmed[0]?.role).toBe("user");
+  });
+
   it("prepends the compaction note to the trimmed history", () => {
     const content = history(45);
 

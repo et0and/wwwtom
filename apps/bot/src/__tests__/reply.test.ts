@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Effect } from "effect";
-import { liveHttpClient } from "../assistant.ts";
+import { liveHttpClient } from "@tom/utils/http";
 import { replyTo, type Turn } from "../telegram.ts";
 
 const credentials = { TELEGRAM_AGENT_BOT_TOKEN: "bot-token" };

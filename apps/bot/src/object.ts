@@ -7,6 +7,7 @@ import { resolveBotEnv, type BotBindings, type BotEnv } from "./env.ts";
 import { Turn } from "./telegram.ts";
 
 const TURN_PREFIX = "turn:";
+const ATTEMPTS_PREFIX = "attempts:";
 const NEXT_SEQ_KEY = "nextSeq";
 const SEEN_PREFIX = "seen:";
 /** Telegram retries a delivery for about a day; keep keys well past that. */
@@ -14,8 +15,11 @@ const SEEN_RETENTION_MS = 5 * 24 * 60 * 60 * 1000;
 const PRUNE_EVERY = 100;
 /** A failed turn retries soon, but not in a hot loop against Telegram. */
 const RETRY_DELAY_MS = 30_000;
+/** Past this, a turn is dropped so one poison message cannot block the chat. */
+const MAX_TURN_ATTEMPTS = 5;
 
 const turnKey = (seq: number) => `${TURN_PREFIX}${seq}`;
+const attemptsKey = (seq: number) => `${ATTEMPTS_PREFIX}${seq}`;
 const seenKey = (eventId: string) => `${SEEN_PREFIX}${eventId}`;
 
 type QueuedTurn = {
@@ -80,6 +84,11 @@ const pruneSeen = (storage: DurableObjectStorage, now: number): Effect.Effect<vo
  * Drain the queue oldest first, one turn at a time. A failed turn stays queued
  * and re-arms the alarm; nothing after it runs until it succeeds, so replies
  * keep the order the messages arrived in.
+ *
+ * A turn that keeps failing is dropped after `MAX_TURN_ATTEMPTS`, so one poison
+ * message cannot block the chat forever. `catchCause`, not `catch`, because
+ * `Chat.Persisted` saves the transcript under `Effect.orDie`, so a storage
+ * failure arrives as a defect rather than a typed error.
  */
 const drain = (ctx: DurableObjectState, env: BotEnv) =>
   Effect.gen(function* () {
@@ -90,13 +99,33 @@ const drain = (ctx: DurableObjectState, env: BotEnv) =>
 
       const failed = yield* runTurn(ctx, env, head.turn).pipe(
         Effect.as(false),
-        Effect.catch((error) =>
+        Effect.catchCause((cause) =>
           Effect.gen(function* () {
+            const attempts =
+              ((yield* Effect.promise(() => ctx.storage.get<number>(attemptsKey(head.seq)))) ?? 0) +
+              1;
+
             yield* Effect.logError("turn failed; leaving it queued", {
               chatId: head.turn.chatId,
               messageId: head.turn.messageId,
-              error: toErrorMessage(error),
+              attempts,
+              error: toErrorMessage(cause),
             });
+
+            if (attempts >= MAX_TURN_ATTEMPTS) {
+              // Give up on this one so the chat can move on.
+              yield* Effect.logError("dropping a turn that repeatedly failed", {
+                chatId: head.turn.chatId,
+                messageId: head.turn.messageId,
+                attempts,
+              });
+              yield* Effect.promise(() =>
+                ctx.storage.delete([turnKey(head.seq), attemptsKey(head.seq)]),
+              );
+              return false;
+            }
+
+            yield* Effect.promise(() => ctx.storage.put(attemptsKey(head.seq), attempts));
             return true;
           }),
         ),
@@ -107,7 +136,7 @@ const drain = (ctx: DurableObjectState, env: BotEnv) =>
         return;
       }
 
-      yield* Effect.promise(() => ctx.storage.delete(turnKey(head.seq)));
+      yield* Effect.promise(() => ctx.storage.delete([turnKey(head.seq), attemptsKey(head.seq)]));
       yield* Effect.logInfo("replied to a Telegram message", {
         chatId: head.turn.chatId,
         messageId: head.turn.messageId,
@@ -145,15 +174,13 @@ export class Bot {
     }
 
     const result = await Effect.runPromise(enqueue(this.ctx.storage, turn.value));
-    if (result.status === "duplicate") {
-      return new Response(null, { status: HttpStatus.NoContent });
-    }
-
-    await this.ctx.storage.setAlarm(Date.now());
-    // Every hundredth accepted message, keep the dedupe set bounded.
-    if ((result.seq + 1) % PRUNE_EVERY === 0) {
+    if (result.status === "queued" && (result.seq + 1) % PRUNE_EVERY === 0) {
       await Effect.runPromise(pruneSeen(this.ctx.storage, Date.now()));
     }
+
+    // Arm on the duplicate path too: a retry that arrives because `setAlarm`
+    // failed the first time must not leave the turn stranded.
+    await this.ctx.storage.setAlarm(Date.now());
     return new Response(null, { status: HttpStatus.NoContent });
   }
 

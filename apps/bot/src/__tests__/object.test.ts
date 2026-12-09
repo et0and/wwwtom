@@ -146,7 +146,7 @@ describe("Bot queue", () => {
       TOM_SECRETS: {
         get: async () =>
           JSON.stringify({
-            OPENCODE_API_KEY: "agent-key",
+            OPENCODE_GO_API_KEY: "agent-key",
             TELEGRAM_AGENT_BOT_TOKEN: "bot-token",
             TELEGRAM_WEBHOOK_SECRET: "webhook-secret",
             TELEGRAM_OWNER_ID: "424242",

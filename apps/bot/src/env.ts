@@ -2,11 +2,12 @@ import { Schema } from "effect";
 import { readCloudflareEnv, type CloudflareEnv } from "@tom/utils/config";
 
 /**
- * The bot's secret contract, parsed at the Worker boundary per request and
- * merged into `BotEnv` before anything else reads the env.
+ * The bot's secret contract. These keys are not in the shared `secretKeys`
+ * list: like Gavin's OpenCode key, they stay inside `TOM_SECRETS` and never
+ * materialize in the other workers.
  */
 export const BotSecrets = Schema.Struct({
-  OPENCODE_API_KEY: Schema.String.check(Schema.isMinLength(1)),
+  OPENCODE_GO_API_KEY: Schema.String.check(Schema.isMinLength(1)),
   TELEGRAM_AGENT_BOT_TOKEN: Schema.String.check(Schema.isMinLength(1)),
   TELEGRAM_WEBHOOK_SECRET: Schema.String.check(Schema.isMinLength(1)),
   /** The one Telegram user id allowed to talk to the bot. */
@@ -43,19 +44,30 @@ export type BotBindings = CloudflareEnv & {
 export type BotEnv = BotBindings & BotSecrets;
 
 /**
- * Resolve the `TOM_SECRETS` bundle into plain top-level keys.
+ * Read the bot's keys straight out of the `TOM_SECRETS` bundle.
+ *
+ * They are deliberately absent from the shared `secretKeys` list, so
+ * `readCloudflareEnv` does not lift them and the bot owns the read. Under
+ * `alchemy dev` the bundle is split into plain vars instead, so the raw env is
+ * a valid source too.
+ */
+export const resolveBotSecrets = async (raw: BotBindings): Promise<BotSecrets> => {
+  if (raw.TOM_SECRETS === undefined) return Schema.decodeUnknownSync(BotSecrets)(raw);
+
+  const parsed: unknown = JSON.parse(await raw.TOM_SECRETS.get());
+  return Schema.decodeUnknownSync(BotSecrets)(parsed);
+};
+
+/**
+ * Resolve the secret bundle into plain top-level keys.
  *
  * A Durable Object receives the Worker's raw bindings, so it must resolve the
- * bundle itself before it reads a credential. The Worker does the same for its
- * own requests; `readCloudflareEnv` caches the bundle per binding.
+ * bundle itself before it reads a credential.
  */
-export const resolveBotEnv = async (raw: BotBindings): Promise<BotEnv> => {
-  const resolved = await readCloudflareEnv(raw);
-  return {
-    ...resolved,
-    ...Schema.decodeUnknownSync(BotSecrets)(resolved),
-    Bot: raw.Bot,
-    AGENT_BASE_URL: raw.AGENT_BASE_URL,
-    AGENT_MODEL: raw.AGENT_MODEL,
-  };
-};
+export const resolveBotEnv = async (raw: BotBindings): Promise<BotEnv> => ({
+  ...(await readCloudflareEnv(raw)),
+  ...(await resolveBotSecrets(raw)),
+  Bot: raw.Bot,
+  AGENT_BASE_URL: raw.AGENT_BASE_URL,
+  AGENT_MODEL: raw.AGENT_MODEL,
+});

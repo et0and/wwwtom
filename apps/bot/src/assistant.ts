@@ -2,9 +2,10 @@ import { DateTime, Effect, Layer, Ref, Schema } from "effect";
 import { Chat, Prompt, Tool, Toolkit } from "effect/ai";
 import type { LanguageModel } from "effect/ai";
 import * as Arr from "effect/Array";
-import { FetchHttpClient, HttpClient } from "effect/http";
+import type { HttpClient } from "effect/http";
 import { BackingPersistence, PersistenceError } from "effect/persistence/Persistence";
 import type { BackingPersistenceStore } from "effect/persistence/Persistence";
+import { liveHttpClient } from "@tom/utils/http";
 import type { BotEnv } from "./env.ts";
 import { modelLayer as openAiChatLayer } from "./openai-chat.ts";
 import { replyTo, type Turn } from "./telegram.ts";
@@ -83,15 +84,6 @@ export const chatLayer = (storage: DurableObjectStorage): Layer.Layer<Chat.Persi
     ),
   );
 
-/**
- * HttpClient bound to the current global fetch. A function, not a constant:
- * the `Fetch` reference default pins the first-seen implementation
- * process-wide, so each Durable Object builds its own.
- */
-// oxlint-disable-next-line anti-slop/lazy-effect -- see above; the capture must be per-caller
-export const liveHttpClient = (): Layer.Layer<HttpClient.HttpClient> =>
-  Layer.provideMerge(FetchHttpClient.layer, Layer.succeed(FetchHttpClient.Fetch, globalThis.fetch));
-
 const modelLayer = (
   env: BotEnv,
 ): Layer.Layer<LanguageModel.LanguageModel, never, HttpClient.HttpClient> => openAiChatLayer(env);
@@ -120,28 +112,42 @@ export const botLayer = (ctx: DurableObjectState, env: BotEnv) =>
   );
 
 /**
- * Cut the history back to a character budget without separating an assistant
- * tool call from the tool result that answers it, so the exported chat stays
- * well inside both the model's context window and the 8 MB Durable Object value
- * cap. DeepSeek V4.1 Flash allows 1M tokens, so the bound is storage, not context.
+ * Cut the history back to a byte budget without separating an assistant tool
+ * call from the tool result that answers it.
+ *
+ * A SQLite-backed Durable Object allows 8 MB per value, and the whole exported
+ * chat is one value that is read and rewritten on every turn. 1 MiB keeps that
+ * read cheap and leaves room for the incoming message and tool rounds.
  */
-export const MAX_HISTORY_CHARS = 400_000;
+export const MAX_HISTORY_BYTES = 1024 * 1024;
+
+const byteSize = (message: Prompt.Message): number =>
+  new TextEncoder().encode(JSON.stringify(message)).byteLength;
 
 export const trimHistory = (
   content: ReadonlyArray<Prompt.Message>,
-  budget: number = MAX_HISTORY_CHARS,
+  budget: number = MAX_HISTORY_BYTES,
 ): ReadonlyArray<Prompt.Message> => {
-  // suffix[index] is the JSON size of every message from `index` to the end.
+  // suffix[index] is the encoded size of every message from `index` to the end.
   const suffix = content.reduceRight<ReadonlyArray<number>>(
-    (totals, message) => [(totals[0] ?? 0) + JSON.stringify(message).length, ...totals],
+    (totals, message) => [(totals[0] ?? 0) + byteSize(message), ...totals],
     [0],
   );
 
   const start = suffix.findIndex((total) => total <= budget);
   if (start <= 0) return content;
 
-  const boundary = content.findIndex((message, index) => index >= start && message.role === "user");
-  return content.slice(boundary === -1 ? start : boundary);
+  // A window may only begin on a user message, so a tool result never arrives
+  // without the assistant tool call that produced it. When no user message
+  // remains at or after `start`, fall back to the last one before it.
+  const nextUser = content.findIndex((message, index) => index >= start && message.role === "user");
+  if (nextUser !== -1) return content.slice(nextUser);
+
+  const previousUser = content.reduce(
+    (found, message, index) => (index < start && message.role === "user" ? index : found),
+    -1,
+  );
+  return previousUser === -1 ? content : content.slice(previousUser);
 };
 
 const compact = (chat: Chat.Persisted): Effect.Effect<void> =>
