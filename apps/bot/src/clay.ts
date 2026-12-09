@@ -1,6 +1,8 @@
 import { Effect, Layer, Option, Schema } from "effect";
 import { Tool, Toolkit } from "effect/ai";
 import { Headers, HttpBody, HttpClient } from "effect/http";
+import { parse } from "parse5";
+import type { DefaultTreeAdapterMap } from "parse5";
 import type { BotEnv } from "./env.ts";
 import { searchTranscript } from "./transcript.ts";
 
@@ -78,42 +80,33 @@ const removeFacts = (storage: DurableObjectStorage, match: string): Effect.Effec
  * JavaScript, so a client-rendered page comes back mostly empty.
  */
 /**
- * One entity, decoded once.
+ * The page as text, from the parsed document.
  *
- * A chain of `replace` calls unescapes twice: `&amp;lt;` becomes `&lt;` and the
- * next call turns that into `<`. A single pass cannot re-read what it wrote.
+ * No regular expressions and no entity handling: a spec-compliant parser
+ * decodes entities exactly once and gives a tree, so the shape of the node
+ * decides what happens. `<script >` and `&amp;lt;` stop being edge cases and
+ * become ordinary nodes.
  */
-const decodeEntity = (entity: string): string => {
-  switch (entity.toLowerCase()) {
-    case "&nbsp;":
-      return " ";
-    case "&amp;":
-      return "&";
-    case "&lt;":
-      return "<";
-    case "&gt;":
-      return ">";
-    case "&quot;":
-      return '"';
-    case "&#39;":
-    case "&#039;":
-      return "'";
-    default:
-      return entity;
-  }
+type TreeNode = DefaultTreeAdapterMap["node"];
+
+const isText = (node: TreeNode): node is DefaultTreeAdapterMap["textNode"] =>
+  node.nodeName === "#text";
+
+const hasChildren = (node: TreeNode): node is DefaultTreeAdapterMap["parentNode"] =>
+  "childNodes" in node;
+
+/** Elements whose contents are not part of the page's readable text. */
+const NOT_TEXT = new Set(["head", "script", "style", "noscript", "template", "iframe"]);
+
+const collectText = (node: TreeNode): string => {
+  if (isText(node)) return node.value;
+  if (NOT_TEXT.has(node.nodeName)) return "";
+  if (!hasChildren(node)) return "";
+  return node.childNodes.map(collectText).join(" ");
 };
 
 export const readableText = (html: string): string =>
-  html
-    // `</script >` is legal, so allow space before the bracket.
-    .replace(/<head\b[\s\S]*?<\/head\s*>/gi, " ")
-    .replace(/<script\b[\s\S]*?<\/script\s*>/gi, " ")
-    .replace(/<style\b[\s\S]*?<\/style\s*>/gi, " ")
-    .replace(/<noscript\b[\s\S]*?<\/noscript\s*>/gi, " ")
-    .replace(/<[^>]+>/g, " ")
-    .replace(/&(?:nbsp|amp|lt|gt|quot|#0?39);/gi, decodeEntity)
-    .replace(/\s+/g, " ")
-    .trim();
+  collectText(parse(html)).replace(/\s+/g, " ").trim();
 
 const ExaContents = Schema.Struct({
   results: Schema.optional(
