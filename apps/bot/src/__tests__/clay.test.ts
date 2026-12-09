@@ -42,6 +42,15 @@ describe("readableText", () => {
     expect(readableText(html)).toBe("keep");
   });
 
+  it("does not unescape twice", () => {
+    // `&amp;lt;` is the literal text "&lt;", not a less-than sign.
+    expect(readableText("<p>&amp;lt;</p>")).toBe("&lt;");
+  });
+
+  it("tolerates a space before a closing script tag", () => {
+    expect(readableText("<p>keep</p><script>x()</script >")).toBe("keep");
+  });
+
   it("collapses whitespace", () => {
     expect(readableText("<p>a\n\n   b</p>")).toBe("a b");
   });

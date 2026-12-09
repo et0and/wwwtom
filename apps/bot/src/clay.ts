@@ -77,19 +77,41 @@ const removeFacts = (storage: DurableObjectStorage, match: string): Effect.Effec
  * posts, which is what a personal assistant actually reads. It does not run
  * JavaScript, so a client-rendered page comes back mostly empty.
  */
+/**
+ * One entity, decoded once.
+ *
+ * A chain of `replace` calls unescapes twice: `&amp;lt;` becomes `&lt;` and the
+ * next call turns that into `<`. A single pass cannot re-read what it wrote.
+ */
+const decodeEntity = (entity: string): string => {
+  switch (entity.toLowerCase()) {
+    case "&nbsp;":
+      return " ";
+    case "&amp;":
+      return "&";
+    case "&lt;":
+      return "<";
+    case "&gt;":
+      return ">";
+    case "&quot;":
+      return '"';
+    case "&#39;":
+    case "&#039;":
+      return "'";
+    default:
+      return entity;
+  }
+};
+
 export const readableText = (html: string): string =>
   html
-    .replace(/<head[\s\S]*?<\/head>/gi, " ")
-    .replace(/<script[\s\S]*?<\/script>/gi, " ")
-    .replace(/<style[\s\S]*?<\/style>/gi, " ")
-    .replace(/<noscript[\s\S]*?<\/noscript>/gi, " ")
+    // `</script >` is legal, so allow space before the bracket.
+    .replace(/<head\b[\s\S]*?<\/head\s*>/gi, " ")
+    .replace(/<script\b[\s\S]*?<\/script\s*>/gi, " ")
+    .replace(/<style\b[\s\S]*?<\/style\s*>/gi, " ")
+    .replace(/<noscript\b[\s\S]*?<\/noscript\s*>/gi, " ")
     .replace(/<[^>]+>/g, " ")
-    .replace(/&nbsp;/gi, " ")
-    .replace(/&amp;/gi, "&")
-    .replace(/&lt;/gi, "<")
-    .replace(/&gt;/gi, ">")
-    .replace(/&quot;/gi, '"')
-    .replace(/&#0?39;/g, "'")
+    .replace(/&(?:nbsp|amp|lt|gt|quot|#0?39);/gi, decodeEntity)
     .replace(/\s+/g, " ")
     .trim();
 
