@@ -23,9 +23,9 @@ export const bot = Effect.gen(function* () {
 
   const source = yield* resolveTomSecrets;
 
-  // The bundle is a string record, so a missing key would otherwise surface as
-  // a 500 on the first webhook. Fail the deploy and name the keys instead.
-  const missing = requiredSecrets.filter((key) => source.secrets[key] === undefined);
+  // The bundle is a string record, so a missing or blank key would otherwise
+  // surface as a 500 on the first webhook. Fail the deploy and name the keys.
+  const missing = requiredSecrets.filter((key) => (source.secrets[key] ?? "").trim() === "");
   if (missing.length > 0) {
     return yield* new InfrastructureConfigError({
       variable: missing.join(", "),
