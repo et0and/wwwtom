@@ -54,3 +54,6 @@ blob-report/
 # Vitest coverage and Stryker mutation artifacts
 coverage/
 .stryker-tmp/
+
+# mutant.cafe results
+mutants.out*

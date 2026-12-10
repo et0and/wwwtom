@@ -30,6 +30,7 @@ describe("renderDefinition", () => {
       ".github/workflows/ci.yml",
       ".github/workflows/deploy.yml",
       ".github/workflows/e2e.yml",
+      ".github/workflows/mutation.yml",
       ".github/workflows/release.yml",
       ".github/workflows/srht.yml",
       ".github/workflows/preview.yml",
