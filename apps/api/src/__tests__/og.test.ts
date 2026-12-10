@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { app } from "../index";
 import { requestWithEnv, testEnv } from "../test/helpers";
 import { OgTemplates } from "@tom/ui/OgImage";
@@ -11,6 +11,10 @@ const fetchMock = vi.fn(
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
+});
+
+beforeEach(() => {
+  fetchMock.mockClear();
 });
 
 // Fonts load from the worker's own /fonts/* assets: stub the fetch with
@@ -37,7 +41,7 @@ describe("og route", () => {
     expect(response.status).not.toBe(401);
   });
 
-  it("renders a PNG through the stubbed renderer", async () => {
+  it("renders a PNG through the stubbed renderer without a third-party fetch", async () => {
     stubLocalFonts();
     const response = await app.fetch(
       requestWithEnv("http://localhost/og?title=Hi&summary=Hello&template=sophie", testEnv()),
@@ -45,15 +49,9 @@ describe("og route", () => {
 
     expect(response.status).toBe(200);
     expect(response.headers.get("content-type")).toBe("image/png");
-  });
-
-  it("renders without any third-party fetch (fonts ship as worker assets)", async () => {
-    stubLocalFonts();
-    const response = await app.fetch(
-      requestWithEnv("http://localhost/og?title=Hi&summary=Hello&template=sophie", testEnv()),
-    );
-
-    expect(response.status).toBe(200);
+    // Fonts ship as worker assets and load same-origin. The font cache is
+    // module state, so this has to be the first render of the template that
+    // loads a given font for the fetch to happen here.
     const urls = fetchedUrls();
     expect(urls.length).toBeGreaterThan(0);
     for (const url of urls) {
