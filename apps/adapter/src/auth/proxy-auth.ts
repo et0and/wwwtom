@@ -4,7 +4,7 @@ import { HttpStatus } from "@tom/constants/http";
 import { LOCAL_SERVICE_URLS } from "@tom/constants/service-urls";
 import { Env } from "@tom/utils/env";
 import { getRequestEnv, logContextFromRequest } from "@tom/utils/worker";
-import { AdapterError, runAdapter } from "../runtime";
+import { AdapterError } from "../runtime";
 import { requireTrustedWriteOrigin } from "../write-origin-gate";
 import {
   allowLocalOriginsForAdapter,
@@ -12,7 +12,7 @@ import {
   tenantFromValue,
   type Tenant,
 } from "../origins";
-import { forwardHeaders, toProxiedResponse } from "./forward";
+import { proxyUpstream } from "../upstream";
 
 type AuthProxyOptions = {
   readonly adapterOrigin: string;
@@ -74,45 +74,35 @@ const proxyAuth = (
   token: string | undefined,
   options: AuthProxyOptions,
 ) => {
-  const url = new URL(request.url);
-  return runAdapter(
-    Effect.gen(function* () {
+  const pending = { value: undefined as string | undefined };
+  return proxyUpstream({
+    request,
+    apiUrl,
+    path: new URL(request.url).pathname,
+    token,
+    bodyMode: "none",
+    unavailableMessage: "CMS auth unavailable",
+    context: logContextFromRequest(request, "tom-adapter"),
+    gate: Effect.gen(function* () {
       yield* requireTrustedWriteOrigin(request, {
         ...options,
         exemptSafeMethods: true,
         message: "Untrusted auth origin",
       });
-      const body =
-        request.method === "GET" || request.method === "HEAD"
-          ? undefined
-          : yield* Effect.tryPromise({
-              try: () => request.text(),
-              catch: () =>
-                new AdapterError({
-                  status: HttpStatus.BadRequest,
-                  message: "Unreadable auth request",
-                }),
-            });
-      yield* requireTrustedCallbackURL(request, body, options);
-      const upstream = yield* Effect.tryPromise({
-        try: () =>
-          fetch(`${apiUrl}${url.pathname}${url.search}`, {
-            method: request.method,
-            headers: forwardHeaders(request.headers, token),
-            body: body ?? null,
-            redirect: "manual",
-          }),
-        catch: () =>
-          new AdapterError({
-            status: HttpStatus.BadGateway,
-            message: "CMS auth unavailable",
-          }),
-      });
-      return toProxiedResponse(upstream);
+      if (request.method !== "GET" && request.method !== "HEAD") {
+        pending.value = yield* Effect.tryPromise({
+          try: () => request.text(),
+          catch: () =>
+            new AdapterError({
+              status: HttpStatus.BadRequest,
+              message: "Unreadable auth request",
+            }),
+        });
+      }
+      yield* requireTrustedCallbackURL(request, pending.value, options);
     }),
-    (error) => error,
-    logContextFromRequest(request, "tom-adapter"),
-  );
+    bodyReader: () => Effect.succeed(pending.value),
+  });
 };
 
 export const handleAuthRoute = new Elysia().all(

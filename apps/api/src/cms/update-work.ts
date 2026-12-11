@@ -1,23 +1,26 @@
 import { Elysia } from "elysia";
-import { Effect } from "effect";
-import { CmsWorkInputSchema } from "@tom/schemas/cms";
 import { updateWork } from "./commands";
-import { decodeBoundary, decodeSlugParams, runWrite, withWorksAuthor } from "./shared";
+import {
+  cmsSlugParamsSchema,
+  cmsWorkBodySchema,
+  cmsWorkResponseSchema,
+  runWrite,
+  withWorksAuthor,
+} from "./shared";
 
-export const updateWorkRoute = new Elysia().put("/works/:slug", ({ body, params, request }) =>
-  runWrite(
-    request,
-    withWorksAuthor(request, ({ db, actor, adapterUrl }) =>
-      Effect.gen(function* () {
-        const { slug } = yield* decodeSlugParams(params, "update_work");
-        const input = yield* decodeBoundary(
-          CmsWorkInputSchema,
-          body,
-          "Invalid work body",
-          "update_work",
-        );
-        return yield* updateWork(db, slug, input, actor, adapterUrl);
-      }),
+export const updateWorkRoute = new Elysia().put(
+  "/works/:slug",
+  ({ body, params, request }) =>
+    runWrite(
+      request,
+      withWorksAuthor(request, ({ db, actor, adapterUrl }) =>
+        updateWork(db, params.slug, body, actor, adapterUrl),
+      ),
     ),
-  ),
+  {
+    params: cmsSlugParamsSchema,
+    body: cmsWorkBodySchema,
+    response: { 200: cmsWorkResponseSchema },
+    detail: { description: "Replace a work by slug", tags: ["cms"] },
+  },
 );

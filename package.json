@@ -47,9 +47,11 @@
     "version": "changeset version",
     "release": "turbo run build && changeset publish --no-git",
     "destroy:editor": "pnpm --filter @tom/infra run destroy:editor",
-    "destroy:sophie": "pnpm --filter @tom/infra run destroy:sophie"
+    "destroy:sophie": "pnpm --filter @tom/infra run destroy:sophie",
+    "test:tear": "tear test apps/api/src/__tests__/error-contract.tear.ts --runs 200"
   },
   "devDependencies": {
+    "@anomaly/tear": "^0.3.0",
     "@babel/parser": "8.0.10",
     "@babel/types": "8.0.10",
     "@changesets/cli": "2.30.0",

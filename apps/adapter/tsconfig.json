@@ -16,7 +16,8 @@
         "name": "@effect/language-service",
         "ignoreEffectWarningsInTscExitCode": true
       }
-    ]
+    ],
+    "types": ["node"]
   },
   "include": ["src/**/*.ts"]
 }

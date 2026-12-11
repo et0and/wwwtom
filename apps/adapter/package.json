@@ -26,6 +26,7 @@
   },
   "devDependencies": {
     "@tom/ui": "workspace:*",
+    "@types/node": "^26.2.0",
     "vitest": "catalog:"
   }
 }
