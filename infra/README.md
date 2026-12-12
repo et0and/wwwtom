@@ -7,10 +7,12 @@ Effect V4.
 
 - `apps/web`: SolidStart 2, built by `Cloudflare.Website.Vite`
 - `apps/sophie`: Sophie SSR blog, built by `Cloudflare.Website.Vite`
-- `apps/editor`: Camus CMS SPA, built by `Cloudflare.Website.Vite` (Tom instance + Sophie instance via `VITE_SOPHIE`/`VITE_AUTH_PROVIDER`)
-- `apps/api`: Elysia Worker (Tom + Sophie tenants via `TENANT`; isolated D1+R2 per tenant)
-- `apps/adapter`: Elysia BFF Worker (integrations: arena, auth, cms, guestbook, github, image, og; same tenant split)
+- `apps/yufu`: Effect UI SPA, built by `Cloudflare.Website.Vite`
+- `apps/editor`: Camus CMS SPA for Sophie, built by `Cloudflare.Website.Vite` (Tom's instance is retired)
+- `apps/api`: Elysia Worker (Tom + Sophie tenants via `TENANT`; isolated per stage: Tom D1 for Better Auth sessions, Sophie D1+R2 for CMS; CMS routes are Sophie-only)
+- `apps/adapter`: Elysia BFF Worker (integrations: arena, auth, cms, guestbook, github, image, og; arena + guestbook are Tom-only, cms is Sophie-only)
 - `turbo`: KV-backed Turborepo remote cache (`turbo.infra.tom.so`) for CI/CD
+- `storybook`: static TomUI component catalog, built from `packages/ui`
 - `runner`: ephemeral GitHub Actions runners on Cloudflare Sandboxes (container-backed DO; source + image live in `infra/runner`)
 - `edge`: zone-level WAF and rate limiting rules for `tom.so` and `sophie.st` (`edge.run.ts`)
 
@@ -19,7 +21,6 @@ them:
 
 - `wwwtom` on `tom.so`
 - `apitom` on `api.tom.so`
-- `TOM_RATE_LIMIT_KV`
 - `guestbook-hyperdrive`
 
 Other explicit stages create isolated resources automatically.
@@ -36,20 +37,29 @@ ALCHEMY_STAGE=production pnpm deploy
 ALCHEMY_STAGE=dev pnpm deploy
 ALCHEMY_STAGE=staging pnpm deploy
 
-# Deploy one component
+# Deploy one stack
 pnpm deploy:shared
-pnpm deploy:edge
+pnpm deploy:turbo
 pnpm deploy:api
 pnpm deploy:adapter
 pnpm deploy:web
 pnpm deploy:sophie
+pnpm deploy:yufu
+pnpm deploy:storybook
+
+# Auxiliary stacks, never part of the `deploy` chain
+pnpm deploy:edge
 pnpm deploy:runner
-pnpm deploy:turbo
+pnpm deploy:preview
 ```
 
-Deployment order is `shared -> turbo -> api -> adapter -> web -> sophie`.
-The zone-level `edge` stack deploys separately, from a production dispatch
-only (see Edge protection).
+Deployment order is
+`shared -> turbo -> api -> adapter -> web -> sophie -> yufu -> storybook`;
+`pnpm deploy` runs exactly that chain. `yufu` is a client-only Effect UI SPA:
+production is `yufu.tom.so`; other stages get `{stage}-yufu.tom.so`. The zone-level
+`edge` stack deploys separately, from
+a production dispatch only (see Edge protection). Storybook previews use the
+same `deploy:storybook` script from their own workflow.
 
 The `runner` stack is on-demand infrastructure, not part of the default
 `deploy` chain. `POST /runners` starts one ephemeral GitHub Actions runner:
@@ -66,7 +76,9 @@ registers with GitHub, accepts one job, then calls back to destroy its own
 sandbox.
 
 `pnpm destroy` tears down the current stage in reverse order
-(`sophie -> editor -> web -> adapter -> api -> turbo -> shared`).
+(`yufu -> storybook -> sophie -> web -> editor -> adapter -> api -> turbo -> shared`).
+`editor` is destroy-only: Tom's editor stack is retired, but a stage may still
+own its old Worker, so teardown removes it after `web`.
 
 Local dev for the adapter (workerd + real bindings from `alchemy dev`):
 
@@ -75,8 +87,8 @@ pnpm dev:adapter
 ```
 
 The adapter runs on `http://localhost:8788`; local secrets are split out of the
-`TOM_SECRETS` bundle because Secrets Store bindings are not supported in local
-mode.
+Infisical `TOM_SECRETS` bundle because Secrets Store bindings are not supported
+in local mode.
 
 ## Turbo remote cache
 
@@ -132,13 +144,28 @@ from silently creating a new stage-specific Worker.
 origins entirely. A scanner's `.env`/`.git`/`.svn`/WordPress sweep is around a
 third of all requests to this account, and none of it should reach a Worker.
 
-- `http_request_firewall_custom`: credential and key paths (`/.env`, `/.git`,
-  `/.svn`, `/.ssh`, `/.aws`) answer 403; the wider probe surface (`/wp-*`,
-  `/phpmyadmin`, `/adminer`, `/phpinfo`, `.sql`, `.bak`, `.old`, `/tfstate`,
-  `docker-compose`) answers 404.
-- `http_ratelimit`: one per-IP rule per zone (120 requests/60s on non-asset
-  paths, 60s mitigation). One rule only — the Free plan allows a single rate
-  limiting rule per zone, so a second would fail to deploy.
+Every Worker this repository deploys sets `workersDev: false`, so its custom
+domain is the only public entry point. A workers.dev URL would bypass both the
+custom rules and the per-IP rate limit.
+
+- `http_request_firewall_custom`: credential and key-material paths
+  (`CREDENTIAL_PATHS` in `edge.run.ts`), the remaining probe surface
+  (`PROBE_PATHS`), raw paths containing `//` or a backslash, and the retired
+  hosts `preview.tom.so` and `payload.tom.so` answer the default 403 block
+  page. Cloudflare normalizes `http.request.uri.path` before custom rules run,
+  so the malformed-path rule matches `raw.http.request.uri.path`. Custom
+  response codes and bodies need a Pro plan, and both zones are Free, so the
+  rules cannot set a 404 — the separate rule names keep credential probes
+  visible in firewall analytics.
+- `http_ratelimit`: one per-IP rule per zone (20 requests/10s on non-asset
+  paths, 10s mitigation — the Free plan caps the counting period and
+  mitigation timeout at 10s, so this preserves the original 120-per-minute
+  budget). One rule only — the Free plan allows a single rate limiting rule
+  per zone, so a second would fail to deploy. The Free plan also rejects the
+  `matches` operator, so the asset exclusion checks
+  `http.request.uri.path.extension` against a set of asset extensions. A
+  Workers Paid subscription is account-level and does not change these zone
+  entitlements.
 
 The zones are referenced by id, never declared as resources here, so this
 stack cannot adopt, rename or delete a zone. It does own both phase
@@ -163,10 +190,56 @@ Alchemy uses the Cloudflare credentials configured by `alchemy login`, or
 `ALCHEMY_PASSWORD` to encrypt deployment state.
 
 `infra/.dev.vars` is the default local deployment environment file. The
-scripts preload it into `process.env`, which the stack uses to seed secrets.
-Set `ALCHEMY_ENV_FILE` to use another dotenv file in CI or locally.
-`TOM_SECRETS` is required for deploys. It must be a JSON object. The shared
-Cloudflare Secrets Store exposes it to both Workers as `TOM_SECRETS`.
+scripts preload it into `process.env`, which the stack uses to configure
+providers. Set `ALCHEMY_ENV_FILE` to use another dotenv file in CI or locally.
+
+### Secrets (Infisical → TOM_SECRETS)
+
+The deploy-time `TOM_SECRETS` bundle is read from Infisical by the repo-local
+`Infisical.SecretBundle` provider (`infra/secrets/infisical.ts`). The shared
+Cloudflare Secrets Store still exposes the resulting JSON to Workers as
+`TOM_SECRETS`, but no deploy reads `TOM_SECRETS` from the environment any more.
+
+Create the Infisical project and a machine identity with read access to it.
+Add the values below as **repository** secrets under Settings → Secrets and
+variables → Actions. The preview workflow declares no `environment`, and the
+deploy workflow's environment secrets inherit repository secrets, so one set
+covers every stage. `infra/.dev.vars` holds the same values locally.
+
+- `INFISICAL_PROJECT_ID` — the project that holds the bundle.
+- `INFISICAL_ENVIRONMENT` — the environment slug to read. It must hold the same
+  value in every GitHub environment: the bundle is account-level and shared
+  across stages, so a stage pointing elsewhere would overwrite production.
+- `INFISICAL_SITE_URL` (default `https://app.infisical.com`) — API origin for
+  self-hosted Infisical.
+- `INFISICAL_SECRET_PATH` (default `/`) — folder inside the environment.
+
+**CI auth (GitHub OIDC).** Preferred in Actions, because no Infisical
+credential is stored in GitHub. Add an **OIDC Auth** method to the machine
+identity with discovery URL and issuer
+`https://token.actions.githubusercontent.com`, subject
+`repo:et0and/wwwtom:*`, and audience `https://github.com/et0and`. Then set:
+
+- `INFISICAL_IDENTITY_ID` — the machine identity ID. It is not a secret.
+- `INFISICAL_OIDC_AUDIENCE` — the same audience configured above.
+
+The workflows already request the token with `permissions: id-token: write`.
+When `INFISICAL_IDENTITY_ID` and the `ACTIONS_ID_TOKEN_REQUEST_*` variables
+exist, the provider logs in with OIDC and ignores any client pair.
+
+**Local auth (Universal Auth).** A developer machine has no GitHub OIDC token,
+so `infra/.dev.vars` keeps Universal Auth:
+
+- `INFISICAL_CLIENT_ID` / `INFISICAL_CLIENT_SECRET` — Universal Auth client
+  credentials. They are held redacted and never appear in resource props or
+  state.
+
+Keep the Universal Auth method on the identity for local deploys. After OIDC
+works in CI, delete the client ID and secret from the repository secrets, not
+from the identity. To roll back an OIDC cutover, unset
+`INFISICAL_IDENTITY_ID` and the provider falls back to Universal Auth.
+
+The bundle is the same flat JSON object it has always been:
 
 ```json
 {
@@ -175,6 +248,7 @@ Cloudflare Secrets Store exposes it to both Workers as `TOM_SECRETS`.
   "TELEGRAM_BOT_TOKEN": "...",
   "TELEGRAM_CHAT_ID": "...",
   "INTERNAL_API_TOKEN": "...",
+  "FRAME_DEVICE_TOKEN": "...",
   "GITHUB_TOKEN": "...",
   "GITHUB_CLIENT_ID": "...",
   "GITHUB_CLIENT_SECRET": "...",
@@ -192,6 +266,34 @@ Cloudflare Secrets Store exposes it to both Workers as `TOM_SECRETS`.
 }
 ```
 
+One-time migration from the old environment-seeded secret:
+
+1. Write every key of the old `TOM_SECRETS` JSON object into the Infisical
+   project, environment and path the five variables point at, for example
+   with `infisical secrets set --file /tmp/tom.env` (dotenv) or one
+   `infisical secrets set KEY=value` per key. `infisical export --format=dotenv`
+   prints the current Infisical folder for comparison.
+2. Run `pnpm deploy:shared`. The bundle now comes from Infisical; the shared
+   stack writes it to the Secrets Store as `TOM_SECRETS`.
+3. Verify a worker still reads its secrets, then delete the old `TOM_SECRETS`
+   GitHub secret.
+
+The provider fails closed: an empty folder, a duplicate secret key, a malformed
+response or a non-2xx Infisical response aborts the deploy before anything is
+written. It never deletes or updates Infisical secrets.
+
+A missing repository secret reaches the workflow as an empty string. Wait until
+the five values exist before you rerun a failed preview or deploy. The first
+symptom is `SchemaError(Expected string at ["INFISICAL_CLIENT_ID"])` while the
+shared stack resolves its services.
+
+Alchemy persists the bundle in state under a `Redacted` marker. `Redacted` hides
+it from logs, not from state: the Cloudflare state store encrypts state at rest
+with a key held in the account Secrets Store, so anyone who can read both the
+store and its key can recover the bundle. Infisical's native Cloudflare Workers
+sync (secrets delivered to the Worker at runtime) is the follow-up that removes
+the value from state.
+
 Per-tenant keys (`TOM_*`/`SOPHIE_*`) resolve under the shared names with
 shared-value fallback, so existing deploys keep working until the distinct
 keys are set. Explicit worker env wins over bundle values. Missing
@@ -204,9 +306,13 @@ tokens). `CONTROL_TOKEN` guards the runner control endpoints; generate a long
 random value of at least 32 characters.
 
 `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET` are the GitHub OAuth app
-credentials for Tom CMS sign-in (distinct from the runner `GITHUB_TOKEN`).
+credentials for Tom sign-in (frame control and guestbook; distinct from the
+runner `GITHUB_TOKEN`).
 `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` are the Google OAuth
-credentials for Sophie CMS sign-in.
+credentials for Sophie CMS sign-in. `GOOGLE_OAUTH_CLIENTS` is an optional JSON
+object mapping public Google OAuth client IDs to client secrets for the generic
+`/oauth/google/token` and `/oauth/google/refresh` broker. Keep it in
+`TOM_SECRETS`; never commit it.
 `BETTER_AUTH_SECRET` signs sessions (min 32 chars; `openssl rand -base64 32`).
 `CMS_ADMIN_EMAILS` is the comma-separated allowlist for sign-in; everyone else
 is rejected before a user row is created.
@@ -223,19 +329,40 @@ latter).
 (`/og`, `/auth/*`, `/cms/*`). Generate a long random value; requests
 without a matching token are rejected with 401.
 
+`FRAME_DEVICE_TOKEN` guards the desk frame's `GET /frame/state` route.
+Generate a long random value and put the same value in the firmware's
+`include/config.h`. Without it the board stays on the are.na deck; the web
+control page still works through the admin session.
+
 `DATABASE_URL` is also used to configure the Hyperdrive origin. At runtime,
 web code prefers the `HYPERDRIVE` binding’s connection string.
 
 ## Previews
 
-When `PULL_REQUEST` is set, the web, editor, and sophie stacks post or
-update GitHub preview comments (Web, Tom CMS, Sophie Web, Sophie CMS).
-Preview stages should use `ALCHEMY_STAGE=pr-<number>`.
+When `PULL_REQUEST` is set, the `preview` stack posts or updates the single
+consolidated GitHub comment (Web, Sophie, Yufu). It runs last in the preview chain,
+so every link is live when it posts, and `ALCHEMY_STAGE=pr-<number>` names the
+stage.
+
+If an earlier preview stack fails, the deploy chain never reaches the comment
+stack, so the workflow re-runs `deploy:preview` with `PREVIEW_STATUS=failure`.
+That updates the same comment id to a failed-deploy body and marks the links
+as possibly unavailable or stale; a later success overwrites it in place.
+There is still exactly one consolidated comment per PR.
+
+Preview stages own their Tom database. `wwwtom-cms-d1-pr-<n>` is created and
+migrated with the stage and deleted by `destroy:api` when the PR closes; it
+never reads or writes the shared dev database. It binds only Better Auth: Tom
+CMS is retired, Tom R2 is dead, and no media bucket is declared. Dev and staging
+keep Alchemy's generated names, and production keeps `tom-cms-v2`. The
+`preview` stack itself owns only the GitHub comment and no Cloudflare resource;
+the nightly sweep drops its comment-only state row for closed PRs.
 
 Preview editors authenticate through the dev adapters: OAuth redirect
 URIs are exact-match at Google/GitHub, so per-PR hosts can never be
 registered. The dev APIs trust each PR's editor origin
-(`pr-<n>-cms.tom.so`, `pr-<n>-cms.sophie.st`).
+(`pr-<n>-cms.tom.so`, `pr-<n>-cms.sophie.st`). Isolating the per-stage
+database does not change those origins or the OAuth callbacks.
 
 ## Retired hosts
 
@@ -250,4 +377,14 @@ It answers 200 for every path, so `/.env`, `/.git/config` and
 the custom domain (`preview.tom.so`, domain id
 `b1aff2f4298e7e9e19bac418c5c962d17781f5f1`) and deleting the Worker; that
 needs a token with Workers Scripts: Edit, which `wrangler login` does not
-grant.
+grant. Until then `edge.run.ts` answers every request to this host with the
+default 403 block page, so the stale origin stops reading as a find.
+
+`payload.tom.so` is a Vercel-hosted Payload CMS deployed from
+`et0and/tom-cms-payload`, not a Worker in this repo. It is retired: tom.so
+content comes from are.na. It still answers `/admin` with 200, so a scanner
+reads its admin login as a find. Retiring it means deleting the Vercel
+project and its `payload.tom.so` domain and removing the Cloudflare DNS
+record; that needs Vercel access and a token with `DNS: Edit`, neither of
+which the local `wrangler login` grants. Until then, `edge.run.ts` answers
+every request to the host with the default 403 block page.

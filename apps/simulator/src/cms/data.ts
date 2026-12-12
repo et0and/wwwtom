@@ -7,6 +7,8 @@ import {
   CmsWorkSummarySchema,
 } from "@tom/schemas/cms";
 import type { CmsPost, CmsWork } from "@tom/schemas/cms";
+import { IdParamsSchema, SlugParamsSchema } from "@tom/schemas/params";
+import { toProblemResponse } from "@tom/utils/worker";
 import postFixtures from "../../fixtures/cms-posts.json" with { type: "json" };
 import workFixtures from "../../fixtures/cms-works.json" with { type: "json" };
 
@@ -77,17 +79,11 @@ export const listQuery = Schema.toStandardSchemaV1(
   }),
 );
 
-export const slugParams = Schema.toStandardSchemaV1(Schema.Struct({ slug: Schema.String }));
+export const slugParams = SlugParamsSchema;
 
-export const idParams = Schema.toStandardSchemaV1(Schema.Struct({ id: Schema.String }));
+export const idParams = IdParamsSchema;
 
-export const single = (doc: CmsDoc | undefined, set: { status?: number | string }) => {
-  if (!doc) {
-    set.status = 404;
-    return { error: "Not found" };
-  }
-  return doc;
-};
+export const single = (doc: CmsDoc | undefined) => doc ?? toProblemResponse(404, "Not found");
 
 /** 1x1 red PNG: media file bytes for e2e image assertions. */
 export const RedPixelPngBase64 =

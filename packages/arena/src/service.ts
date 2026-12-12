@@ -12,10 +12,8 @@ export interface ArenaServiceContract {
 
 export class ArenaService extends Context.Service<ArenaService, ArenaServiceContract>()(
   "ArenaService",
-) {
-  static readonly Default = Layer.effect(
-    ArenaService,
-    Effect.gen(function* () {
+  {
+    make: Effect.gen(function* () {
       const config = yield* AppConfig;
       const token = config.arenaToken ? Redacted.value(config.arenaToken) : null;
       const baseUrl = config.arenaBaseUrl ?? "https://api.are.na";
@@ -25,5 +23,7 @@ export class ArenaService extends Context.Service<ArenaService, ArenaServiceCont
 
       return { client, publicClient };
     }),
-  );
+  },
+) {
+  static readonly layer = Layer.effect(this, this.make);
 }

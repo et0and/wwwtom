@@ -5,7 +5,7 @@ import {
   createSignal,
   For,
   merge,
-  onCleanup,
+  onSettled,
   Show,
   omit,
   useContext,
@@ -50,7 +50,7 @@ const styles = stylex.create({
     minWidth: "100%",
     marginTop: "0.25rem",
     overflow: "hidden",
-    borderRadius: radius.lg.borderRadius,
+    borderRadius: radius.lg,
     backgroundColor: colors["--color-tomui-control"],
     paddingBlock: "0.375rem",
     color: textColors["--text-color-tomui-default"],
@@ -68,7 +68,7 @@ const styles = stylex.create({
     gridTemplateColumns: "1fr 16px",
     gap: "0.5rem",
     margin: "0.375rem",
-    borderRadius: radius.sm.borderRadius,
+    borderRadius: radius.sm,
     padding: "0.375rem 0.5rem",
     fontSize: "0.875rem",
     cursor: "pointer",
@@ -280,17 +280,22 @@ export type AutocompleteContentProps = {
 function Content(props: AutocompleteContentProps): JSX.Element {
   const ctx = useContext(AutocompleteContext);
   const merged = merge({}, props);
-  const attach = (element: HTMLDivElement): void => {
+  const [element, setElement] = createSignal<HTMLDivElement>();
+  onSettled(() => {
     const onOutside = (event: MouseEvent): void => {
-      if (!element.contains(event.target as Node)) ctx.setOpen(false);
+      if (!ctx.isOpen()) return;
+      const target = element();
+      if (target && !target.contains(event.target as Node)) ctx.setOpen(false);
     };
     document.addEventListener("mousedown", onOutside);
-    onCleanup(() => document.removeEventListener("mousedown", onOutside));
-  };
+    return () => document.removeEventListener("mousedown", onOutside);
+  });
   return (
     <Show when={ctx.isOpen()}>
       <div
-        ref={attach}
+        ref={(el) => {
+          setElement(el);
+        }}
         data-tomui-component="Autocomplete"
         data-tomui-part="content"
         {...stylex.attrs(styles.content, merged.style)}

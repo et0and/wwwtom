@@ -5,6 +5,14 @@
     {
       "name": "anti-slop",
       "specifier": "./.oxlint/anti-slop/index.ts"
+    },
+    {
+      "name": "landmines",
+      "specifier": "./.oxlint/landmines/index.ts"
+    },
+    {
+      "name": "conventions",
+      "specifier": "./.oxlint/conventions/index.ts"
     }
   ],
   "plugins": ["typescript", "unicorn", "oxc"],
@@ -19,13 +27,68 @@
     "anti-slop/no-conditional-empty-object-spread": "error",
     "anti-slop/no-hand-rolled-retry-loop": "error",
     "anti-slop/no-known-value-widening": "error",
+    "anti-slop/no-let": "error",
     "anti-slop/no-object-parameters": "error",
+    "anti-slop/no-redundant-button-type": "error",
     "anti-slop/no-runtime-typeof": "error",
     "anti-slop/no-shape-in-symbol-names": "error",
     "anti-slop/no-unknown-parameters": "error",
     "anti-slop/no-unknown-type-aliases": "error",
     "anti-slop/no-unsafe-dictionary-type": "error",
     "anti-slop/no-widen-then-assert": "error",
+    "landmines/no-fixed-sleep": [
+      "error",
+      {
+        "allow": {
+          "packages/db/src/__tests__/service.int.test.ts": 2
+        }
+      }
+    ],
+    "landmines/no-flake-masking": [
+      "error",
+      {
+        "allow": {
+          "apps/adapter/src/__tests__/cors.test.ts": 1,
+          "apps/editor/src/editor/__tests__/dirty.test.tsx": 1,
+          "apps/editor/src/editor/__tests__/EditorView.test.tsx": 1,
+          "apps/editor/src/editor/__tests__/Toolbar.test.tsx": 1,
+          "apps/web/src/content/__tests__/Arena.test.tsx": 1,
+          "apps/web/src/content/__tests__/ChannelEmbed.test.tsx": 1,
+          "apps/web/src/routes/__tests__/posts.test.tsx": 1,
+          "packages/utils/__tests__/properties.test.ts": 3,
+          "packages/utils/__tests__/retry.test.ts": 2,
+          "packages/utils/__tests__/tiptap-html.test.ts": 2
+        }
+      }
+    ],
+    "landmines/no-unsignaled-poll": [
+      "error",
+      {
+        "allow": {
+          "apps/editor/src/__tests__/App.test.tsx": 2,
+          "apps/editor/src/editor/__tests__/EditorView.test.tsx": 3,
+          "apps/editor/src/posts/__tests__/CategoriesView.test.tsx": 1,
+          "apps/editor/src/posts/__tests__/HistoryPanel.test.tsx": 1,
+          "apps/editor/src/posts/__tests__/PostList.test.tsx": 5,
+          "packages/ui/src/components/chart/__tests__/chart.test.tsx": 1,
+          "packages/ui/src/components/collapsible/__tests__/collapsible.test.tsx": 1,
+          "packages/ui/src/components/dialog/__tests__/dialog.test.tsx": 1,
+          "packages/ui/src/components/tabs/__tests__/tabs.test.tsx": 1
+        }
+      }
+    ],
+    "landmines/strict-msw": "error",
+    "typescript/no-explicit-any": "error",
+    "conventions/domain-layout": "error",
+    "conventions/no-class-prop": "error",
+    "conventions/no-classname": "error",
+    "conventions/no-console": "error",
+    "conventions/no-map-children": "error",
+    "conventions/no-try-statement": "error",
+    "conventions/route-file-verb": "error",
+    "conventions/solid-2-only": "error",
+    "conventions/style-x-attrs": "error",
+    "conventions/two-arg-create-effect": "error",
     "typescript/no-restricted-types": [
       "error",
       {
@@ -47,9 +110,57 @@
   ],
   "overrides": [
     {
+      "files": ["apps/adapter/vitest.config.ts"],
+      "rules": {
+        "landmines/no-flake-masking": "off"
+      }
+    },
+    {
       "files": [".oxlint/**/*"],
       "rules": {
-        "complexity": ["error", 30]
+        "complexity": ["error", 30],
+        "anti-slop/no-let": "off"
+      }
+    },
+    {
+      "files": [".oxlint/landmines/**/*"],
+      "rules": {
+        "complexity": "off"
+      }
+    },
+    {
+      "files": ["**/__tests__/**", "**/*.test.ts", "**/*.test.tsx", "**/*.spec.ts"],
+      "rules": {
+        "anti-slop/no-let": "off",
+        "conventions/no-try-statement": "off"
+      }
+    },
+    {
+      "files": [
+        "apps/api/src/arena/get-arena-frame-image.ts",
+        "apps/api/src/cms/shared.ts",
+        "apps/editor/src/editor/EditorView.tsx",
+        "apps/web/src/content/AttachmentMedia.tsx",
+        "apps/web/src/garden/GardenPlayer.tsx",
+        "apps/web/src/garden/engine.ts",
+        "apps/web/src/garden/generators/canon.ts",
+        "apps/web/src/garden/rng.ts",
+        "apps/web/src/routes/work/wwwork/hold.tsx",
+        "apps/web/src/routes/work/wwwork/kawara.tsx",
+        "infra/turbo/src/index.ts",
+        "packages/ui/src/ViewTransitions.tsx",
+        "packages/ui/src/components/checkbox/checkbox.tsx",
+        "packages/ui/src/components/dropdown/dropdown.tsx",
+        "packages/ui/src/components/radio/radio.tsx",
+        "packages/ui/src/components/select/select.tsx",
+        "packages/ui/src/components/switch/switch.tsx",
+        "packages/ui/src/components/toast/toast.tsx",
+        "packages/ui/src/components/tooltip/tooltip.tsx",
+        "packages/ui/src/utils/dismissable.ts",
+        "packages/ui/src/utils/focus.ts"
+      ],
+      "rules": {
+        "anti-slop/no-let": "off"
       }
     }
   ],

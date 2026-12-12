@@ -1,4 +1,4 @@
-import * as Cloudflare from "alchemy/Cloudflare";
+import * as Cloudflare from "@alchemy.run/cloudflare";
 import { ALCHEMY_DEV } from "alchemy";
 import { Effect } from "effect";
 import { ConfigError } from "effect/Config";
@@ -7,17 +7,33 @@ import { Stack } from "alchemy/Stack";
 import { Stage } from "alchemy/Stage";
 import { retain } from "alchemy/RemovalPolicy";
 import { resolveDeploySecrets } from "./api.secrets.ts";
-import { stageHost, sophieStageHost, tomSecrets, workerObservability } from "../shared.run.ts";
+import {
+  sophieStageHost,
+  sophieWebHost,
+  stageHost,
+  stageWebHost,
+  tomSecrets,
+  workerObservability,
+} from "../shared.run.ts";
+import { resolveTomSecrets } from "../secrets/tom-secrets.ts";
 import { tomQueue, tomQueueDlq } from "../queues/tom.queue.ts";
-import { sophieQueue, sophieQueueDlq } from "../queues/sophie.queue.ts";
-import { cmsD1, cmsMediaBucket, previewCmsD1, previewCmsMedia } from "../cms/cms.storage.ts";
+import { cmsD1 } from "../cms/cms.storage.ts";
 import { sophieD1, sophieMediaBucket } from "../cms/sophie.storage.ts";
 
 const rootDir = `${import.meta.dirname}/../..`;
 
+/** Web origin for OAuth callbacks; local dev ports differ per tenant. */
+const stageWebUrl = (
+  stage: string,
+  isAlchemyDev: boolean,
+  devUrl: string,
+  host: (stageName: string) => string,
+): string => (isAlchemyDev ? devUrl : `https://${host(stage)}`);
+
 export const api = Effect.gen(function* () {
   const stage = yield* Stage;
   const isAlchemyDev = yield* ALCHEMY_DEV;
+  const source = yield* resolveTomSecrets;
   const {
     tomDevSecrets,
     sophieDevSecrets,
@@ -25,7 +41,8 @@ export const api = Effect.gen(function* () {
     sophieAdminEmails,
     sophieGoogleClientId,
     sophieGoogleClientSecret,
-  } = yield* resolveDeploySecrets(isAlchemyDev);
+  } = yield* resolveDeploySecrets(isAlchemyDev, source.secrets);
+  const sharedSecrets = isAlchemyDev ? undefined : yield* tomSecrets(source.json);
 
   // The Axiom ingest token is minted by the shared stack (production only);
   // reference it there instead of re-registering, which would fight over
@@ -42,24 +59,19 @@ export const api = Effect.gen(function* () {
   const queue = yield* tomQueue.pipe(retain());
   const dlq = yield* tomQueueDlq.pipe(retain());
 
-  // Tom's CMS is retired: the site reads are.na and the editor is gone. The
-  // storage stays declared — production retains it — so the content can be
-  // migrated by hand; no worker binds it any more. PR previews keep the
-  // retained handles to the dev database and bucket (see cms.storage.ts).
-  yield* stage === "production"
-    ? cmsD1.pipe(retain())
-    : stage.startsWith("pr-")
-      ? previewCmsD1
-      : cmsD1;
-  yield* stage === "production"
-    ? cmsMediaBucket.pipe(retain())
-    : stage.startsWith("pr-")
-      ? previewCmsMedia
-      : cmsMediaBucket;
+  // Tom's CMS is retired: the site reads are.na and the editor is gone. No CMS
+  // route is mounted on the Tom worker, and Tom R2 is dead, so no media bucket
+  // is declared. The D1 database stays bound because the frame control page
+  // authenticates through the shared Better Auth session store. Production
+  // retains the database and every stage, a PR preview included, gets its own
+  // (see cms.storage.ts); teardown deletes the preview database with the stage.
+  const tomD1 = yield* stage === "production" ? cmsD1.pipe(retain()) : cmsD1;
 
   const worker = yield* Cloudflare.Worker("wwwtom-api", {
     main: `${rootDir}/apps/api/src/index.ts`,
     compatibility: { date: "2025-12-10" },
+    // Only the custom domain: workers.dev would bypass the zone edge rules.
+    workersDev: false,
     // OG fonts ship as static files (apps/api/public/fonts) served by the
     // worker itself; the OG service fetches them from its own origin.
     assets: { directory: `${rootDir}/apps/api/public` },
@@ -80,18 +92,20 @@ export const api = Effect.gen(function* () {
       // GitHub-only OAuth for this worker (runtime-enforced allowlist).
       CMS_AUTH_PROVIDERS: "github",
       ...tomDevSecrets,
-      ...(isAlchemyDev ? undefined : { TOM_SECRETS: tomSecrets }),
+      ...(sharedSecrets && { TOM_SECRETS: sharedSecrets }),
       ...(axiomToken && { AXIOM_TOKEN: axiomToken }),
-      WORK_QUEUE: queue,
       // Admin allowlist as explicit stage config (deploy-time env or
       // bundle, never code): it wins over the opaque shared bundle value.
       CMS_ADMIN_EMAILS: tomAdminEmails,
+      // Better Auth's session store (the frame control page uses it).
+      CMS_D1: tomD1,
       // Better Auth builds OAuth redirect URLs from the adapter origin and
       // only returns to trusted editor origins after sign-in.
       ADAPTER_URL: isAlchemyDev
         ? "http://localhost:8788"
         : `https://${stageHost(stage, "adapter")}`,
       EDITOR_URL: isAlchemyDev ? "http://localhost:5173" : `https://${stageHost(stage, "cms")}`,
+      WEB_URL: stageWebUrl(stage, isAlchemyDev, "http://localhost:3000", stageWebHost),
     },
   });
 
@@ -105,10 +119,10 @@ export const api = Effect.gen(function* () {
     settings: { batchSize: 10, maxRetries: 3, maxWaitTimeMs: 5000 },
   });
 
-  // Sophie CMS reuses the same API code with isolated storage (D1, media,
-  // queue). Production retains Sophie data; preview stages stay ephemeral.
-  // Google is the only OAuth provider: the dev split strips GITHUB_* keys
-  // and CMS_AUTH_PROVIDERS enforces google-only at runtime. The allowlist
+  // Sophie CMS reuses the same API code with isolated storage (D1 + media).
+  // Production retains Sophie data; preview stages stay ephemeral. Google is
+  // the only OAuth provider: the dev split strips GITHUB_* keys and
+  // CMS_AUTH_PROVIDERS enforces google-only at runtime. The allowlist
   // resolves from deploy-time env or the SOPHIE_CMS_ADMIN_EMAILS bundle
   // key; /works/* writes are rejected for this tenant (cms-writes).
   const sophieDb = yield* stage === "production" ? sophieD1.pipe(retain()) : sophieD1;
@@ -116,16 +130,11 @@ export const api = Effect.gen(function* () {
     ? sophieMediaBucket.pipe(retain())
     : sophieMediaBucket;
 
-  // The Sophie queue is owned by this stack and retained by the adapter
-  // stack (see adapter.run.ts): destroy runs adapter before api (see the
-  // root destroy chain), so the queue is deletable by the time this stack
-  // tears down. Tenant-scoped names keep Tom jobs out of it.
-  const sophieWorkQueue = yield* sophieQueue;
-  const sophieDlq = yield* sophieQueueDlq;
-
   const sophieWorker = yield* Cloudflare.Worker("sophie-api", {
     main: `${rootDir}/apps/api/src/index.ts`,
     compatibility: { date: "2025-12-10" },
+    // Only the custom domain: workers.dev would bypass the zone edge rules.
+    workersDev: false,
     assets: { directory: `${rootDir}/apps/api/public` },
     dev: {
       port: 8789,
@@ -141,9 +150,8 @@ export const api = Effect.gen(function* () {
       // Google-only OAuth for this worker (runtime-enforced allowlist).
       CMS_AUTH_PROVIDERS: "google",
       ...sophieDevSecrets,
-      ...(isAlchemyDev ? undefined : { TOM_SECRETS: tomSecrets }),
+      ...(sharedSecrets && { TOM_SECRETS: sharedSecrets }),
       ...(axiomToken && { AXIOM_TOKEN: axiomToken }),
-      WORK_QUEUE: sophieWorkQueue,
       CMS_D1: sophieDb,
       CMS_MEDIA: sophieMedia,
       // Admin allowlist as explicit stage config (deploy-time env or
@@ -158,17 +166,8 @@ export const api = Effect.gen(function* () {
       EDITOR_URL: isAlchemyDev
         ? "http://localhost:5174"
         : `https://${sophieStageHost(stage, "cms")}`,
+      WEB_URL: stageWebUrl(stage, isAlchemyDev, "http://localhost:3001", sophieWebHost),
     },
-  });
-
-  // The Sophie worker drains its own queue; exhausted messages route to
-  // the Sophie DLQ. The consumer runs under the Sophie worker env
-  // (TENANT=sophie), so tenant jobs never cross into the Tom consumer.
-  yield* Cloudflare.Queues.Consumer("sophie-work-consumer", {
-    queueId: sophieWorkQueue.queueId,
-    scriptName: sophieWorker.workerName,
-    deadLetterQueue: sophieDlq.queueName,
-    settings: { batchSize: 10, maxRetries: 3, maxWaitTimeMs: 5000 },
   });
 
   return { worker, sophieWorker };
@@ -177,7 +176,7 @@ export const api = Effect.gen(function* () {
 export default Stack(
   "wwwtom-api",
   {
-    providers: Cloudflare.providers() as never,
+    providers: Cloudflare.providers(),
     state: Cloudflare.state(),
   },
   Effect.gen(function* () {

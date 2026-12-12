@@ -1,9 +1,9 @@
-import * as Cloudflare from "alchemy/Cloudflare";
+import * as Cloudflare from "@alchemy.run/cloudflare";
 import { Effect, Option, Redacted, Schema } from "effect";
 import { PortNumber } from "@tom/schemas/env";
 import { InfrastructureConfigError } from "@tom/types/errors";
 import { Stage } from "alchemy/Stage";
-import { readSecretBundle } from "../shared.run.ts";
+import { resolveTomSecrets } from "../secrets/tom-secrets.ts";
 
 /** Database schemes Hyperdrive can front. */
 const DatabaseScheme = Schema.Literals(["postgres", "postgresql", "mysql"]);
@@ -66,12 +66,12 @@ export const hyperdriveName = (stage: string): string =>
  */
 export const webHyperdrive = Effect.gen(function* () {
   const stage = yield* Stage;
-  const bundle = yield* readSecretBundle("TOM_SECRETS");
-  const databaseUrl = bundle.DATABASE_URL;
+  const secrets = (yield* resolveTomSecrets).secrets;
+  const databaseUrl = secrets.DATABASE_URL;
   if (!databaseUrl) {
     return yield* new InfrastructureConfigError({
-      variable: "TOM_SECRETS",
-      message: "TOM_SECRETS must include DATABASE_URL for the Hyperdrive origin",
+      variable: "DATABASE_URL",
+      message: "The Infisical TOM_SECRETS bundle must include DATABASE_URL for Hyperdrive",
     });
   }
 

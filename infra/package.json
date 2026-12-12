@@ -10,6 +10,7 @@
     "deploy:web": ": \"${ALCHEMY_STAGE:?Set ALCHEMY_STAGE (for example: production, staging, or dev)}\" && node --env-file=${ALCHEMY_ENV_FILE:-.dev.vars} ./node_modules/alchemy/bin/cli.js deploy apps/web.run.ts --stage $ALCHEMY_STAGE",
     "deploy:preview": ": \"${ALCHEMY_STAGE:?Set ALCHEMY_STAGE (for example: production, staging, or dev)}\" && node --env-file=${ALCHEMY_ENV_FILE:-.dev.vars} ./node_modules/alchemy/bin/cli.js deploy preview.run.ts --stage $ALCHEMY_STAGE",
     "deploy:sophie": ": \"${ALCHEMY_STAGE:?Set ALCHEMY_STAGE (for example: production, staging, or dev)}\" && node --env-file=${ALCHEMY_ENV_FILE:-.dev.vars} ./node_modules/alchemy/bin/cli.js deploy apps/sophie.run.ts --stage $ALCHEMY_STAGE",
+    "deploy:yufu": ": \"${ALCHEMY_STAGE:?Set ALCHEMY_STAGE (for example: production, staging, or dev)}\" && node --env-file=${ALCHEMY_ENV_FILE:-.dev.vars} ./node_modules/alchemy/bin/cli.js deploy apps/yufu.run.ts --stage $ALCHEMY_STAGE",
     "deploy:turbo": ": \"${ALCHEMY_STAGE:?Set ALCHEMY_STAGE (for example: production, staging, or dev)}\" && node --env-file=${ALCHEMY_ENV_FILE:-.dev.vars} ./node_modules/alchemy/bin/cli.js deploy turbo/turbo.run.ts --stage $ALCHEMY_STAGE",
     "deploy:runner": ": \"${ALCHEMY_STAGE:?Set ALCHEMY_STAGE (for example: production, staging, or dev)}\" && node --env-file=${ALCHEMY_ENV_FILE:-.dev.vars} ./node_modules/alchemy/bin/cli.js deploy runner/runner.run.ts --stage $ALCHEMY_STAGE",
     "deploy:edge": ": \"${ALCHEMY_STAGE:?Set ALCHEMY_STAGE (for example: production, staging, or dev)}\" && node --env-file=${ALCHEMY_ENV_FILE:-.dev.vars} ./node_modules/alchemy/bin/cli.js deploy edge.run.ts --stage $ALCHEMY_STAGE",
@@ -26,6 +27,7 @@
     "destroy:web": ": \"${ALCHEMY_STAGE:?Set ALCHEMY_STAGE (for example: production, staging, or dev)}\" && node --env-file=${ALCHEMY_ENV_FILE:-.dev.vars} ./node_modules/alchemy/bin/cli.js destroy apps/web.run.ts --stage $ALCHEMY_STAGE",
     "destroy:editor": ": \"${ALCHEMY_STAGE:?Set ALCHEMY_STAGE (for example: production, staging, or dev)}\" && node --env-file=${ALCHEMY_ENV_FILE:-.dev.vars} ./node_modules/alchemy/bin/cli.js destroy apps/editor.run.ts --stage $ALCHEMY_STAGE",
     "destroy:sophie": ": \"${ALCHEMY_STAGE:?Set ALCHEMY_STAGE (for example: production, staging, or dev)}\" && node --env-file=${ALCHEMY_ENV_FILE:-.dev.vars} ./node_modules/alchemy/bin/cli.js destroy apps/sophie.run.ts --stage $ALCHEMY_STAGE",
+    "destroy:yufu": ": \"${ALCHEMY_STAGE:?Set ALCHEMY_STAGE (for example: production, staging, or dev)}\" && node --env-file=${ALCHEMY_ENV_FILE:-.dev.vars} ./node_modules/alchemy/bin/cli.js destroy apps/yufu.run.ts --stage $ALCHEMY_STAGE",
     "destroy:turbo": ": \"${ALCHEMY_STAGE:?Set ALCHEMY_STAGE (for example: production, staging, or dev)}\" && node --env-file=${ALCHEMY_ENV_FILE:-.dev.vars} ./node_modules/alchemy/bin/cli.js destroy turbo/turbo.run.ts --stage $ALCHEMY_STAGE",
     "destroy:runner": ": \"${ALCHEMY_STAGE:?Set ALCHEMY_STAGE (for example: production, staging, or dev)}\" && node --env-file=${ALCHEMY_ENV_FILE:-.dev.vars} ./node_modules/alchemy/bin/cli.js destroy runner/runner.run.ts --stage $ALCHEMY_STAGE",
     "destroy:storybook": ": \"${ALCHEMY_STAGE:?Set ALCHEMY_STAGE (for example: production, staging, or dev)}\" && node --env-file=${ALCHEMY_ENV_FILE:-.dev.vars} ./node_modules/alchemy/bin/cli.js destroy apps/storybook.run.ts --stage $ALCHEMY_STAGE",
@@ -34,17 +36,20 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@alchemy.run/axiom": "2.0.0-beta.85",
+    "@alchemy.run/cloudflare": "2.0.0-beta.85",
+    "@alchemy.run/github": "2.0.0-beta.85",
     "@cloudflare/sandbox": "0.12.5",
     "@cloudflare/workers-types": "^4.20250408.0",
-    "@effect/platform-bun": "4.0.0-rc.116",
-    "@effect/platform-node": "4.0.0-rc.116",
+    "@effect/platform-bun": "4.1.2",
+    "@effect/platform-node": "4.1.2",
     "@tom/constants": "workspace:*",
     "@tom/schemas": "workspace:*",
     "@tom/types": "workspace:*",
     "@tom/utils": "workspace:*",
-    "alchemy": "2.0.0-beta.79",
-    "effect": "4.0.0-rc.116",
-    "vite": "^8.1.5"
+    "alchemy": "2.0.0-beta.85",
+    "effect": "4.1.2",
+    "vite": "^8.1.6"
   },
   "devDependencies": {
     "@types/node": "^24.9.1",

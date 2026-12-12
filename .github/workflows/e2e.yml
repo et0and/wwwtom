@@ -1,6 +1,6 @@
 # GENERATED FILE - DO NOT EDIT.
 # Regenerate with: pnpm workflows
-name: E2E (fixture store)
+name: E2E
 on:
   pull_request:
     branches:
@@ -14,10 +14,12 @@ permissions:
 concurrency:
   group: e2e-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
+env:
+  NODE_OPTIONS: --max-old-space-size=4096
 jobs:
   playwright:
-    name: Playwright (tom.so fixture store)
-    runs-on: namespace-profile-yufugumi
+    name: Playwright (tom.so + Camus editor)
+    runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
       - name: Checkout
@@ -25,10 +27,29 @@ jobs:
       - uses: ./.github/actions/setup
         with:
           install-playwright: "true"
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version: 1.4.5
       - name: Run e2e suite
         run: pnpm --filter @tom/e2e test:e2e
         env:
           CI: "true"
+          SIMULATOR_URL: http://127.0.0.1:8789
+      - name: Run adapter-simulator stack model
+        run: |-
+          set -euo pipefail
+          pnpm --filter @tom/simulator start &
+          SIMULATOR_PID=$!
+          SIMULATOR_URL=http://127.0.0.1:8789 pnpm --filter @tom/e2e exec tsx server/adapter.ts &
+          ADAPTER_PID=$!
+          trap 'kill "$SIMULATOR_PID" "$ADAPTER_PID" 2>/dev/null || true' EXIT
+          for i in $(seq 1 30); do
+            if curl -sf -H 'x-use-simulator: 1' 'http://127.0.0.1:8788/content/posts?page=1&pageSize=1' >/dev/null; then break; fi
+            sleep 1
+          done
+          curl -sf -H 'x-use-simulator: 1' 'http://127.0.0.1:8788/content/posts?page=1&pageSize=1' >/dev/null || { echo 'stack not ready: adapter or simulator did not answer' >&2; exit 1; }
+          pnpm test:tear:stack
+        env:
           SIMULATOR_URL: http://127.0.0.1:8789
       - name: Upload Playwright report
         if: failure()

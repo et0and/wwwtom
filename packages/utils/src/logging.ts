@@ -1,12 +1,8 @@
 import { Effect, Layer, Logger, References, Tracer } from "effect";
-import { FetchHttpClient } from "effect/unstable/http";
-import {
-  OtlpExporter,
-  OtlpLogger,
-  OtlpSerialization,
-  OtlpTracer,
-} from "effect/unstable/observability";
-import { readCloudflareEnv, type CloudflareEnv, type ResolvedCloudflareEnv } from "./config";
+import { FetchHttpClient } from "effect/http";
+import { OtlpExporter, OtlpLogger, OtlpSerialization, OtlpTracer } from "effect/observability";
+import { type CloudflareEnv, type ResolvedCloudflareEnv } from "./config";
+import { Env } from "./env";
 
 /**
  * Structured logging standard for Effect code.
@@ -40,8 +36,15 @@ export type LogContext = {
   readonly otel?: OtelConfig;
 };
 
-const stripTrailingSlashes = (value: string): string =>
-  value.endsWith("/") ? stripTrailingSlashes(value.slice(0, -1)) : value;
+/**
+ * Remove every trailing slash without a backtracking regex or a mutable
+ * cursor: `/\/+$/` is quadratic on a long slash run, and the endpoint is
+ * library input.
+ */
+const stripTrailingSlashes = (value: string): string => {
+  const lastNonSlash = value.split("").findLastIndex((char) => char !== "/");
+  return value.slice(0, lastNonSlash + 1);
+};
 
 const parseOtelEndpoint = (raw: string | undefined): string | undefined => {
   if (raw === undefined) return undefined;
@@ -73,7 +76,7 @@ export const otelConfigFromResolvedEnv = (env: ResolvedCloudflareEnv): OtelConfi
 };
 
 export const otelConfigFromEnv = (env: CloudflareEnv): Promise<OtelConfig | undefined> =>
-  readCloudflareEnv(env).then(otelConfigFromResolvedEnv);
+  Effect.runPromise(Env.make(env)).then(otelConfigFromResolvedEnv);
 
 export const logLevelFromEnv = (env: CloudflareEnv): "Debug" | "Info" =>
   env.LOG_LEVEL === "Debug" ? "Debug" : "Info";

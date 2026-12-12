@@ -1,3 +1,345 @@
+## [5.2.2](https://github.com/et0and/wwwtom/compare/v5.2.1...v5.2.2) (2026-12-06)
+
+
+### Bug Fixes
+
+* **security:** block remaining VCS, IDE and build metadata probes at the edge ([#282](https://github.com/et0and/wwwtom/issues/282)) ([86020d9](https://github.com/et0and/wwwtom/commit/86020d9ccb5be84cf807434a4975737bf7ba6ab0))
+
+## [5.2.1](https://github.com/et0and/wwwtom/compare/v5.2.0...v5.2.1) (2026-12-06)
+
+
+### Bug Fixes
+
+* **web:** tag the cached page response so CDN purges work ([#281](https://github.com/et0and/wwwtom/issues/281)) ([7df9676](https://github.com/et0and/wwwtom/commit/7df967666240fe675065de0241347ba97fa16286))
+
+# [5.2.0](https://github.com/et0and/wwwtom/compare/v5.1.0...v5.2.0) (2026-12-06)
+
+
+### Features
+
+* **yufu:** add the Effect UI app with PR previews ([#280](https://github.com/et0and/wwwtom/issues/280)) ([23d9ba9](https://github.com/et0and/wwwtom/commit/23d9ba939b9b52f0d9b9e68ff995d96924656c1a))
+
+# [5.1.0](https://github.com/et0and/wwwtom/compare/v5.0.3...v5.1.0) (2026-12-05)
+
+
+### Features
+
+* **web:** tag cached public pages for purge by tag ([#279](https://github.com/et0and/wwwtom/issues/279)) ([01c5261](https://github.com/et0and/wwwtom/commit/01c526105362e5d91f86125e39723b8ca7add6ab))
+
+## [5.0.3](https://github.com/et0and/wwwtom/compare/v5.0.2...v5.0.3) (2026-12-05)
+
+
+### Performance Improvements
+
+* **web:** serve public index pages from the Workers Cache API ([#278](https://github.com/et0and/wwwtom/issues/278)) ([cd2e065](https://github.com/et0and/wwwtom/commit/cd2e06564a091ca8b32df99d44c7535e3cf281a0))
+
+## [5.0.2](https://github.com/et0and/wwwtom/compare/v5.0.1...v5.0.2) (2026-11-16)
+
+
+### Bug Fixes
+
+* **adapter:** forward bearer sessions and honour the simulator everywhere ([e612f9e](https://github.com/et0and/wwwtom/commit/e612f9e029ba6ee6b33f0606a7b2d142b17ee9d5))
+* **adapter:** keep simulator routing and Effect errors in the arena proxy ([78fd1a6](https://github.com/et0and/wwwtom/commit/78fd1a6dabca4a49bb0e2ee4f41a16e671061d21))
+
+## [5.0.1](https://github.com/et0and/wwwtom/compare/v5.0.0...v5.0.1) (2026-11-14)
+
+
+### Bug Fixes
+
+* **web:** restamp footer version on every release ([1dc9d36](https://github.com/et0and/wwwtom/commit/1dc9d366185e5a5444ce08938ab6d19fab91e00a))
+
+# [5.0.0](https://github.com/et0and/wwwtom/compare/v4.13.3...v5.0.0) (2026-11-13)
+
+
+* refactor(monorepo)!: tighten domain invariants and delete dead surfaces ([9a75395](https://github.com/et0and/wwwtom/commit/9a75395523af7354ce20651ae4faa5de1c76be11))
+
+
+### Bug Fixes
+
+* **workflows:** remove unused helpers after deploy order update ([70631f9](https://github.com/et0and/wwwtom/commit/70631f965d1de99c167923f088c5ffb450f9d24f))
+
+
+### BREAKING CHANGES
+
+* removes retired CMS surfaces, unsupported tenant routes, unused queue kinds, and dead storage resources; guestbook identity is now server-side.
+
+## [4.13.3](https://github.com/et0and/wwwtom/compare/v4.13.2...v4.13.3) (2026-11-09)
+
+
+### Bug Fixes
+
+* **storybook:** align Storybook packages on 10.6.6 ([0e3ced0](https://github.com/et0and/wwwtom/commit/0e3ced078304760844bd1be6e4a742bc305d306d)), closes [#249](https://github.com/et0and/wwwtom/issues/249)
+
+## [4.13.2](https://github.com/et0and/wwwtom/compare/v4.13.1...v4.13.2) (2026-11-09)
+
+
+### Bug Fixes
+
+* **frame:** sleep at night and settle Gavin's speech mood ([112a627](https://github.com/et0and/wwwtom/commit/112a627d78820f1d998eeab921a8dd27c1c9d25a))
+
+## [4.13.1](https://github.com/et0and/wwwtom/compare/v4.13.0...v4.13.1) (2026-11-09)
+
+
+### Bug Fixes
+
+* **gavin:** redact the OpenCode key and centralize schemas ([f971461](https://github.com/et0and/wwwtom/commit/f971461666e87894207a5f71f0acd9974a064bec))
+
+# [4.13.0](https://github.com/et0and/wwwtom/compare/v4.12.3...v4.13.0) (2026-11-09)
+
+
+### Bug Fixes
+
+* **firmware:** allocate the poll TLS client after boot ([3d321ff](https://github.com/et0and/wwwtom/commit/3d321fffaf7586bfca5bd010b618f39940015261))
+* **frame:** clarify the Gavin activation note ([58cf964](https://github.com/et0and/wwwtom/commit/58cf964baa7f51bf3d5a4897251930e574ee99da))
+* **gavin:** address the PR review findings ([2c4eeff](https://github.com/et0and/wwwtom/commit/2c4eeff4c9597a0d0fa3b8d50342df42513e3277))
+* **gavin:** call the OpenCode Go responses endpoint ([345af39](https://github.com/et0and/wwwtom/commit/345af39fb510b7a6cf43495f68a6a5deb942ecb9))
+* **gavin:** isolate the OpenCode key from adapter env ([f6c602a](https://github.com/et0and/wwwtom/commit/f6c602a42fea793ef96e55eef2fc541e751821c8))
+* **ui:** center radio controls in card labels ([f6ebc51](https://github.com/et0and/wwwtom/commit/f6ebc51b6c4bc85432065956c92a4c4e050c1247))
+
+
+### Features
+
+* **gavin:** add the /frame face and secure OpenCode replies ([5d48600](https://github.com/et0and/wwwtom/commit/5d48600bb556bb77e82b33e2ef29a20ca244c39d))
+
+
+### Performance Improvements
+
+* **firmware:** poll frame state off the render loop ([0648fe3](https://github.com/et0and/wwwtom/commit/0648fe3e93a6b08dddedc090478cf4e3fec176e2))
+
+## [4.12.3](https://github.com/et0and/wwwtom/compare/v4.12.2...v4.12.3) (2026-11-07)
+
+
+### Bug Fixes
+
+* **ci:** support Ubuntu 26.04 runners ([f30a931](https://github.com/et0and/wwwtom/commit/f30a931a729d24a692f1031dcd0d2cda25f1d54d))
+
+## [4.12.2](https://github.com/et0and/wwwtom/compare/v4.12.1...v4.12.2) (2026-11-03)
+
+
+### Bug Fixes
+
+* **utils:** strip trailing slashes without a backtracking regex ([d48e182](https://github.com/et0and/wwwtom/commit/d48e182799f386f07ab651092b9eebd07e4e13a3))
+
+## [4.12.1](https://github.com/et0and/wwwtom/compare/v4.12.0...v4.12.1) (2026-11-03)
+
+
+### Bug Fixes
+
+* **arena:** stop scanning index pages after the matching batch ([d506709](https://github.com/et0and/wwwtom/commit/d506709210e22decea424ca74e8534a62413233a))
+
+
+### Performance Improvements
+
+* parallelize independent async reads on hot paths ([2d43530](https://github.com/et0and/wwwtom/commit/2d43530b37d098a1eb297519a6b260a98e7f57e2))
+
+# [4.12.0](https://github.com/et0and/wwwtom/compare/v4.11.1...v4.12.0) (2026-11-03)
+
+
+### Bug Fixes
+
+* **frame:** clear stale status on mode change ([1e80500](https://github.com/et0and/wwwtom/commit/1e80500a89997b0f5a2ab7913a393cc5ebd8b595))
+* **ui:** remove unused inherit radius token ([af449f0](https://github.com/et0and/wwwtom/commit/af449f02b0c85eb872edc3ab6dd42338a1b9a278))
+* **ui:** resolve radius tokens as CSS variables ([7799ba5](https://github.com/et0and/wwwtom/commit/7799ba55a7480d1922fb6d4c0cef4b8bff4d37bc))
+
+
+### Features
+
+* **frame:** explain frame modes and scope their settings ([049ebc2](https://github.com/et0and/wwwtom/commit/049ebc2e0db741b640ae56207f92a889c75a2d9e))
+
+## [4.11.1](https://github.com/et0and/wwwtom/compare/v4.11.0...v4.11.1) (2026-11-02)
+
+
+### Bug Fixes
+
+* **frame:** defer control content until hydration ([f3817c9](https://github.com/et0and/wwwtom/commit/f3817c96f6eaec75bd28a74cff83e81f9708dc19))
+
+# [4.11.0](https://github.com/et0and/wwwtom/compare/v4.10.3...v4.11.0) (2026-11-02)
+
+
+### Bug Fixes
+
+* **api:** bind the Tom D1 for frame auth ([a7308d2](https://github.com/et0and/wwwtom/commit/a7308d2fc0a5f86bcd2136d6f884746ec67bcfd2))
+* **frame:** address clock, channel, and token review ([396c246](https://github.com/et0and/wwwtom/commit/396c2468d4ab2df59952d06125f4b1e69dd0d406))
+
+
+### Features
+
+* **frame:** add web-controlled modes ([05ccf17](https://github.com/et0and/wwwtom/commit/05ccf170a7d47af137b74f210634350a39051c2c))
+
+## [4.10.3](https://github.com/et0and/wwwtom/compare/v4.10.2...v4.10.3) (2026-11-02)
+
+
+### Bug Fixes
+
+* **infra:** adopt the shared TOM_SECRETS secret ([a07b6b2](https://github.com/et0and/wwwtom/commit/a07b6b2fabe46e543170f21a44d52b3139450ae0))
+
+## [4.10.2](https://github.com/et0and/wwwtom/compare/v4.10.1...v4.10.2) (2026-11-02)
+
+
+### Bug Fixes
+
+* **adapter:** add Open-Meteo weather fallback ([6d79c4f](https://github.com/et0and/wwwtom/commit/6d79c4faa14754b9ff94ca9278fd3faa67582294))
+* **adapter:** type the weather JSON boundary ([089eb70](https://github.com/et0and/wwwtom/commit/089eb70cafa83b45432ae5513b967ec850d66c11))
+
+## [4.10.1](https://github.com/et0and/wwwtom/compare/v4.10.0...v4.10.1) (2026-11-02)
+
+
+### Bug Fixes
+
+* **adapter:** force metric weather units ([fac290f](https://github.com/et0and/wwwtom/commit/fac290f75a5b497f30ab43e7c9bb4dee8be98ebe))
+* **frame:** read frames in chunks over TLS ([1ff6afe](https://github.com/et0and/wwwtom/commit/1ff6afe5f26dd98ec63a379babb35165f5ba40d8))
+* **frame:** refresh the deck on boot ([505186c](https://github.com/et0and/wwwtom/commit/505186cc780cdb01d1e8921f1b8ad6a2059e97d7))
+* **frame:** wire the boot token into the are.na cache key ([f731031](https://github.com/et0and/wwwtom/commit/f731031f788ba2ed1f18209bea1378451ef6ebde))
+
+# [4.10.0](https://github.com/et0and/wwwtom/compare/v4.9.1...v4.10.0) (2026-11-02)
+
+
+### Bug Fixes
+
+* **adapter:** allow the current are.na image CDN host ([d306d09](https://github.com/et0and/wwwtom/commit/d306d09a6c7a6aea76f0263327008ed7cd24e356))
+* **frame:** percent-encode the weather location ([9bdf9a5](https://github.com/et0and/wwwtom/commit/9bdf9a5a13e2ea2ca527137278624678f785529d))
+* **frame:** refresh the clock overlay every minute ([26b1168](https://github.com/et0and/wwwtom/commit/26b1168a31c1ba7b4d286a7300549b79c45a3fc0))
+* **frame:** sync NZST/NZDT with configTzTime ([10fa024](https://github.com/et0and/wwwtom/commit/10fa024159a31ac14b8118b95f853f23cae2c163))
+
+
+### Features
+
+* add are.na desk frame with weather overlay ([cbcccd5](https://github.com/et0and/wwwtom/commit/cbcccd5bc1be40c06ff83c2df58e9e8453ad6b12))
+* **frame:** add button-switchable display faces ([2aab86c](https://github.com/et0and/wwwtom/commit/2aab86cc11f4e1d50e8cdfe028ea420d404c5228))
+* **frame:** paginate the deck through large channels ([12947d1](https://github.com/et0and/wwwtom/commit/12947d1cd884ed9cdf158efeff80a8c1c1562412))
+
+## [4.9.1](https://github.com/et0and/wwwtom/compare/v4.9.0...v4.9.1) (2026-10-26)
+
+
+### Bug Fixes
+
+* **ci:** diff the PR triage against its merge base ([2cdca25](https://github.com/et0and/wwwtom/commit/2cdca255c27eb0db1296cc15436c08dabb568f0a))
+* **ci:** fail fast when the triage agent leaves the checkout ([7f41b64](https://github.com/et0and/wwwtom/commit/7f41b640e6a5ee732301d530dfbf590bfa64dd16))
+* **ci:** give the PR triage agent its diff without gh ([f559efa](https://github.com/et0and/wwwtom/commit/f559efac68ab17a5dd0d09ca645d3627ab7ca6a5)), closes [#212](https://github.com/et0and/wwwtom/issues/212) [#215](https://github.com/et0and/wwwtom/issues/215)
+
+# [4.9.0](https://github.com/et0and/wwwtom/compare/v4.8.0...v4.9.0) (2026-10-25)
+
+
+### Bug Fixes
+
+* **scripts:** retry the infra scan after an analytics budget reset ([872a102](https://github.com/et0and/wwwtom/commit/872a102912de18c075539d0b730e0572c0162e0b))
+
+
+### Features
+
+* **observability:** enable worker observability for web and sophie ([3c2ae85](https://github.com/et0and/wwwtom/commit/3c2ae85cbd72416be299f9c473a81684e6e89023))
+
+# [4.8.0](https://github.com/et0and/wwwtom/compare/v4.7.13...v4.8.0) (2026-10-24)
+
+
+### Bug Fixes
+
+* **api:** address Google OAuth broker review findings ([6ad002b](https://github.com/et0and/wwwtom/commit/6ad002b6ba3cf9031bb108480d1274d919406d98))
+* **api:** finish OAuth broker review follow-up ([4117658](https://github.com/et0and/wwwtom/commit/4117658a227e3685c3b6aa16d2fcf01e6f27fd39))
+* **security:** block firebase admin credential files at the edge ([e2d62ff](https://github.com/et0and/wwwtom/commit/e2d62ff7c34951c36b4b1540f92e95ea4ac7d51e))
+
+
+### Features
+
+* **api:** add a generic Google OAuth token broker ([8d7157f](https://github.com/et0and/wwwtom/commit/8d7157f00c2ac09a9a181d30f65341e365a25889))
+
+## [4.7.13](https://github.com/et0and/wwwtom/compare/v4.7.12...v4.7.13) (2026-10-24)
+
+
+### Bug Fixes
+
+* **test:** run vitest once instead of watching ([e34849b](https://github.com/et0and/wwwtom/commit/e34849bbbe241fdb307ac46d1c2277ab6113cfb1))
+
+## [4.7.12](https://github.com/et0and/wwwtom/compare/v4.7.11...v4.7.12) (2026-10-24)
+
+
+### Bug Fixes
+
+* **security:** disable workers.dev routes on deployed workers ([c493fb0](https://github.com/et0and/wwwtom/commit/c493fb081a280f8abd288c9c75f870f882a7b310))
+
+## [4.7.11](https://github.com/et0and/wwwtom/compare/v4.7.10...v4.7.11) (2026-10-24)
+
+
+### Bug Fixes
+
+* **web:** preview are.na media attachments ([b443247](https://github.com/et0and/wwwtom/commit/b4432470eb0a29669ddb3989f918277f81ebca7b))
+
+## [4.7.10](https://github.com/et0and/wwwtom/compare/v4.7.9...v4.7.10) (2026-10-23)
+
+
+### Bug Fixes
+
+* **security:** consolidate the open edge probe PRs ([7dcd0ea](https://github.com/et0and/wwwtom/commit/7dcd0eab6f1b5efbbc8c3e8fb2dc2d88387d6e4d))
+
+## [4.7.9](https://github.com/et0and/wwwtom/compare/v4.7.8...v4.7.9) (2026-10-23)
+
+
+### Bug Fixes
+
+* **security:** block ssh key, admin and tfstate probes at the edge ([e2a575c](https://github.com/et0and/wwwtom/commit/e2a575c4093d636a71fb5807bc31dfe99fddacc3))
+
+## [4.7.8](https://github.com/et0and/wwwtom/compare/v4.7.7...v4.7.8) (2026-10-23)
+
+
+### Bug Fixes
+
+* **security:** block agent and repository metadata probes at the edge ([07480aa](https://github.com/et0and/wwwtom/commit/07480aa30f6e664664862c2ac42c3a6123434e87))
+* **security:** retire payload.tom.so at the edge ([28b3941](https://github.com/et0and/wwwtom/commit/28b3941bf7cb2cd430c2593481bec176e7008ed1))
+
+## [4.7.7](https://github.com/et0and/wwwtom/compare/v4.7.6...v4.7.7) (2026-10-23)
+
+
+### Bug Fixes
+
+* **security:** block secret and credential store probes at the edge ([3ef021d](https://github.com/et0and/wwwtom/commit/3ef021dd95e95c63e5d975a58ecf798a54d2af6d))
+
+## [4.7.6](https://github.com/et0and/wwwtom/compare/v4.7.5...v4.7.6) (2026-10-22)
+
+
+### Bug Fixes
+
+* **scripts:** keep soft hits on our own hosts ([547772b](https://github.com/et0and/wwwtom/commit/547772b5a8ec2a18c07aee0c417bee600b843eb0))
+* **security:** block cargo and service-account key probes at the edge ([a1c1b6c](https://github.com/et0and/wwwtom/commit/a1c1b6c93b084d9abdd6652b0cc7071c40e8f2c9))
+* **security:** surface every soft hit in the infra scan ([c6689b6](https://github.com/et0and/wwwtom/commit/c6689b655b2bdf07a6a7decf7eb6c34084b8883f)), closes [hi#volume](https://github.com/hi/issues/volume)
+
+## [4.7.5](https://github.com/et0and/wwwtom/compare/v4.7.4...v4.7.5) (2026-10-22)
+
+
+### Bug Fixes
+
+* **security:** use a Free-plan rate limit expression at the edge ([cd91e43](https://github.com/et0and/wwwtom/commit/cd91e43435245c6158948e6194dd76d1e9c98e97))
+
+## [4.7.4](https://github.com/et0and/wwwtom/compare/v4.7.3...v4.7.4) (2026-10-22)
+
+
+### Bug Fixes
+
+* **security:** block credential files and .env variants at the edge ([cc23e46](https://github.com/et0and/wwwtom/commit/cc23e4665bfcae014471753658bcbba972a6da01)), closes [#216](https://github.com/et0and/wwwtom/issues/216) [#207](https://github.com/et0and/wwwtom/issues/207) [#211](https://github.com/et0and/wwwtom/issues/211) [#212](https://github.com/et0and/wwwtom/issues/212) [#214](https://github.com/et0and/wwwtom/issues/214)
+* **security:** include the colo in edge rate limit characteristics ([6430b02](https://github.com/et0and/wwwtom/commit/6430b02241c5ab6ddac6aeeb278b03933c1e78ac))
+
+## [4.7.3](https://github.com/et0and/wwwtom/compare/v4.7.2...v4.7.3) (2026-10-22)
+
+
+### Bug Fixes
+
+* **security:** block backup-file probes at the edge ([98d19b4](https://github.com/et0and/wwwtom/commit/98d19b4c5d69ed8342164d3ed2034da569da8902))
+
+## [4.7.2](https://github.com/et0and/wwwtom/compare/v4.7.1...v4.7.2) (2026-10-22)
+
+
+### Bug Fixes
+
+* **ci:** cap the PR triage agent at 30 minutes ([ec89f8f](https://github.com/et0and/wwwtom/commit/ec89f8f0cc3350effdfe951b6b60e706ac5239dd)), closes [#212](https://github.com/et0and/wwwtom/issues/212)
+* **security:** answer every PHP probe at the edge ([dbb197b](https://github.com/et0and/wwwtom/commit/dbb197b850ba1c4468cad7457b3dcdbbe86ba643)), closes [#207](https://github.com/et0and/wwwtom/issues/207)
+* **security:** finish destroying orphaned PR previews ([f9710f7](https://github.com/et0and/wwwtom/commit/f9710f7e12a1079391b2c0fa1c03f2521862c363))
+
+## [4.7.1](https://github.com/et0and/wwwtom/compare/v4.7.0...v4.7.1) (2026-10-21)
+
+
+### Bug Fixes
+
+* **security:** deploy edge rules within free-plan limits ([a84407b](https://github.com/et0and/wwwtom/commit/a84407bd2dac25b28c85556dcd677decb998c466))
+
 # [4.7.0](https://github.com/et0and/wwwtom/compare/v4.6.0...v4.7.0) (2026-10-20)
 
 

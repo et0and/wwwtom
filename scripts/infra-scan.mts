@@ -12,6 +12,9 @@
  * probe that answered 2xx or 3xx — a scanner walking away believing it found
  * something, which is the signal worth acting on first.
  *
+ * A depleted GraphQL analytics budget is retried once after five minutes;
+ * the budget is shared per account and resets on that window.
+ *
  * Dependency-free (node builtins only), like scripts/pr-review.ts, so the
  * sweep runs it with plain node type stripping — no pnpm install. `.mts`
  * rather than `.ts` because this file imports (`pr-review.ts` does not), and
@@ -248,18 +251,47 @@ const resolveAccountId = async ({ token, source }: ResolvedToken): Promise<strin
   return account.id;
 };
 
+/** `clientRequestHTTPHost` keeps an explicit port, so strip it before matching. */
+const hostnameOf = (host: string): string => host.replace(/:\d+$/, "");
+
+/**
+ * One hostname has two forms in the analytics dimension: bare and with an
+ * explicit port.
+ */
+const hostClauses = (hostname: string): ReadonlyArray<string> => [
+  `{ clientRequestHTTPHost: "${hostname}" }`,
+  `{ clientRequestHTTPHost_like: "${hostname}:%" }`,
+];
+
+/** Subdomains are separate hosts in the dimension but belong to our zones. */
+const OWN_HOST_CLAUSES = OWN_HOST_SUFFIXES.flatMap((suffix) => [
+  ...hostClauses(suffix),
+  `{ clientRequestHTTPHost_like: "%.${suffix}" }`,
+  `{ clientRequestHTTPHost_like: "%.${suffix}:%" }`,
+]);
+
 /**
  * One request holds every pattern's rollup via GraphQL aliases — the sweep
  * runs every 3 hours, so it should not fan out to dozens of round trips.
  */
 const buildQuery = (args: Args, sinceIso: string): string => {
-  const hostFilter = args.host === null ? "" : `, clientRequestHTTPHost: "${args.host}"`;
+  const scopedHost = args.host === null ? null : hostnameOf(args.host);
+  const hostFilter = scopedHost === null ? "" : `, OR: [${hostClauses(scopedHost).join(", ")}]`;
   const window = `datetime_geq: "${sinceIso}"${hostFilter}`;
+  /**
+   * Soft hits are filtered in the query, not after it. Taking a family's top
+   * paths first let its high-volume 403s crowd a low-volume 200 out of the
+   * report, which is exactly the answer a scanner walks away believing. The
+   * own-host restriction is part of the same rule: `collect` drops foreign
+   * hosts afterwards, so without it those groups can fill all 15 slots.
+   */
+  const softHitWindow =
+    scopedHost === null ? `${window}, OR: [${OWN_HOST_CLAUSES.join(", ")}]` : window;
   const patternFields = PROBE_PATTERNS.map(
     (pattern) => `
       ${pattern.id}_total: httpRequestsAdaptiveGroups(limit: 1, filter: { ${window}, clientRequestPath_like: "${pattern.like}" }) { count }
       ${pattern.id}_hosts: httpRequestsAdaptiveGroups(limit: 10, filter: { ${window}, clientRequestPath_like: "${pattern.like}" }, orderBy: [count_DESC]) { count dimensions { clientRequestHTTPHost } }
-      ${pattern.id}_paths: httpRequestsAdaptiveGroups(limit: 15, filter: { ${window}, clientRequestPath_like: "${pattern.like}" }, orderBy: [count_DESC]) { count dimensions { clientRequestHTTPHost clientRequestPath edgeResponseStatus } }`,
+      ${pattern.id}_paths: httpRequestsAdaptiveGroups(limit: 15, filter: { ${softHitWindow}, clientRequestPath_like: "${pattern.like}", edgeResponseStatus_geq: 200, edgeResponseStatus_lt: 400 }, orderBy: [count_DESC]) { count dimensions { clientRequestHTTPHost clientRequestPath edgeResponseStatus } }`,
   ).join("\n");
 
   return `query ScanInfra {
@@ -275,8 +307,10 @@ ${patternFields}
   }`;
 };
 
-const isOwnHost = (host: string): boolean =>
-  OWN_HOST_SUFFIXES.some((suffix) => host === suffix || host.endsWith(`.${suffix}`));
+const isOwnHost = (host: string): boolean => {
+  const hostname = hostnameOf(host);
+  return OWN_HOST_SUFFIXES.some((suffix) => hostname === suffix || hostname.endsWith(`.${suffix}`));
+};
 
 const collect = (
   account: Readonly<Record<string, ReadonlyArray<Group>>>,
@@ -329,9 +363,13 @@ const count = (value: number): string => value.toLocaleString("en-US");
 
 const renderMarkdown = (report: Report): string => {
   const withTraffic = report.patterns.filter((pattern) => pattern.total > 0);
-  const softHits = withTraffic.flatMap((pattern) =>
-    pattern.softHits.map((hit) => ({ ...hit, label: pattern.label })),
-  );
+  // One hit per pattern before any repeats: a high-volume family (credential
+  // files) must not fill the table and hide a low-volume family's soft 200.
+  const softHits = withTraffic
+    .flatMap((pattern) =>
+      pattern.softHits.map((hit, rank) => ({ ...hit, label: pattern.label, rank })),
+    )
+    .sort((a, b) => a.rank - b.rank);
   const probed = withTraffic.reduce((sum, pattern) => sum + pattern.total, 0);
   const share = report.totalRequests === 0 ? 0 : Math.round((probed / report.totalRequests) * 100);
 
@@ -400,6 +438,36 @@ const renderMarkdown = (report: Report): string => {
   return lines.join("\n");
 };
 
+type AnalyticsBody = {
+  data?: { viewer: { accounts: ReadonlyArray<Readonly<Record<string, ReadonlyArray<Group>>>> } };
+  // GraphQL answers with `errors: null` on success, so null is a real case.
+  errors?: ReadonlyArray<{ message: string; extensions?: { readonly code?: string } }> | null;
+};
+
+/**
+ * Cloudflare resets the shared GraphQL analytics budget on a five-minute
+ * window, so a retry has to wait out the whole window to succeed.
+ */
+const BUDGET_RETRY_DELAY_MS = 5 * 60_000;
+
+const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
+
+const isBudgetError = (body: AnalyticsBody): boolean =>
+  body.errors?.some((error) => error.extensions?.code === "budget") ?? false;
+
+/**
+ * The analytics API shares a five-minute query budget per account. A scan
+ * that runs while another query drained it gets a `budget` error; wait for
+ * the window and try once more instead of failing the whole sweep.
+ */
+const queryAnalytics = async (token: string, query: string): Promise<AnalyticsBody> => {
+  const body = await request<AnalyticsBody>(GRAPHQL_URL, token, query);
+  if (!isBudgetError(body)) return body;
+  process.stderr.write("analytics budget depleted; retrying in 5 minutes\n");
+  await sleep(BUDGET_RETRY_DELAY_MS);
+  return request<AnalyticsBody>(GRAPHQL_URL, token, query);
+};
+
 const main = async (): Promise<void> => {
   const args = parseArgs(process.argv.slice(2));
   if (args === null) return;
@@ -409,11 +477,7 @@ const main = async (): Promise<void> => {
   const accountId = await resolveAccountId(resolved);
   const query = buildQuery(args, sinceIso).replace("ACCOUNT_ID", accountId);
 
-  const body = await request<{
-    data?: { viewer: { accounts: ReadonlyArray<Readonly<Record<string, ReadonlyArray<Group>>>> } };
-    // GraphQL answers with `errors: null` on success, so null is a real case.
-    errors?: ReadonlyArray<{ message: string }> | null;
-  }>(GRAPHQL_URL, resolved.token, query);
+  const body = await queryAnalytics(resolved.token, query);
 
   if (body.errors !== undefined && body.errors !== null && body.errors.length > 0) {
     throw new Error(

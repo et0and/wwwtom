@@ -1,6 +1,6 @@
 import { Elysia } from "elysia";
 import { Effect, Schema } from "effect";
-import { Headers, HttpClient, HttpClientResponse } from "effect/unstable/http";
+import { Headers, HttpClient, HttpClientResponse } from "effect/http";
 import { HttpError } from "@tom/types/errors";
 import { HttpStatus } from "@tom/constants/http";
 import { logApiFailure, logContextFromRequest, runEffect, toErrorMessage } from "@tom/utils/worker";
@@ -97,10 +97,10 @@ export const versionRoute = new Elysia().get(
       Effect.gen(function* () {
         yield* Effect.logInfo("Version endpoint called");
 
-        const [version, commitHash] = yield* Effect.all([
-          getLatestVersionWithFallback(),
-          getLatestCommitHashWithFallback(),
-        ]);
+        const [version, commitHash] = yield* Effect.all(
+          [getLatestVersionWithFallback(), getLatestCommitHashWithFallback()],
+          { concurrency: "unbounded" },
+        );
 
         const shortHash = commitHash.substring(0, 7);
         const versionString = `${version}-${shortHash}`;

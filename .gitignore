@@ -12,7 +12,6 @@ app.config.timestamp_*.js
 /tasks
 tsconfig.tsbuildinfo
 .turbo
-.open-next
 .alchemy
 
 db.sqlite3
@@ -52,5 +51,6 @@ playwright-report/
 test-results/
 blob-report/
 
-# Vitest coverage artifacts
+# Vitest coverage and Stryker mutation artifacts
 coverage/
+.stryker-tmp/
