@@ -1,34 +1,19 @@
 import { Schema } from "effect";
 import { problemDetailsSchema as sharedProblemDetailsSchema } from "@tom/schemas/error";
 
-export const PaginationQuerySchema = Schema.Struct({
-  page: Schema.optional(Schema.FiniteFromString),
-  per: Schema.optional(Schema.FiniteFromString),
-  sort: Schema.optional(Schema.String),
-  direction: Schema.optional(Schema.Union([Schema.Literal("asc"), Schema.Literal("desc")])),
-});
+import {
+  PaginationQuerySchema as SharedPaginationQuerySchema,
+  paginationQuerySchema as sharedPaginationQuerySchema,
+  SearchQuerySchema as SharedSearchQuerySchema,
+  searchQuerySchema as sharedSearchQuerySchema,
+} from "@tom/schemas/params";
+import type { PaginationQuery as SharedPaginationQuery } from "@tom/schemas/params";
 
-export type PaginationQuery = Schema.Schema.Type<typeof PaginationQuerySchema>;
-
-export const paginationQuerySchema = Schema.toStandardSchemaV1(PaginationQuerySchema);
-
-export const SearchQuerySchema = Schema.Struct({
-  query: Schema.String,
-  type: Schema.optional(
-    Schema.Union([
-      Schema.Literal("everything"),
-      Schema.Literal("channels"),
-      Schema.Literal("blocks"),
-      Schema.Literal("users"),
-    ]),
-  ),
-  page: Schema.optional(Schema.FiniteFromString),
-  per: Schema.optional(Schema.FiniteFromString),
-  sort: Schema.optional(Schema.String),
-  direction: Schema.optional(Schema.Union([Schema.Literal("asc"), Schema.Literal("desc")])),
-});
-
-export const searchQuerySchema = Schema.toStandardSchemaV1(SearchQuerySchema);
+export const PaginationQuerySchema = SharedPaginationQuerySchema;
+export const paginationQuerySchema = sharedPaginationQuerySchema;
+export const SearchQuerySchema = SharedSearchQuerySchema;
+export const searchQuerySchema = sharedSearchQuerySchema;
+export type PaginationQuery = SharedPaginationQuery;
 
 export const CustomerBodySchema = Schema.Struct({
   email: Schema.String,
@@ -41,14 +26,6 @@ export const customerBodySchema = Schema.toStandardSchemaV1(CustomerBodySchema);
 export const guestbookSessionCookieSchema = Schema.toStandardSchemaV1(
   Schema.Struct({
     guestbook_session: Schema.optional(Schema.String),
-    // Elysia JSON-parses object-shaped cookie values, so the user cookie can
-    // arrive as either the raw JSON string or the parsed object.
-    guestbook_user: Schema.optional(Schema.Json),
-  }),
-);
-
-export const guestbookUserCookieSchema = Schema.toStandardSchemaV1(
-  Schema.Struct({
     // Elysia JSON-parses object-shaped cookie values, so the user cookie can
     // arrive as either the raw JSON string or the parsed object.
     guestbook_user: Schema.optional(Schema.Json),

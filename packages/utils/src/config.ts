@@ -1,4 +1,4 @@
-import { Context, Effect, Layer, Redacted, Schema } from "effect";
+import { Context, Effect, Layer, Predicate, Redacted, Schema } from "effect";
 import { TomSecretsSchema, normalizeOptionalSecret } from "@tom/schemas/secrets";
 import {
   tenantPrefixFor,
@@ -66,15 +66,14 @@ export interface CmsR2Binding {
 
 // AXIOM_TOKEN is either a plain string (local dev, tests) or a Cloudflare
 // Secrets Store binding (production; minted by the Axiom provider). Narrow
-// the union with typeof at the env boundary.
+// the union with a predicate at the env boundary.
 const secretValueCache = new WeakMap<SecretBinding, Promise<string>>();
 
 export const resolveSecretValue = (
   value: string | SecretBinding | undefined,
 ): Promise<string | undefined> => {
   if (value === undefined) return Promise.resolve(undefined);
-  // oxlint-disable-next-line anti-slop/no-runtime-typeof -- string|binding union narrows with typeof
-  if (typeof value === "string") return Promise.resolve(value);
+  if (Predicate.isString(value)) return Promise.resolve(value);
   const cached = secretValueCache.get(value);
   if (cached !== undefined) return cached;
   const pending = value.get();
@@ -106,10 +105,24 @@ export type CloudflareEnv = {
   TELEGRAM_BOT_TOKEN?: string;
   TELEGRAM_CHAT_ID?: string;
   INTERNAL_API_TOKEN?: string;
+  // Shared secret the desk frame sends to read its mode state. Optional in
+  // type so tests can omit it; the route fails closed when unset.
+  FRAME_DEVICE_TOKEN?: string;
+  // OpenCode Go is called only by the API. The key is read directly from the
+  // TOM_SECRETS binding by the Gavin route, so it never materializes in the
+  // adapter or browser. The base URL includes the API version prefix.
+  OPENCODE_GO_BASE_URL?: string;
+  OPENCODE_GO_API_KEY?: string;
+  OPENCODE_GO_MODEL?: string;
   ADAPTER_URL?: string;
   API_URL?: string;
+  // Service binding to the api Worker. Present on deployed stages; absent
+  // under `alchemy dev` and in the e2e harness, which use API_URL instead.
+  API?: { fetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response> };
   // Public origin of the CMS editor SPA; trusted for OAuth callbacks.
   EDITOR_URL?: string;
+  // Public origin of the web app; trusted for OAuth callbacks from the frame UI.
+  WEB_URL?: string;
   GUESTBOOK_RETURN_URL?: string;
   // Slim CMS auth (Better Auth + GitHub OAuth), owned by the api stack.
   BETTER_AUTH_SECRET?: string;
@@ -138,6 +151,13 @@ export type CloudflareEnv = {
   // api stack (infra/cms/cms.storage.ts). Only the API binds them.
   CMS_D1?: CmsD1Binding;
   CMS_MEDIA?: CmsR2Binding;
+  // Frame control state (mode/channel/stream URL), owned by the adapter stack.
+  // Minimal Worker-safe shape: the real KVNamespace binding satisfies it
+  // structurally, and tests use an in-memory map.
+  FRAME_KV?: {
+    readonly get: (key: string) => Promise<string | null>;
+    readonly put: (key: string, value: string) => Promise<void>;
+  };
   // Workers Static Assets binding serving apps/api/public (OG fonts). Set
   // by the api stack; absent in tests, which fall back to same-origin fetch.
   ASSETS?: CmsAssetsBinding;
@@ -165,7 +185,9 @@ export type CloudflareEnv = {
 // Keys seeded into the TOM_SECRETS bundle. AXIOM_TOKEN and the OTEL_*
 // overrides are deliberately absent: the ingest token is an IaC-minted
 // Secrets Store secret (see infra/shared.run.ts) and the OTLP endpoint +
-// dataset names default in otelConfigFromResolvedEnv.
+// dataset names default in otelConfigFromResolvedEnv. The OPENCODE_GO_* keys
+// are also absent: the API Gavin route reads them directly from the binding,
+// so they are never materialized into the adapter workers' env.
 const secretKeys = [
   "ARENA_TOKEN",
   "DATABASE_URL",
@@ -179,6 +201,7 @@ const secretKeys = [
   "TELEGRAM_BOT_TOKEN",
   "TELEGRAM_CHAT_ID",
   "INTERNAL_API_TOKEN",
+  "FRAME_DEVICE_TOKEN",
   "GITHUB_TOKEN",
   "CONTROL_TOKEN",
   "TURBO_CACHE_TOKEN",
@@ -218,12 +241,15 @@ const readTomSecrets = (binding: SecretBinding): Promise<TomSecrets> => {
 
 export const readCloudflareEnv = async (env: CloudflareEnv): Promise<ResolvedCloudflareEnv> => {
   const { AXIOM_TOKEN: axiomBinding, ...rest } = env;
-  const axiomToken = await resolveSecretValue(axiomBinding);
-  if (!env.TOM_SECRETS) {
+  // Two independent Secrets Store reads: resolve them together instead of
+  // paying both round-trips serially on every request.
+  const [axiomToken, parsed] = await Promise.all([
+    resolveSecretValue(axiomBinding),
+    env.TOM_SECRETS ? readTomSecrets(env.TOM_SECRETS) : undefined,
+  ]);
+  if (parsed === undefined) {
     return axiomToken ? { ...rest, AXIOM_TOKEN: axiomToken } : rest;
   }
-
-  const parsed = await readTomSecrets(env.TOM_SECRETS);
 
   const bundle = Object.fromEntries(
     secretKeys.flatMap((key) => {

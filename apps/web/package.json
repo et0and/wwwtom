@@ -32,7 +32,7 @@
     "tone": "15.1.22"
   },
   "devDependencies": {
-    "@solidjs/testing-library": "1.0.0-beta.3",
+    "@solidjs/testing-library": "1.0.0-rc.2",
     "@solidjs/vite-plugin": "catalog:",
     "@stylexjs/unplugin": "catalog:",
     "@testing-library/jest-dom": "6.8.0",
@@ -41,7 +41,7 @@
     "@types/number-to-words": "1.2.3",
     "@types/rss": "0.0.32",
     "jsdom": "27.0.0",
-    "vite": "^8.1.5",
+    "vite": "^8.1.6",
     "vitest": "4.1.10"
   }
 }

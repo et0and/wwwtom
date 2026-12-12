@@ -7,16 +7,20 @@
     "dev": "tsx watch src/index.ts",
     "start": "tsx src/index.ts",
     "typecheck": "tsc --noEmit",
-    "lint": "oxlint"
+    "lint": "oxlint",
+    "test": "vitest run"
   },
   "dependencies": {
+    "@tom/api": "workspace:*",
     "@tom/schemas": "workspace:*",
     "@tom/types": "workspace:*",
+    "@tom/utils": "workspace:*",
     "effect": "catalog:",
     "elysia": "catalog:",
     "tsx": "4.20.3"
   },
   "devDependencies": {
-    "@types/node": "^26.1.2"
+    "@types/node": "^26.1.2",
+    "vitest": "catalog:"
   }
 }

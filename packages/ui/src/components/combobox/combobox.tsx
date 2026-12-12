@@ -6,7 +6,7 @@ import {
   createSignal,
   For,
   merge,
-  onCleanup,
+  onSettled,
   Show,
   omit,
   useContext,
@@ -51,7 +51,7 @@ const styles = stylex.create({
     minWidth: "100%",
     marginTop: "0.25rem",
     overflow: "hidden",
-    borderRadius: radius.lg.borderRadius,
+    borderRadius: radius.lg,
     backgroundColor: colors["--color-tomui-base"],
     paddingBlock: "0.375rem",
     color: textColors["--text-color-tomui-default"],
@@ -148,7 +148,7 @@ const styles = stylex.create({
     gridTemplateColumns: "1fr 16px",
     gap: "0.5rem",
     margin: "0.375rem",
-    borderRadius: radius.sm.borderRadius,
+    borderRadius: radius.sm,
     padding: "0.375rem 0.5rem",
     fontSize: "0.875rem",
     cursor: "pointer",
@@ -177,7 +177,7 @@ const styles = stylex.create({
     height: "1.5rem",
     alignItems: "center",
     gap: "0.625rem",
-    borderRadius: radius.sm.borderRadius,
+    borderRadius: radius.sm,
     backgroundColor: colors["--color-tomui-overlay"],
     paddingInlineStart: "0.5rem",
     paddingInlineEnd: "3px",
@@ -189,7 +189,7 @@ const styles = stylex.create({
     cursor: "pointer",
     alignItems: "center",
     justifyContent: "center",
-    borderRadius: radius.md.borderRadius,
+    borderRadius: radius.md,
     backgroundColor: "transparent",
     padding: "0.25rem",
     ":hover": { backgroundColor: colors["--color-tomui-fill-hover"] },
@@ -332,9 +332,12 @@ export type ComboboxContentProps = {
 function Content(props: ComboboxContentProps): JSX.Element {
   const ctx = useContext(ComboboxContext);
   const merged = merge({}, props);
-  const attach = (element: HTMLDivElement): void => {
+  const [element, setElement] = createSignal<HTMLDivElement>();
+  onSettled(() => {
     const onOutside = (event: MouseEvent): void => {
-      if (!element.contains(event.target as Node)) ctx.setOpen(false);
+      if (!ctx.isOpen()) return;
+      const target = element();
+      if (target && !target.contains(event.target as Node)) ctx.setOpen(false);
     };
     const moveActive = (delta: number): void => {
       const items = ctx.registeredItems();
@@ -345,6 +348,7 @@ function Content(props: ComboboxContentProps): JSX.Element {
       ctx.setActiveValue(items[next]);
     };
     const onKey = (event: KeyboardEvent): void => {
+      if (!ctx.isOpen()) return;
       const items = ctx.registeredItems();
       if (event.key === "Escape") {
         ctx.setOpen(false);
@@ -362,15 +366,17 @@ function Content(props: ComboboxContentProps): JSX.Element {
     };
     document.addEventListener("mousedown", onOutside);
     document.addEventListener("keydown", onKey);
-    onCleanup(() => {
+    return () => {
       document.removeEventListener("mousedown", onOutside);
       document.removeEventListener("keydown", onKey);
-    });
-  };
+    };
+  });
   return (
     <Show when={ctx.isOpen()}>
       <div
-        ref={attach}
+        ref={(el) => {
+          setElement(el);
+        }}
         data-tomui-component="Combobox"
         data-tomui-part="content"
         {...stylex.attrs(styles.content, merged.style)}
@@ -622,12 +628,10 @@ export type ComboboxListProps = {
 function List(props: ComboboxListProps): JSX.Element {
   const ctx = useContext(ComboboxContext);
   const merged = merge({}, props);
-  createEffect(
-    () => merged.items ?? [],
-    (items) => {
-      ctx.registerItems(items);
-    },
-  );
+  const items = (): Array<string> => merged.items ?? [];
+  createEffect(items, (registered) => {
+    ctx.registerItems(registered);
+  });
   return (
     <div
       data-tomui-component="Combobox"

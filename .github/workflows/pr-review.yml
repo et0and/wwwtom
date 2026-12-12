@@ -18,10 +18,12 @@ permissions:
 concurrency:
   group: pr-triage-${{ github.event.pull_request.number }}
   cancel-in-progress: true
+env:
+  NODE_OPTIONS: --max-old-space-size=4096
 jobs:
   triage:
     name: Triage the diff
-    runs-on: namespace-profile-yufugumi
+    runs-on: ubuntu-latest
     if: github.event.pull_request.draft == false && github.event.pull_request.head.repo.fork == false
     timeout-minutes: 30
     steps:
@@ -29,10 +31,28 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           ref: ${{ github.event.pull_request.base.sha }}
+          fetch-depth: 0
           persist-credentials: false
+      - name: Find the merge base
+        run: |-
+          merge_base=$(git merge-base ${{ github.event.pull_request.base.sha }} ${{ github.event.pull_request.head.sha }})
+          echo "PR_MERGE_BASE=$merge_base" >> "$GITHUB_ENV"
       - uses: ./.github/actions/setup
         with:
           install: "false"
+      - name: Sign in to OpenCode
+        run: |-
+          oidc=$(curl -sSf --oauth2-bearer "$ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=$AUDIENCE" | jq -r .value)
+          token=$(curl -sSf https://opencode.ai/console/auth/oauth/token \
+            -d grant_type=urn:ietf:params:oauth:grant-type:token-exchange \
+            -d subject_token_type=urn:ietf:params:oauth:token-type:jwt \
+            -d client_id=sk_3b1da149-c15b-42c3-824c-f47edcf59704 \
+            -d subject_token="$oidc" | jq -r .access_token)
+          echo "::add-mask::$token"
+          echo "OPENCODE_API_KEY=$token" >> "$GITHUB_ENV"
+        env:
+          AUDIENCE: https://opencode.ai/console
       - name: Triage
         uses: anomalyco/opencode/github@latest
         with:
@@ -40,21 +60,24 @@ jobs:
           variant: low
           prompt: |-
             Triage pull request #${{ github.event.pull_request.number }}
-            against its base branch. `gh pr diff` has the change; read the
-            files it touches for the parts that matter.
+            against its base branch. The PR head is checked out; see the
+            change with `git diff ${{ env.PR_MERGE_BASE }} HEAD`, and read
+            the files it touches for the parts that matter. Do not use `gh`
+            or the network, and stay inside the checkout — external
+            directory access is denied.
 
             Report only what is genuinely wrong: real defects, and
             violations of AGENTS.md or the nearest AGENTS.md in a
             directory. Skip style nits, anything a formatter or linter
             already catches, and anything already correct.
 
-            Post exactly one comment on the PR: the findings that matter,
-            most important first, each with the file and the reason. Say
-            plainly when a change is fine. If you find nothing, post one
-            line saying so.
+            End with the review comment: the findings that matter, most
+            important first, each with the file and the reason. Say plainly
+            when a change is fine. If you find nothing, say so in one line.
+            The action posts your final response as the single comment.
 
             Do not edit files, do not push, do not approve, and do not
             merge — this run must not change the branch it reviews.
         env:
-          OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
           HUSKY: "0"
+          OPENCODE_CONFIG_CONTENT: '{"permission":{"external_directory":"deny"}}'

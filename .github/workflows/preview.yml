@@ -14,20 +14,30 @@ permissions:
   contents: read
   issues: write
   pull-requests: write
+  id-token: write
 concurrency:
   group: preview-${{ github.event.pull_request.number }}
   cancel-in-progress: true
+env:
+  NODE_OPTIONS: --max-old-space-size=4096
 jobs:
   deploy:
     name: Deploy PR preview
-    runs-on: namespace-profile-yufugumi
+    runs-on: ubuntu-latest
     if: github.event.action != 'closed'
     env:
       ALCHEMY_STAGE: pr-${{ github.event.pull_request.number }}
       PULL_REQUEST: ${{ github.event.pull_request.number }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_DEFAULT_ACCOUNT_ID }}
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-      TOM_SECRETS: ${{ secrets.TOM_SECRETS }}
+      INFISICAL_CLIENT_ID: ${{ secrets.INFISICAL_CLIENT_ID }}
+      INFISICAL_CLIENT_SECRET: ${{ secrets.INFISICAL_CLIENT_SECRET }}
+      INFISICAL_PROJECT_ID: ${{ secrets.INFISICAL_PROJECT_ID }}
+      INFISICAL_SECRET_PATH: ${{ secrets.INFISICAL_SECRET_PATH }}
+      INFISICAL_ENVIRONMENT: ${{ secrets.INFISICAL_ENVIRONMENT }}
+      INFISICAL_IDENTITY_ID: ${{ secrets.INFISICAL_IDENTITY_ID }}
+      INFISICAL_OIDC_AUDIENCE: ${{ secrets.INFISICAL_OIDC_AUDIENCE }}
+      INFISICAL_SITE_URL: ${{ secrets.INFISICAL_SITE_URL }}
       AXIOM_TOKEN: ${{ secrets.AXIOM_TOKEN }}
       ALCHEMY_ENV_FILE: /dev/null
       GITHUB_TOKEN: ${{ github.token }}
@@ -44,17 +54,33 @@ jobs:
           pnpm deploy:adapter --yes &&
           pnpm deploy:web --yes &&
           pnpm deploy:sophie --yes &&
+          pnpm deploy:yufu --yes &&
           pnpm deploy:preview --yes
+        env:
+          PREVIEW_STATUS: success
+      - name: Mark preview comment failed
+        if: failure()
+        run: pnpm deploy:preview --yes
+        env:
+          PREVIEW_STATUS: failure
+          PREVIEW_RUN_URL: ${{ format('{0}/{1}/actions/runs/{2}', github.server_url, github.repository, github.run_id) }}
   destroy:
     name: Destroy PR preview
-    runs-on: namespace-profile-yufugumi
+    runs-on: ubuntu-latest
     if: github.event.action == 'closed'
     env:
       ALCHEMY_STAGE: pr-${{ github.event.pull_request.number }}
       PULL_REQUEST: ${{ github.event.pull_request.number }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_DEFAULT_ACCOUNT_ID }}
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-      TOM_SECRETS: ${{ secrets.TOM_SECRETS }}
+      INFISICAL_CLIENT_ID: ${{ secrets.INFISICAL_CLIENT_ID }}
+      INFISICAL_CLIENT_SECRET: ${{ secrets.INFISICAL_CLIENT_SECRET }}
+      INFISICAL_PROJECT_ID: ${{ secrets.INFISICAL_PROJECT_ID }}
+      INFISICAL_SECRET_PATH: ${{ secrets.INFISICAL_SECRET_PATH }}
+      INFISICAL_ENVIRONMENT: ${{ secrets.INFISICAL_ENVIRONMENT }}
+      INFISICAL_IDENTITY_ID: ${{ secrets.INFISICAL_IDENTITY_ID }}
+      INFISICAL_OIDC_AUDIENCE: ${{ secrets.INFISICAL_OIDC_AUDIENCE }}
+      INFISICAL_SITE_URL: ${{ secrets.INFISICAL_SITE_URL }}
       AXIOM_TOKEN: ${{ secrets.AXIOM_TOKEN }}
       ALCHEMY_ENV_FILE: /dev/null
       GITHUB_TOKEN: ${{ github.token }}
@@ -64,7 +90,10 @@ jobs:
         with:
           ref: dev
       - uses: ./.github/actions/setup
+      - name: Destroy yufu preview stage
+        run: pnpm destroy:yufu --yes
       - name: Destroy web preview stage
+        if: always()
         run: pnpm destroy:web --yes
       - name: Destroy editor preview stage
         if: always()

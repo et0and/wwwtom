@@ -1,6 +1,8 @@
-import * as Cloudflare from "alchemy/Cloudflare";
+import * as Cloudflare from "@alchemy.run/cloudflare";
 import { ALCHEMY_DEV } from "alchemy";
-import { Effect, Option, Schema } from "effect";
+import { Effect } from "effect";
+import { ConfigError } from "effect/Config";
+import { SourceError } from "effect/ConfigProvider";
 import { Stack } from "alchemy/Stack";
 import { Stage } from "alchemy/Stage";
 import { retain } from "alchemy/RemovalPolicy";
@@ -12,10 +14,10 @@ import {
   tomSecrets,
   workerObservability,
 } from "../shared.run.ts";
+import { resolveTomSecrets } from "../secrets/tom-secrets.ts";
+import { frameKv } from "../kv/frame.kv.ts";
 import { webHyperdrive } from "../hyperdrive/web.hyperdrive.ts";
 import { tomQueue } from "../queues/tom.queue.ts";
-import { sophieQueue } from "../queues/sophie.queue.ts";
-import { TomSecretsSchema } from "@tom/schemas/secrets";
 
 const rootDir = `${import.meta.dirname}/../..`;
 
@@ -29,6 +31,19 @@ const TENANT_BUNDLE_KEYS = [
   "SOPHIE_INTERNAL_API_TOKEN",
   "TOM_CMS_ADMIN_EMAILS",
   "SOPHIE_CMS_ADMIN_EMAILS",
+];
+
+// Neither adapter calls OpenCode Go or mints OAuth/session credentials.
+const ADAPTER_EXCLUDED_KEYS = [
+  "GITHUB_CLIENT_ID",
+  "GITHUB_CLIENT_SECRET",
+  "GOOGLE_CLIENT_ID",
+  "GOOGLE_CLIENT_SECRET",
+  "BETTER_AUTH_SECRET",
+  "OPENCODE_GO_BASE_URL",
+  "OPENCODE_GO_API_KEY",
+  "OPENCODE_GO_MODEL",
+  ...TENANT_BUNDLE_KEYS,
 ];
 
 /** Drop keys from a secret record (per-tenant isolation). */
@@ -46,47 +61,29 @@ export const adapter = Effect.gen(function* () {
   const stage = yield* Stage;
   const isAlchemyDev = yield* ALCHEMY_DEV;
 
-  // Deploy-time copy of the TOM_SECRETS bundle (when present), for the
-  // dev split below. Secrets Store bindings are not supported in local
-  // workerd mode, so under `alchemy dev` the bundle is split into plain
-  // vars instead.
-  const deployBundle: Record<string, string> = {};
-  const rawBundle = process.env.TOM_SECRETS;
-  if (rawBundle) {
-    const parsed = Schema.decodeUnknownOption(TomSecretsSchema)(rawBundle);
-    if (Option.isSome(parsed)) Object.assign(deployBundle, parsed.value);
-  }
+  // The Infisical bundle, for the dev split below. Secrets Store bindings are
+  // not supported in local workerd mode, so under `alchemy dev` the bundle is
+  // split into plain vars instead.
+  const source = yield* resolveTomSecrets;
+  const deployBundle = source.secrets;
+  const sharedSecrets = isAlchemyDev ? undefined : yield* tomSecrets(source.json);
 
-  // Per-tenant isolation for the dev split: neither adapter mints sessions
-  // or OAuth flows itself, so both drop the provider keys and
-  // BETTER_AUTH_SECRET entirely; each keeps only its own INTERNAL_API_TOKEN
-  // (per-tenant bundle key with fallback to the shared value, so existing
-  // deploys keep working). In production the shared bundle rides the
-  // TOM_SECRETS binding and TENANT selects the token at runtime
+  // Per-tenant isolation for the dev split: neither adapter mints sessions,
+  // runs OAuth flows, or calls OpenCode Go, so both drop those provider keys
+  // and BETTER_AUTH_SECRET entirely; each keeps only its own
+  // INTERNAL_API_TOKEN (per-tenant bundle key with fallback to the shared
+  // value, so existing deploys keep working). In production the shared bundle
+  // rides the TOM_SECRETS binding and TENANT selects the token at runtime
   // (readCloudflareEnv), so a stray token can never cross tenants.
   const adapterDevSecrets: Record<string, string> = isAlchemyDev
     ? {
-        ...stripKeys(deployBundle, [
-          "GITHUB_CLIENT_ID",
-          "GITHUB_CLIENT_SECRET",
-          "GOOGLE_CLIENT_ID",
-          "GOOGLE_CLIENT_SECRET",
-          "BETTER_AUTH_SECRET",
-          ...TENANT_BUNDLE_KEYS,
-        ]),
+        ...stripKeys(deployBundle, ADAPTER_EXCLUDED_KEYS),
         ...devSecretOverride("INTERNAL_API_TOKEN", deployBundle.TOM_INTERNAL_API_TOKEN),
       }
     : {};
   const sophieAdapterDevSecrets: Record<string, string> = isAlchemyDev
     ? {
-        ...stripKeys(deployBundle, [
-          "GITHUB_CLIENT_ID",
-          "GITHUB_CLIENT_SECRET",
-          "GOOGLE_CLIENT_ID",
-          "GOOGLE_CLIENT_SECRET",
-          "BETTER_AUTH_SECRET",
-          ...TENANT_BUNDLE_KEYS,
-        ]),
+        ...stripKeys(deployBundle, ADAPTER_EXCLUDED_KEYS),
         ...devSecretOverride("INTERNAL_API_TOKEN", deployBundle.SOPHIE_INTERNAL_API_TOKEN),
       }
     : {};
@@ -99,6 +96,13 @@ export const adapter = Effect.gen(function* () {
     stage === "production" && !isAlchemyDev
       ? yield* Cloudflare.SecretsStore.Secret.ref("AXIOM_TOKEN", { stack: "wwwtom" })
       : undefined;
+
+  // Service binding to the api Worker: the adapter's are.na proxy reads it in
+  // the same colo instead of dialling the public api.tom.so hostname. Local
+  // workerd dev and the e2e harness have no binding and use API_URL.
+  const apiWorker = isAlchemyDev
+    ? undefined
+    : yield* Cloudflare.Worker.ref("wwwtom-api", { stack: "wwwtom-api" });
 
   const worker = yield* Cloudflare.Worker("wwwtom-adapter", {
     main: `${rootDir}/apps/adapter/src/index.ts`,
@@ -123,10 +127,12 @@ export const adapter = Effect.gen(function* () {
       TENANT: "tom",
       ...adapterDevSecrets,
       WORK_QUEUE: tomQueue.pipe(retain()),
+      FRAME_KV: frameKv,
+      ...(apiWorker && { API: apiWorker }),
       ...(isAlchemyDev
         ? undefined
         : {
-            TOM_SECRETS: tomSecrets,
+            ...(sharedSecrets && { TOM_SECRETS: sharedSecrets }),
             // The only worker that reads `databaseUrl`, so it is the only
             // stack that declares the connection — one per stage.
             HYPERDRIVE: webHyperdrive,
@@ -148,8 +154,8 @@ export const adapter = Effect.gen(function* () {
 
   // Sophie adapter reuses the same worker code with Sophie URLs. One deploy
   // ships both adapters; no separate stack or duplicated setup lives here.
-  // The Sophie worker binds the Sophie queue and Hyperdrive (never the Tom
-  // ones), so guestbook jobs and database traffic stay tenant-scoped.
+  // Only the Tom adapter binds a queue (the guestbook producer). Sophie has
+  // no producer and no database, so neither binding exists on its worker.
   const sophieWorker = yield* Cloudflare.Worker("sophie-adapter", {
     main: `${rootDir}/apps/adapter/src/index.ts`,
     compatibility: { date: "2025-12-10", flags: ["nodejs_compat"] },
@@ -167,13 +173,10 @@ export const adapter = Effect.gen(function* () {
       TOM_STAGE: stage,
       TENANT: "sophie",
       ...sophieAdapterDevSecrets,
-      // Retained copy of the Sophie queue: the api stack owns its
-      // lifecycle (see api.run.ts), so this destroy skips the delete.
-      WORK_QUEUE: sophieQueue.pipe(retain()),
       ...(isAlchemyDev
         ? undefined
         : {
-            TOM_SECRETS: tomSecrets,
+            ...(sharedSecrets && { TOM_SECRETS: sharedSecrets }),
           }),
       ...(axiomToken && { AXIOM_TOKEN: axiomToken }),
       ...(isAlchemyDev
@@ -196,7 +199,7 @@ export const adapter = Effect.gen(function* () {
 export default Stack(
   "wwwtom-adapter",
   {
-    providers: Cloudflare.providers() as never,
+    providers: Cloudflare.providers(),
     state: Cloudflare.state(),
   },
   Effect.gen(function* () {
@@ -206,5 +209,9 @@ export default Stack(
       url: worker.url,
       sophieUrl: sophieWorker.url,
     };
-  }),
+  }).pipe(
+    Effect.mapError(
+      (error) => new ConfigError(new SourceError({ message: error.message, cause: error })),
+    ),
+  ),
 );

@@ -1,5 +1,6 @@
 import { run, step, workflow } from "../builders";
 import { checkout, setupStep } from "../catalog/actions";
+import { nodeHeapEnv } from "../catalog/node";
 import { secret } from "../catalog/secrets";
 
 /**
@@ -16,10 +17,11 @@ export const release = workflow("release", {
     "pull-requests": "write",
     "id-token": "write",
   },
+  env: nodeHeapEnv(),
   jobs: {
     release: {
       name: "Release",
-      "runs-on": "namespace-profile-yufugumi",
+      "runs-on": "ubuntu-latest",
       steps: [
         checkout("Checkout", { "fetch-depth": 0, "persist-credentials": true }),
         setupStep(),

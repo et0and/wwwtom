@@ -1,5 +1,5 @@
 import { Effect, Layer, Option, Schema } from "effect";
-import { FetchHttpClient, HttpClient } from "effect/unstable/http";
+import { FetchHttpClient, HttpClient } from "effect/http";
 import { HttpStatus } from "@tom/constants/http";
 import { problemDetailsSchema } from "@tom/schemas/error";
 import { HttpError } from "@tom/types/errors";
@@ -29,6 +29,13 @@ export const adapterErrorMessage = (
     ),
     () => fallbackMessage,
   );
+
+/**
+ * A message for whatever a boundary caught. Effect's tagged errors extend
+ * `Error`, so `instanceof` covers both them and plain throws.
+ */
+export const errorMessage = (cause: unknown, fallback = "Something went wrong"): string =>
+  cause instanceof Error ? cause.message : fallback;
 
 /**
  * A real HTTP error status. A schema rather than `Number(x) || 500`, which

@@ -18,7 +18,7 @@ type AlertBody = {
 
 const createLayer = (config: TestConfig) =>
   Layer.provideMerge(
-    TelegramService.Default,
+    TelegramService.layer,
     makeAppConfigLayer({
       TELEGRAM_BOT_TOKEN: config.telegramBotToken,
       TELEGRAM_CHAT_ID: config.telegramChatId,

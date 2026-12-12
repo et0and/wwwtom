@@ -5,6 +5,8 @@ import { contentPostsRoute } from "./list-content-arena-posts";
 import { contentWorkRoute } from "./get-content-arena-work";
 import { contentWorksRoute } from "./list-content-arena-works";
 import { getBlockRoute } from "./get-arena-block";
+import { getArenaFrameRoute } from "./get-arena-frame";
+import { getArenaFrameImageRoute } from "./get-arena-frame-image";
 import { getBlockChannelsRoute } from "./list-arena-block-channels";
 import { getBlockCommentsRoute } from "./list-arena-block-comments";
 import { getChannelRoute } from "./get-arena-channel";
@@ -17,6 +19,10 @@ import { getUserFollowingRoute } from "./list-arena-user-following";
 import { listChannelsRoute } from "./list-arena-channels";
 import { searchRoute } from "./search-arena";
 
+/**
+ * Public are.na surface for Tom. Every route proxies the api's internal
+ * reads: the api owns are.na access, the adapter keeps the browser contract.
+ */
 export const arenaIntegration = new Elysia({ name: "arena" })
   .use(listChannelsRoute)
   .use(getChannelRoute)
@@ -27,6 +33,8 @@ export const arenaIntegration = new Elysia({ name: "arena" })
   .use(getUserFollowingRoute)
   .use(getUserFollowersRoute)
   .use(getBlockRoute)
+  .use(getArenaFrameRoute)
+  .use(getArenaFrameImageRoute)
   .use(getBlockChannelsRoute)
   .use(getBlockCommentsRoute)
   .use(searchRoute)

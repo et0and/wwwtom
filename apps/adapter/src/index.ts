@@ -1,33 +1,35 @@
 import { Elysia } from "elysia";
 import { CloudflareAdapter } from "elysia/adapter/cloudflare-worker";
 import { cors } from "@elysiajs/cors";
-import { Effect, Option, Schema } from "effect";
-import { otelConfigFromEnv, logLevelFromEnv } from "@tom/utils/logging";
-import {
-  attachRequestContext,
-  attachRequestEnv,
-  errorDetailsFromRequest,
-  getRequestEnv,
-  problemTypeForStatus,
-  sendErrorAlert,
-  toProblemResponse,
-  toValidationProblems,
-} from "@tom/utils/worker";
+import { Option, Schema } from "effect";
+import { logLevelFromEnv } from "@tom/utils/logging";
+import { makeErrorHandler } from "@tom/utils/error-handler";
+import { beginRequest } from "@tom/utils/request-context";
+import { requireSophieTenant, requireTomTenant } from "@tom/utils/tenant";
+import { attachRequestContext, attachRequestEnv, getRequestEnv } from "@tom/utils/worker";
 import type { CloudflareEnv } from "@tom/utils/config";
 import { HttpStatus } from "@tom/constants/http";
-import { ProblemType } from "@tom/constants/problem";
 import { AdapterError } from "./runtime";
 import { allowLocalOriginsForAdapter, isTrustedWebOrigin, tenantFromValue } from "./origins";
 import { arenaIntegration } from "./arena";
 import { authIntegration } from "./auth";
 import { cmsIntegration } from "./cms";
+import { frameIntegration } from "./frame";
+import { gavinIntegration } from "./gavin";
 import { guestbookIntegration } from "./guestbook";
-import { guestbookUserFromCookie } from "./guestbook/shared";
 import { githubIntegration } from "./github";
 import { imageIntegration } from "./image";
 import { ogIntegration } from "./og";
+import { weatherIntegration } from "./weather";
 
 const VISITOR_SESSION_MAX_AGE = 60 * 60 * 24 * 90;
+
+/**
+ * Not-found error for a route that belongs to another tenant. Each app keeps
+ * its own tagged error; the tenant logic is shared.
+ */
+const tenantNotFound = () =>
+  new AdapterError({ status: HttpStatus.NotFound, message: "Not found" });
 
 export const app = new Elysia({
   adapter: CloudflareAdapter,
@@ -55,9 +57,7 @@ export const app = new Elysia({
     }),
   )
   .derive(async ({ set, request, cookie }) => {
-    const requestId = crypto.randomUUID();
-    set.headers["x-request-id"] = requestId;
-    const env = getRequestEnv(request);
+    const { requestId, env, otel } = await beginRequest(request, set);
 
     const visitorId = Option.match(
       Schema.decodeUnknownOption(Schema.String)(cookie.tom_session?.value),
@@ -79,73 +79,46 @@ export const app = new Elysia({
     );
 
     const guestbookSession = cookie.guestbook_session?.value;
-    const guestbookUser = guestbookUserFromCookie(
-      Option.getOrUndefined(Schema.decodeUnknownOption(Schema.Json)(cookie.guestbook_user?.value)),
-    );
-    const userId =
-      guestbookUser === null ? undefined : `${guestbookUser.username}@${guestbookUser.instance}`;
-    const otel = await otelConfigFromEnv(env);
+
     attachRequestContext(request, {
       requestId,
       sessionId: Option.getOrElse(
         Schema.decodeUnknownOption(Schema.String)(guestbookSession),
         () => visitorId,
       ),
-      ...(userId && { userId }),
       logLevel: logLevelFromEnv(env),
       ...(otel && { otel }),
     });
   })
-  .onError(({ code, error, request }) => {
-    if (Schema.is(AdapterError)(error)) {
-      if (error.status >= HttpStatus.InternalServerError) {
-        sendErrorAlert(
-          getRequestEnv(request),
-          `Adapter ${error.status} error`,
-          error,
-          errorDetailsFromRequest(request, { service: "tom-adapter", status: error.status }),
-        );
-      }
-      const type = problemTypeForStatus(error.status);
-      return toProblemResponse(error.status, error.message, {
-        ...(type && { type }),
-        instance: request.url,
-      });
-    }
-    if (code === "NOT_FOUND") {
-      Effect.runFork(Effect.logWarning("Not found", { path: request.url }));
-      return toProblemResponse(HttpStatus.NotFound, "Not found", {
-        type: ProblemType.NotFound,
-        instance: request.url,
-      });
-    }
-    if (code === "VALIDATION") {
-      Effect.runFork(Effect.logWarning("Validation error", { path: request.url }));
-      const errors = toValidationProblems(error);
-      return toProblemResponse(HttpStatus.BadRequest, "Validation error", {
-        type: ProblemType.Validation,
-        instance: request.url,
-        ...(errors && { errors }),
-      });
-    }
-    sendErrorAlert(
-      getRequestEnv(request),
-      "Unhandled adapter error",
-      error,
-      errorDetailsFromRequest(request, {
-        service: "tom-adapter",
-        status: HttpStatus.InternalServerError,
-      }),
-    );
-    return toProblemResponse(HttpStatus.InternalServerError, "Internal server error");
-  })
-  .use(arenaIntegration)
+  .onError(
+    makeErrorHandler({
+      service: "tom-adapter",
+      unhandledAlertMessage: "Unhandled adapter error",
+      classifyDomainError: (error) =>
+        Schema.is(AdapterError)(error)
+          ? {
+              status: error.status,
+              message: error.message,
+              alertOnServerError: true,
+              alertMessage: `Adapter ${error.status} error`,
+            }
+          : undefined,
+    }),
+  )
   .use(authIntegration)
-  .use(cmsIntegration)
-  .use(guestbookIntegration)
   .use(githubIntegration)
   .use(imageIntegration)
   .use(ogIntegration)
+  .use(weatherIntegration)
+  // are.na content, the guestbook and the desk frame are Tom-only: Sophie's
+  // blog reads its CMS and its adapter binds no database to hold guestbook
+  // entries.
+  .guard({ transform: requireTomTenant(tenantNotFound) }, (app) =>
+    app.use(arenaIntegration).use(guestbookIntegration).use(frameIntegration).use(gavinIntegration),
+  )
+  // The CMS is Sophie-only. Tom's editor is retired and its site reads
+  // are.na, so no CMS read or write route exists on the Tom adapter.
+  .guard({ transform: requireSophieTenant(tenantNotFound) }, (app) => app.use(cmsIntegration))
   .compile();
 
 export type AdapterApp = typeof app;

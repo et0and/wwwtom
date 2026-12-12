@@ -2,11 +2,10 @@ import { Elysia } from "elysia";
 import { Effect } from "effect";
 import { CmsError } from "@tom/types/errors";
 import { HttpStatus } from "@tom/constants/http";
-import { getRequestEnv } from "@tom/utils/worker";
+
 import { getMediaFile } from "./operations";
 import {
   cmsMediaParamsSchema,
-  decodeMediaParams,
   matchFileCache,
   putFileCache,
   requireCmsD1,
@@ -17,17 +16,15 @@ import {
 export const mediaFileRoute = new Elysia().get(
   "/media/:id/file",
   ({ params, request }) => {
-    const env = getRequestEnv(request);
     return runCms(
       matchFileCache(request.url).pipe(
         Effect.filterOrElse(
           (cached): cached is Response => cached !== undefined,
           () =>
             Effect.gen(function* () {
-              const db = yield* requireCmsD1(env);
-              const r2 = yield* requireCmsR2(env);
-              const { id } = yield* decodeMediaParams(params, "get_media_file");
-              const { mime, object } = yield* getMediaFile(db, r2, id);
+              const db = yield* requireCmsD1;
+              const r2 = yield* requireCmsR2;
+              const { mime, object } = yield* getMediaFile(db, r2, params.id);
               // Buffered, not streamed: the best-effort workerCache write
               // below clones the response, and a tee buffers the whole body
               // anyway, so streaming would add complexity without a memory win.

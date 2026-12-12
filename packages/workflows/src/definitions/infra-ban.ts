@@ -7,9 +7,9 @@ import { secret } from "../catalog/secrets";
  *
  * Cloudflare access rules have no TTL, so the script writes the expiry into
  * the rule note and removes expired rules on the next hourly run. The token
- * needs Account: Read, Account Analytics: Read, Zone: Read and Zone Firewall
- * Access Rules: Edit; the existing CLOUDFLARE_API_TOKEN must be granted the
- * last one.
+ * needs Account: Read, Account Analytics: Read, Zone: Read and Account
+ * Firewall Access Rules: Edit; the existing CLOUDFLARE_API_TOKEN must be
+ * granted the last one.
  */
 export const infraBan = workflow("infra-ban", {
   name: "Temporary scanner IP bans",

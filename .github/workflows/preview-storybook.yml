@@ -17,10 +17,12 @@ permissions:
 concurrency:
   group: storybook-preview-${{ github.event.pull_request.number }}
   cancel-in-progress: true
+env:
+  NODE_OPTIONS: --max-old-space-size=4096
 jobs:
   deploy:
     name: Deploy Storybook preview
-    runs-on: namespace-profile-yufugumi
+    runs-on: ubuntu-latest
     if: github.event.action != 'closed'
     env:
       ALCHEMY_STAGE: pr-${{ github.event.pull_request.number }}
@@ -37,7 +39,7 @@ jobs:
         run: pnpm deploy:storybook --yes
   destroy:
     name: Destroy Storybook preview
-    runs-on: namespace-profile-yufugumi
+    runs-on: ubuntu-latest
     if: github.event.action == 'closed'
     env:
       ALCHEMY_STAGE: pr-${{ github.event.pull_request.number }}

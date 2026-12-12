@@ -1,24 +1,17 @@
 import { Effect, Schema } from "effect";
-import {
-  CmsPagingSchema,
-  type ArenaRef,
-  type CmsSlug,
-  type CmsStatusFilter,
-  type TiptapBlock,
-  type TiptapDoc,
-} from "@tom/schemas/cms";
+import { CmsPagingSchema, type CmsSlug, type CmsStatusFilter } from "@tom/schemas/cms";
 import { HttpStatus, isErrorStatus } from "@tom/constants/http";
 import { LOCAL_SERVICE_URLS } from "@tom/constants/service-urls";
-import { readCloudflareEnv } from "@tom/utils/config";
+import { Env } from "@tom/utils/env";
 import { getRequestEnv, logContextFromRequest } from "@tom/utils/worker";
 import type { LogContext } from "@tom/utils/logging";
 import { callApi } from "../callApi";
 import { AdapterError, runAdapter } from "../runtime";
 import { allowLocalOriginsForAdapter, tenantFromValue } from "../origins";
-import { forwardHeaders, toProxiedResponse } from "../auth/forward";
 import { requireTrustedWriteOrigin, type WriteOriginGateOptions } from "../write-origin-gate";
 import { simulatorEnv } from "../simulator";
-import { setPublicContentCache } from "../content-cache";
+import { setPublicContentCache } from "@tom/utils/cache";
+import { proxyUpstream } from "../upstream";
 
 type TreatyCall<T> = Promise<{
   readonly data: T | null;
@@ -62,7 +55,7 @@ const proxyCms = <T>(call: TreatyCall<T>, resource: string, context: LogContext)
   );
 
 const cmsApi = async (request: Request) => {
-  const env = simulatorEnv(await readCloudflareEnv(getRequestEnv(request)), request);
+  const env = simulatorEnv(await Effect.runPromise(Env.make(getRequestEnv(request))), request);
   return {
     api: callApi(env.API_URL ?? LOCAL_SERVICE_URLS.api),
     apiUrl: env.API_URL ?? LOCAL_SERVICE_URLS.api,
@@ -91,7 +84,9 @@ export const proxyCachedCms = async <T>(
 ): Promise<T> => {
   const { api, context } = await cmsApi(request);
   const data = await proxyCms(call(api), resource, context);
+
   setPublicContentCache(request, set);
+
   return data;
 };
 
@@ -122,40 +117,17 @@ const proxyWrite = (
   adapterOrigin: string,
   token: string | undefined,
   context: LogContext,
-) => {
-  const url = new URL(request.url);
-  const path = url.pathname.replace(/^\/content/, "");
-  return runAdapter(
-    Effect.gen(function* () {
-      yield* requireTrustedWriteOrigin(request, writeOriginOptions(request, adapterOrigin));
-      const body = yield* Effect.tryPromise({
-        try: () => request.arrayBuffer(),
-        catch: () =>
-          new AdapterError({
-            status: HttpStatus.BadRequest,
-            message: "Unreadable CMS request",
-          }),
-      });
-      const upstream = yield* Effect.tryPromise({
-        try: () =>
-          fetch(`${apiUrl}${path}${url.search}`, {
-            method: request.method,
-            headers: forwardHeaders(request.headers, token),
-            body,
-            redirect: "manual",
-          }),
-        catch: () =>
-          new AdapterError({
-            status: HttpStatus.BadGateway,
-            message: "CMS write unavailable",
-          }),
-      });
-      return toProxiedResponse(upstream);
-    }),
-    (error) => error,
+) =>
+  proxyUpstream({
+    request,
+    apiUrl,
+    path: new URL(request.url).pathname.replace(/^\/content/, ""),
+    token,
+    bodyMode: "buffer",
+    unavailableMessage: "CMS write unavailable",
     context,
-  );
-};
+    gate: requireTrustedWriteOrigin(request, writeOriginOptions(request, adapterOrigin)),
+  });
 
 /**
  * Session-gated GET proxy for author-only reads (revision history). Same
@@ -168,30 +140,17 @@ const proxyAuthoredGet = (
   adapterOrigin: string,
   token: string | undefined,
   context: LogContext,
-) => {
-  const url = new URL(request.url);
-  const path = url.pathname.replace(/^\/content/, "");
-  return runAdapter(
-    Effect.gen(function* () {
-      yield* requireTrustedWriteOrigin(request, writeOriginOptions(request, adapterOrigin));
-      const upstream = yield* Effect.tryPromise({
-        try: () =>
-          fetch(`${apiUrl}${path}${url.search}`, {
-            headers: forwardHeaders(request.headers, token),
-            redirect: "manual",
-          }),
-        catch: () =>
-          new AdapterError({
-            status: HttpStatus.BadGateway,
-            message: "CMS read unavailable",
-          }),
-      });
-      return toProxiedResponse(upstream);
-    }),
-    (error) => error,
+) =>
+  proxyUpstream({
+    request,
+    apiUrl,
+    path: new URL(request.url).pathname.replace(/^\/content/, ""),
+    token,
+    bodyMode: "none",
+    unavailableMessage: "CMS read unavailable",
     context,
-  );
-};
+    gate: requireTrustedWriteOrigin(request, writeOriginOptions(request, adapterOrigin)),
+  });
 
 /** Public byte proxy for media files (`<img>` tags carry no auth). */
 export const proxyFile = (
@@ -199,29 +158,16 @@ export const proxyFile = (
   apiUrl: string,
   token: string | undefined,
   context: LogContext,
-) => {
-  const url = new URL(request.url);
-  const path = url.pathname.replace(/^\/content/, "");
-  return runAdapter(
-    Effect.gen(function* () {
-      const upstream = yield* Effect.tryPromise({
-        try: () =>
-          fetch(`${apiUrl}${path}${url.search}`, {
-            headers: forwardHeaders(request.headers, token),
-            redirect: "manual",
-          }),
-        catch: () =>
-          new AdapterError({
-            status: HttpStatus.BadGateway,
-            message: "CMS media unavailable",
-          }),
-      });
-      return toProxiedResponse(upstream);
-    }),
-    (error) => error,
+) =>
+  proxyUpstream({
+    request,
+    apiUrl,
+    path: new URL(request.url).pathname.replace(/^\/content/, ""),
+    token,
+    bodyMode: "none",
+    unavailableMessage: "CMS media unavailable",
     context,
-  );
-};
+  });
 
 export const writeRoute = async ({ request }: { request: Request }) => {
   const { apiUrl, adapterOrigin, token, context } = await cmsApi(request);
@@ -238,25 +184,6 @@ export const mediaFileRoute = async ({ request }: { request: Request }) => {
   return proxyFile(request, apiUrl, token, context);
 };
 
-/** Arena channel references embedded in a Tiptap document, in order. */
-export const extractArenaRefs = (doc: TiptapDoc): Array<ArenaRef> => {
-  const refs: Array<ArenaRef> = [];
-  const walk = (blocks: ReadonlyArray<TiptapBlock>): void => {
-    for (const block of blocks) {
-      if (block.type === "arena") {
-        refs.push(
-          block.attrs.title === undefined
-            ? { slug: block.attrs.slug }
-            : { slug: block.attrs.slug, title: block.attrs.title },
-        );
-      }
-      if (block.type === "banner" || block.type === "blockquote") walk(block.content);
-    }
-  };
-  walk(doc.content);
-  return refs;
-};
-
 export type PostQuery = typeof CmsPagingSchema.Type;
 
 /**
@@ -265,15 +192,6 @@ export type PostQuery = typeof CmsPagingSchema.Type;
  * same pair, so a bearer-authed admin never reads published-only data that
  * the edge then caches as public.
  */
-export const sessionHeaders = (request: Request) => {
-  const headers: Record<string, string> = {};
-  const cookie = request.headers.get("cookie");
-  if (cookie !== null) headers["cookie"] = cookie;
-  const authorization = request.headers.get("authorization");
-  if (authorization !== null) headers["authorization"] = authorization;
-  return headers;
-};
-
 type UpstreamQuery = {
   status?: CmsStatusFilter;
   category?: CmsSlug;
