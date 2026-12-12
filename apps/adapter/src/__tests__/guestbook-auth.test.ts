@@ -110,6 +110,12 @@ describe("Fediverse OAuth initiate", () => {
   it.each([
     "tom@evil.example:8443",
     "tom@127.0.0.1",
+    "tom@127.1",
+    "tom@169.254.169",
+    "tom@0xA9.254.169.254",
+    "tom@0177.0.0.1",
+    "tom@999.999.999",
+    "tom@1.2.3.4.5",
     "tom@evil.example/path",
     "tom@localhost",
     "tom@[::1]",
