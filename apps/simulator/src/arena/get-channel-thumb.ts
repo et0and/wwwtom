@@ -4,10 +4,9 @@ import { legacyChannelDetails, matchesChannelId, notFound } from "./data";
 
 export const channelThumbRoute = new Elysia().get(
   "/v3/channels/:id/thumb",
-  ({ params, set }) => {
+  ({ params }) => {
     if (!matchesChannelId(params.id)) {
-      set.status = 404;
-      return notFound;
+      return notFound();
     }
     return legacyChannelDetails;
   },

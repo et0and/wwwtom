@@ -64,6 +64,10 @@ export const ci = workflow("ci", {
           run: turboTask("test"),
           env: { ARENA_TOKEN: secret("ARENA_TOKEN") },
         }),
+        // Model tests drive the real api in Bun. They are outside Vitest, so
+        // the workspace test task does not pick them up.
+        step({ uses: actionPins.setupBun, with: { "bun-version": "1.4.5" } }),
+        step({ name: "Run route-contract model tests", run: "pnpm test:tear" }),
       ],
     },
     firmware: {

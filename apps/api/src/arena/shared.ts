@@ -1,4 +1,4 @@
-import { Effect, Layer, Schema } from "effect";
+import { Effect, Schema } from "effect";
 import {
   getEntry,
   listEntries,
@@ -9,79 +9,38 @@ import { ArenaService } from "@tom/arena/service";
 import type { ArenaApi } from "@tom/arena/client";
 import type { PaginationAttributes } from "@tom/schemas/arena";
 import type { ArenaEntry, ArenaEntryList, ArenaEntrySummary } from "@tom/schemas/arena-content";
+import type { PaginationQuery } from "@tom/schemas/params";
 import { ARENA_POSTS_CHANNEL_SLUG } from "@tom/constants/arena";
 import { HttpStatus } from "@tom/constants/http";
 import { HttpError } from "@tom/types/errors";
 import { retryPolicy } from "@tom/utils/retry";
-import {
-  type AppConfig,
-  type CloudflareEnv,
-  makeAppConfigLayer,
-  tenantFromValue,
-} from "@tom/utils/config";
+import { createServiceLayer } from "@tom/utils/service-layer";
+import type { CloudflareEnv } from "@tom/utils/config";
 import { Env } from "@tom/utils/env";
 import { getRequestEnv, logContextFromRequest, runEffect, toErrorMessage } from "@tom/utils/worker";
 import type { LogContext } from "@tom/utils/logging";
-/**
- * Build the are.na client layer for one request. Services are constructed
- * lazily so an unconfigured integration never breaks the others.
- */
-const createServiceLayer = <S, E, R>(
-  env: CloudflareEnv,
-  service: Layer.Layer<S, E, R>,
-): Layer.Layer<AppConfig | S, E, never> => {
-  const configLayer = makeAppConfigLayer(env);
-  // `Layer.provide` cannot reduce `Exclude<R, AppConfig>` while `R` is generic,
-  // but at every call site `R` is exactly `AppConfig`.
-  return Layer.merge(configLayer, Layer.provide(service, configLayer)) as Layer.Layer<
-    AppConfig | S,
-    E,
-    never
-  >;
-};
+
+import {
+  arenaListQuerySchema as sharedArenaListQuerySchema,
+  BlockIdParamsSchema as SharedBlockIdParamsSchema,
+  ChannelSlugParamsSchema as SharedChannelSlugParamsSchema,
+  feedQuerySchema as sharedFeedQuerySchema,
+  IdOrSlugParamsSchema as SharedIdOrSlugParamsSchema,
+  paginationQuerySchema as sharedPaginationQuerySchema,
+  searchQuerySchema as sharedSearchQuerySchema,
+  SlugParamsSchema as SharedSlugParamsSchema,
+} from "@tom/schemas/params";
+
+export const arenaListQuerySchema = sharedArenaListQuerySchema;
+export const BlockIdParamsSchema = SharedBlockIdParamsSchema;
+export const ChannelSlugParamsSchema = SharedChannelSlugParamsSchema;
+export const feedQuerySchema = sharedFeedQuerySchema;
+export const IdOrSlugParamsSchema = SharedIdOrSlugParamsSchema;
+export const paginationQuerySchema = sharedPaginationQuerySchema;
+export const searchQuerySchema = sharedSearchQuerySchema;
+export const arenaSlugParamsSchema = SharedSlugParamsSchema;
 
 const createArenaLayer = (env: CloudflareEnv) => createServiceLayer(env, ArenaService.layer);
-
-export const ChannelSlugParamsSchema = Schema.toStandardSchemaV1(
-  Schema.Struct({ slug: Schema.String }),
-);
-
-export const IdOrSlugParamsSchema = Schema.toStandardSchemaV1(
-  Schema.Struct({
-    id: Schema.Union([Schema.FiniteFromString, Schema.String]),
-  }),
-);
-
-export const BlockIdParamsSchema = Schema.toStandardSchemaV1(Schema.Struct({ id: Schema.Finite }));
-
-export const PaginationQuerySchema = Schema.Struct({
-  page: Schema.optional(Schema.FiniteFromString),
-  per: Schema.optional(Schema.FiniteFromString),
-  sort: Schema.optional(Schema.String),
-  direction: Schema.optional(Schema.Union([Schema.Literal("asc"), Schema.Literal("desc")])),
-});
-
-export type PaginationQuery = Schema.Schema.Type<typeof PaginationQuerySchema>;
-
-export const paginationQuerySchema = Schema.toStandardSchemaV1(PaginationQuerySchema);
-
-export const SearchQuerySchema = Schema.Struct({
-  query: Schema.String,
-  type: Schema.optional(
-    Schema.Union([
-      Schema.Literal("everything"),
-      Schema.Literal("channels"),
-      Schema.Literal("blocks"),
-      Schema.Literal("users"),
-    ]),
-  ),
-  page: Schema.optional(Schema.FiniteFromString),
-  per: Schema.optional(Schema.FiniteFromString),
-  sort: Schema.optional(Schema.String),
-  direction: Schema.optional(Schema.Union([Schema.Literal("asc"), Schema.Literal("desc")])),
-});
-
-export const searchQuerySchema = Schema.toStandardSchemaV1(SearchQuerySchema);
 
 /**
  * The pagination fields the caller set, or `undefined` when none were. Keys
@@ -144,17 +103,6 @@ export const runArena = <T>(
   );
 
 /**
- * are.na-backed content for Tom. These routes serve every tenant except
- * Sophie — local dev and tests run without TENANT. Sophie keeps the D1 CMS
- * on /content/*.
- */
-export const requireArenaTenant = (request: Request): void => {
-  if (tenantFromValue(getRequestEnv(request).TENANT) === "sophie") {
-    throw new HttpError({ status: HttpStatus.NotFound, message: "Not found" });
-  }
-};
-
-/**
  * Content reads use the public client: the master channels and their entries
  * are closed, which are.na serves to anonymous readers. The account token is
  * never needed here, so responses stay honestly cacheable.
@@ -212,18 +160,3 @@ export const arenaFeed = async (
   });
   return { docs: entries.docs.map(feedDoc) };
 };
-
-export const arenaListQuerySchema = Schema.toStandardSchemaV1(
-  Schema.Struct({
-    page: Schema.optional(Schema.FiniteFromString),
-    pageSize: Schema.optional(Schema.FiniteFromString),
-  }),
-);
-
-export const arenaSlugParamsSchema = Schema.toStandardSchemaV1(
-  Schema.Struct({ slug: Schema.String }),
-);
-
-export const feedQuerySchema = Schema.toStandardSchemaV1(
-  Schema.Struct({ limit: Schema.optional(Schema.FiniteFromString) }),
-);

@@ -1,5 +1,6 @@
 import { Elysia } from "elysia";
 import { Effect } from "effect";
+import { setNoStore } from "@tom/utils/cache";
 import { logContextFromRequest, runEffect } from "@tom/utils/worker";
 import { toOpenApiSchema } from "../../openapi";
 import {
@@ -12,8 +13,7 @@ import {
 export const postOAuthGoogleTokenRoute = new Elysia().post(
   "/oauth/google/token",
   ({ body, request, set }) => {
-    set.headers["cache-control"] = "no-store";
-    set.headers["pragma"] = "no-cache";
+    setNoStore(set);
     return runEffect(
       Effect.gen(function* () {
         const input = yield* decodeGoogleTokenRequest(body);

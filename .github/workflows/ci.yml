@@ -46,6 +46,11 @@ jobs:
         run: pnpm turbo run test
         env:
           ARENA_TOKEN: ${{ secrets.ARENA_TOKEN }}
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version: 1.4.5
+      - name: Run route-contract model tests
+        run: pnpm test:tear
   firmware:
     name: Firmware
     runs-on: ubuntu-latest

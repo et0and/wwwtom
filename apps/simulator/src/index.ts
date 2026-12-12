@@ -1,14 +1,10 @@
 import { createServer } from "node:http";
 import { Readable } from "node:stream";
-import { Elysia } from "elysia";
-import { Effect, Schema } from "effect";
+import { Effect, Option, Schema } from "effect";
 import { PortNumber } from "@tom/schemas/env";
 import type { CloudflareEnv } from "@tom/utils/config";
 import { attachRequestEnv } from "@tom/utils/worker";
-import { internalArenaRoutes } from "@tom/api/arena";
-import { arenaSimulator } from "./arena";
-import { cmsSimulator } from "./cms";
-import { guestbookSimulator } from "./guestbook";
+import { app } from "./app";
 
 const DEFAULT_PORT = 8789;
 
@@ -21,7 +17,7 @@ const PORT = (() => {
   const raw = process.env.SIMULATOR_PORT;
   if (raw === undefined) return DEFAULT_PORT;
   const decoded = Schema.decodeOption(PortNumber)(raw);
-  if (decoded._tag === "None") {
+  if (Option.isNone(decoded)) {
     throw new Error(`SIMULATOR_PORT must be a port number between 1 and 65535, got "${raw}"`);
   }
   return decoded.value;
@@ -42,14 +38,6 @@ const env: CloudflareEnv = {
   ADAPTER_URL: SIMULATOR_ADAPTER_ORIGIN,
   INTERNAL_API_TOKEN: "e2e",
 };
-
-const app = new Elysia({ name: "tom-simulator" })
-  .use(arenaSimulator)
-  .use(cmsSimulator)
-  .use(guestbookSimulator)
-  // The api's internal are.na routes, mounted here so the adapter talks to a
-  // single upstream in tests and the fixture data still comes from /v3.
-  .use(internalArenaRoutes);
 
 const server = createServer((req, res) => {
   const url = new URL(req.url ?? "/", `http://localhost:${PORT}`);
