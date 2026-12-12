@@ -25,6 +25,6 @@
     "@types/node": "catalog:",
     "jsdom": "27.0.0",
     "vite": "8.1.6",
-    "vitest": "4.1.10"
+    "vitest": "catalog:"
   }
 }

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Effect } from "effect";
-import { otelConfigFromResolvedEnv, withLogging } from "../src/logging";
+import { otelConfigFromResolvedEnv, logLevelFromEnv, withLogging } from "../src/logging";
 import { attachRequestContext, getRequestContext } from "../src/worker";
 import { type CloudflareEnv } from "../src/config";
 import { Env } from "../src/env";
@@ -53,13 +53,11 @@ describe("withLogging", () => {
         url: "https://example.com/guestbook",
       }),
     );
-    expect(logs[0]).toMatchObject({
-      annotations: {
-        requestId: "req-1",
-        method: "GET",
-        path: "/guestbook",
-        url: "https://example.com/guestbook",
-      },
+    expect(logs[0]?.annotations).toEqual({
+      requestId: "req-1",
+      method: "GET",
+      path: "/guestbook",
+      url: "https://example.com/guestbook",
     });
   });
 
@@ -140,6 +138,17 @@ describe("withLogging", () => {
     expect(urls).toContain("https://example.com/v1/logs");
     expect(urls).toContain("https://example.com/v1/traces");
     expect(fetches.every((f) => f.authorization === "Bearer token")).toBe(true);
+  });
+});
+
+describe("logLevelFromEnv", () => {
+  it("returns Debug when LOG_LEVEL is Debug", () => {
+    expect(logLevelFromEnv({ LOG_LEVEL: "Debug" })).toBe("Debug");
+  });
+
+  it("returns Info for an absent or differently cased LOG_LEVEL", () => {
+    expect(logLevelFromEnv({})).toBe("Info");
+    expect(logLevelFromEnv({ LOG_LEVEL: "debug" })).toBe("Info");
   });
 });
 
