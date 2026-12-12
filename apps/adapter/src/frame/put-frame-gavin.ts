@@ -2,8 +2,8 @@ import { Elysia } from "elysia";
 import { Effect, Schema } from "effect";
 import { LOCAL_SERVICE_URLS } from "@tom/constants/service-urls";
 import { GavinMoodUpdateSchema } from "@tom/schemas/gavin";
+import { setNoStore } from "@tom/utils/cache";
 import { logContextFromRequest } from "@tom/utils/worker";
-import { requireArenaTenant } from "../arena/shared";
 import { allowLocalOriginsForAdapter, tenantFromValue } from "../origins";
 import { runAdapter } from "../runtime";
 import { requireTrustedWriteOrigin } from "../write-origin-gate";
@@ -15,7 +15,6 @@ const GavinMoodUpdateBodySchema = Schema.toStandardSchemaV1(GavinMoodUpdateSchem
 export const putFrameGavinRoute = new Elysia().put(
   "/frame/gavin",
   async ({ request, body, set }) => {
-    requireArenaTenant(request);
     const state = await runAdapter(
       Effect.gen(function* () {
         const env = yield* readFrameEnv(request);
@@ -32,7 +31,7 @@ export const putFrameGavinRoute = new Elysia().put(
       (error) => error,
       logContextFromRequest(request, "tom-adapter"),
     );
-    set.headers["Cache-Control"] = "no-store";
+    setNoStore(set);
     return state;
   },
   {

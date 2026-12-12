@@ -4,10 +4,9 @@ import { notFound, user } from "./data";
 
 export const getUserRoute = new Elysia().get(
   "/v3/users/:id",
-  ({ params, set }) => {
+  ({ params }) => {
     if (String(params.id) !== String(user.id) && String(params.id) !== user.slug) {
-      set.status = 404;
-      return notFound;
+      return notFound();
     }
     return user;
   },

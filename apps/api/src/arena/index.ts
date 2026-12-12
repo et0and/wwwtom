@@ -1,4 +1,7 @@
 import { Elysia } from "elysia";
+import { requireArenaTenant } from "@tom/utils/tenant";
+import { HttpStatus } from "@tom/constants/http";
+import { HttpError } from "@tom/types/errors";
 import { requireInternalTokenBeforeHandle } from "../internal";
 import { contentFeedRoute } from "./get-content-arena-feed";
 import { contentPostRoute } from "./get-content-arena-post";
@@ -19,7 +22,6 @@ import { getUserFollowersRoute } from "./list-arena-user-followers";
 import { getUserFollowingRoute } from "./list-arena-user-following";
 import { listChannelsRoute } from "./list-arena-channels";
 import { searchRoute } from "./search-arena";
-import { requireArenaTenant } from "./shared";
 
 /**
  * Internal are.na reads. The adapter is the only caller: every route is
@@ -54,7 +56,12 @@ export const arenaRoutes = new Elysia({ name: "arena" })
 export const internalArenaRoutes = new Elysia({ name: "internal-arena" }).guard(
   { beforeHandle: requireInternalTokenBeforeHandle },
   (app) =>
-    app.guard({ beforeHandle: ({ request }) => requireArenaTenant(request) }, (tom) =>
-      tom.use(arenaRoutes),
+    app.guard(
+      {
+        transform: requireArenaTenant(
+          () => new HttpError({ status: HttpStatus.NotFound, message: "Not found" }),
+        ),
+      },
+      (tom) => tom.use(arenaRoutes),
     ),
 );

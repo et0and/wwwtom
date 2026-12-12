@@ -31,7 +31,12 @@ export const preview = workflow("preview", {
       branches: ["dev"],
     },
   },
-  permissions: { contents: "read", issues: "write", "pull-requests": "write" },
+  permissions: {
+    contents: "read",
+    issues: "write",
+    "pull-requests": "write",
+    "id-token": "write",
+  },
   concurrency: { group: previewConcurrencyGroup, "cancel-in-progress": true },
   env: nodeHeapEnv(),
   jobs: {

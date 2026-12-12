@@ -160,6 +160,11 @@ jobs:
         run: pnpm turbo run test
         env:
           ARENA_TOKEN: \${{ secrets.ARENA_TOKEN }}
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version: 1.4.5
+      - name: Run route-contract model tests
+        run: pnpm test:tear
   firmware:
     name: Firmware
     runs-on: ubuntu-latest
@@ -223,6 +228,7 @@ on:
           - dev
 permissions:
   contents: read
+  id-token: write
 concurrency:
   group: deploy-\${{ github.event_name == 'push' && 'staging' || inputs.stage }}
   cancel-in-progress: true
@@ -237,7 +243,14 @@ jobs:
       ALCHEMY_STAGE: \${{ github.event_name == 'push' && 'staging' || inputs.stage }}
       CLOUDFLARE_ACCOUNT_ID: \${{ secrets.CLOUDFLARE_DEFAULT_ACCOUNT_ID }}
       CLOUDFLARE_API_TOKEN: \${{ secrets.CLOUDFLARE_API_TOKEN }}
-      TOM_SECRETS: \${{ secrets.TOM_SECRETS }}
+      INFISICAL_CLIENT_ID: \${{ secrets.INFISICAL_CLIENT_ID }}
+      INFISICAL_CLIENT_SECRET: \${{ secrets.INFISICAL_CLIENT_SECRET }}
+      INFISICAL_PROJECT_ID: \${{ secrets.INFISICAL_PROJECT_ID }}
+      INFISICAL_SECRET_PATH: \${{ secrets.INFISICAL_SECRET_PATH }}
+      INFISICAL_ENVIRONMENT: \${{ secrets.INFISICAL_ENVIRONMENT }}
+      INFISICAL_IDENTITY_ID: \${{ secrets.INFISICAL_IDENTITY_ID }}
+      INFISICAL_OIDC_AUDIENCE: \${{ secrets.INFISICAL_OIDC_AUDIENCE }}
+      INFISICAL_SITE_URL: \${{ secrets.INFISICAL_SITE_URL }}
       AXIOM_TOKEN: \${{ secrets.AXIOM_TOKEN }}
       ALCHEMY_ENV_FILE: /dev/null
     steps:
@@ -292,10 +305,29 @@ jobs:
       - uses: ./.github/actions/setup
         with:
           install-playwright: "true"
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version: 1.4.5
       - name: Run e2e suite
         run: pnpm --filter @tom/e2e test:e2e
         env:
           CI: "true"
+          SIMULATOR_URL: http://127.0.0.1:8789
+      - name: Run adapter-simulator stack model
+        run: |-
+          set -euo pipefail
+          pnpm --filter @tom/simulator start &
+          SIMULATOR_PID=$!
+          SIMULATOR_URL=http://127.0.0.1:8789 pnpm --filter @tom/e2e exec tsx server/adapter.ts &
+          ADAPTER_PID=$!
+          trap 'kill "$SIMULATOR_PID" "$ADAPTER_PID" 2>/dev/null || true' EXIT
+          for i in $(seq 1 30); do
+            if curl -sf -H 'x-use-simulator: 1' 'http://127.0.0.1:8788/content/posts?page=1&pageSize=1' >/dev/null; then break; fi
+            sleep 1
+          done
+          curl -sf -H 'x-use-simulator: 1' 'http://127.0.0.1:8788/content/posts?page=1&pageSize=1' >/dev/null || { echo 'stack not ready: adapter or simulator did not answer' >&2; exit 1; }
+          pnpm test:tear:stack
+        env:
           SIMULATOR_URL: http://127.0.0.1:8789
       - name: Upload Playwright report
         if: failure()
@@ -541,6 +573,7 @@ permissions:
   contents: read
   issues: write
   pull-requests: write
+  id-token: write
 concurrency:
   group: preview-\${{ github.event.pull_request.number }}
   cancel-in-progress: true
@@ -556,7 +589,14 @@ jobs:
       PULL_REQUEST: \${{ github.event.pull_request.number }}
       CLOUDFLARE_ACCOUNT_ID: \${{ secrets.CLOUDFLARE_DEFAULT_ACCOUNT_ID }}
       CLOUDFLARE_API_TOKEN: \${{ secrets.CLOUDFLARE_API_TOKEN }}
-      TOM_SECRETS: \${{ secrets.TOM_SECRETS }}
+      INFISICAL_CLIENT_ID: \${{ secrets.INFISICAL_CLIENT_ID }}
+      INFISICAL_CLIENT_SECRET: \${{ secrets.INFISICAL_CLIENT_SECRET }}
+      INFISICAL_PROJECT_ID: \${{ secrets.INFISICAL_PROJECT_ID }}
+      INFISICAL_SECRET_PATH: \${{ secrets.INFISICAL_SECRET_PATH }}
+      INFISICAL_ENVIRONMENT: \${{ secrets.INFISICAL_ENVIRONMENT }}
+      INFISICAL_IDENTITY_ID: \${{ secrets.INFISICAL_IDENTITY_ID }}
+      INFISICAL_OIDC_AUDIENCE: \${{ secrets.INFISICAL_OIDC_AUDIENCE }}
+      INFISICAL_SITE_URL: \${{ secrets.INFISICAL_SITE_URL }}
       AXIOM_TOKEN: \${{ secrets.AXIOM_TOKEN }}
       ALCHEMY_ENV_FILE: /dev/null
       GITHUB_TOKEN: \${{ github.token }}
@@ -592,7 +632,14 @@ jobs:
       PULL_REQUEST: \${{ github.event.pull_request.number }}
       CLOUDFLARE_ACCOUNT_ID: \${{ secrets.CLOUDFLARE_DEFAULT_ACCOUNT_ID }}
       CLOUDFLARE_API_TOKEN: \${{ secrets.CLOUDFLARE_API_TOKEN }}
-      TOM_SECRETS: \${{ secrets.TOM_SECRETS }}
+      INFISICAL_CLIENT_ID: \${{ secrets.INFISICAL_CLIENT_ID }}
+      INFISICAL_CLIENT_SECRET: \${{ secrets.INFISICAL_CLIENT_SECRET }}
+      INFISICAL_PROJECT_ID: \${{ secrets.INFISICAL_PROJECT_ID }}
+      INFISICAL_SECRET_PATH: \${{ secrets.INFISICAL_SECRET_PATH }}
+      INFISICAL_ENVIRONMENT: \${{ secrets.INFISICAL_ENVIRONMENT }}
+      INFISICAL_IDENTITY_ID: \${{ secrets.INFISICAL_IDENTITY_ID }}
+      INFISICAL_OIDC_AUDIENCE: \${{ secrets.INFISICAL_OIDC_AUDIENCE }}
+      INFISICAL_SITE_URL: \${{ secrets.INFISICAL_SITE_URL }}
       AXIOM_TOKEN: \${{ secrets.AXIOM_TOKEN }}
       ALCHEMY_ENV_FILE: /dev/null
       GITHUB_TOKEN: \${{ github.token }}
@@ -698,6 +745,7 @@ on:
 permissions:
   contents: read
   pull-requests: read
+  id-token: write
 concurrency:
   group: preview-sweep
   cancel-in-progress: false
@@ -710,7 +758,14 @@ jobs:
     env:
       CLOUDFLARE_ACCOUNT_ID: \${{ secrets.CLOUDFLARE_DEFAULT_ACCOUNT_ID }}
       CLOUDFLARE_API_TOKEN: \${{ secrets.CLOUDFLARE_API_TOKEN }}
-      TOM_SECRETS: \${{ secrets.TOM_SECRETS }}
+      INFISICAL_CLIENT_ID: \${{ secrets.INFISICAL_CLIENT_ID }}
+      INFISICAL_CLIENT_SECRET: \${{ secrets.INFISICAL_CLIENT_SECRET }}
+      INFISICAL_PROJECT_ID: \${{ secrets.INFISICAL_PROJECT_ID }}
+      INFISICAL_SECRET_PATH: \${{ secrets.INFISICAL_SECRET_PATH }}
+      INFISICAL_ENVIRONMENT: \${{ secrets.INFISICAL_ENVIRONMENT }}
+      INFISICAL_IDENTITY_ID: \${{ secrets.INFISICAL_IDENTITY_ID }}
+      INFISICAL_OIDC_AUDIENCE: \${{ secrets.INFISICAL_OIDC_AUDIENCE }}
+      INFISICAL_SITE_URL: \${{ secrets.INFISICAL_SITE_URL }}
       AXIOM_TOKEN: \${{ secrets.AXIOM_TOKEN }}
       ALCHEMY_ENV_FILE: /dev/null
       GITHUB_TOKEN: \${{ github.token }}
