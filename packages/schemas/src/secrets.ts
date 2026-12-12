@@ -6,6 +6,24 @@ import { Option, Schema, SchemaGetter } from "effect";
  */
 export const TomSecretsSchema = Schema.fromJsonString(Schema.Record(Schema.String, Schema.String));
 
+/**
+ * One secret as returned by Infisical's list-secrets endpoint. Extra fields
+ * (ids, versions, metadata) are ignored; only the key and value cross the
+ * boundary.
+ */
+export const InfisicalSecretSchema = Schema.Struct({
+  secretKey: Schema.String,
+  secretValue: Schema.String,
+});
+
+/** Response body of `GET /api/v4/secrets`; malformed shapes fail decode. */
+export const InfisicalSecretsResponseSchema = Schema.Struct({
+  secrets: Schema.Array(InfisicalSecretSchema),
+});
+
+export type InfisicalSecret = typeof InfisicalSecretSchema.Type;
+export type InfisicalSecretsResponse = typeof InfisicalSecretsResponseSchema.Type;
+
 const isMeaningfulSecret = Schema.makeFilter((value: string) => {
   if (value.length === 0) return "must not be empty";
   const lower = value.toLowerCase();

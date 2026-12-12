@@ -60,6 +60,8 @@ describe("renderDefinition", () => {
       "Run typecheck",
       "Run lint",
       "Run unit tests",
+      undefined,
+      "Run route-contract model tests",
     ]);
   });
 

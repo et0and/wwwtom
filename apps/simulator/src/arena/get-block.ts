@@ -4,12 +4,11 @@ import { imageBlock, notFound, textBlock } from "./data";
 
 export const getBlockRoute = new Elysia().get(
   "/v3/blocks/:id",
-  ({ params, set }) => {
+  ({ params }) => {
     const block =
       params.id === textBlock.id ? textBlock : params.id === imageBlock.id ? imageBlock : null;
     if (!block) {
-      set.status = 404;
-      return notFound;
+      return notFound();
     }
     return block;
   },

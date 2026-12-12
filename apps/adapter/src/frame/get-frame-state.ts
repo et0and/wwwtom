@@ -1,7 +1,7 @@
 import { Elysia } from "elysia";
 import { Effect } from "effect";
+import { setNoStore } from "@tom/utils/cache";
 import { logContextFromRequest } from "@tom/utils/worker";
-import { requireArenaTenant } from "../arena/shared";
 import { runAdapter } from "../runtime";
 import { readFrameEnv, requireAdminSession, requireDeviceToken } from "./shared";
 import { readFrameState } from "./state";
@@ -9,7 +9,6 @@ import { readFrameState } from "./state";
 export const getFrameStateRoute = new Elysia().get(
   "/frame/state",
   async ({ request, set }) => {
-    requireArenaTenant(request);
     const state = await runAdapter(
       Effect.gen(function* () {
         const env = yield* readFrameEnv(request);
@@ -24,7 +23,7 @@ export const getFrameStateRoute = new Elysia().get(
       (error) => error,
       logContextFromRequest(request, "tom-adapter"),
     );
-    set.headers["Cache-Control"] = "no-store";
+    setNoStore(set);
     return state;
   },
   {

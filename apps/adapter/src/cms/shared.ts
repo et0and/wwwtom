@@ -8,10 +8,10 @@ import type { LogContext } from "@tom/utils/logging";
 import { callApi } from "../callApi";
 import { AdapterError, runAdapter } from "../runtime";
 import { allowLocalOriginsForAdapter, tenantFromValue } from "../origins";
-import { forwardHeaders, toProxiedResponse } from "../auth/forward";
 import { requireTrustedWriteOrigin, type WriteOriginGateOptions } from "../write-origin-gate";
 import { simulatorEnv } from "../simulator";
-import { setPublicContentCache } from "../content-cache";
+import { setPublicContentCache } from "@tom/utils/cache";
+import { proxyUpstream } from "../upstream";
 
 type TreatyCall<T> = Promise<{
   readonly data: T | null;
@@ -84,7 +84,9 @@ export const proxyCachedCms = async <T>(
 ): Promise<T> => {
   const { api, context } = await cmsApi(request);
   const data = await proxyCms(call(api), resource, context);
+
   setPublicContentCache(request, set);
+
   return data;
 };
 
@@ -115,40 +117,17 @@ const proxyWrite = (
   adapterOrigin: string,
   token: string | undefined,
   context: LogContext,
-) => {
-  const url = new URL(request.url);
-  const path = url.pathname.replace(/^\/content/, "");
-  return runAdapter(
-    Effect.gen(function* () {
-      yield* requireTrustedWriteOrigin(request, writeOriginOptions(request, adapterOrigin));
-      const body = yield* Effect.tryPromise({
-        try: () => request.arrayBuffer(),
-        catch: () =>
-          new AdapterError({
-            status: HttpStatus.BadRequest,
-            message: "Unreadable CMS request",
-          }),
-      });
-      const upstream = yield* Effect.tryPromise({
-        try: () =>
-          fetch(`${apiUrl}${path}${url.search}`, {
-            method: request.method,
-            headers: forwardHeaders(request.headers, token),
-            body,
-            redirect: "manual",
-          }),
-        catch: () =>
-          new AdapterError({
-            status: HttpStatus.BadGateway,
-            message: "CMS write unavailable",
-          }),
-      });
-      return toProxiedResponse(upstream);
-    }),
-    (error) => error,
+) =>
+  proxyUpstream({
+    request,
+    apiUrl,
+    path: new URL(request.url).pathname.replace(/^\/content/, ""),
+    token,
+    bodyMode: "buffer",
+    unavailableMessage: "CMS write unavailable",
     context,
-  );
-};
+    gate: requireTrustedWriteOrigin(request, writeOriginOptions(request, adapterOrigin)),
+  });
 
 /**
  * Session-gated GET proxy for author-only reads (revision history). Same
@@ -161,30 +140,17 @@ const proxyAuthoredGet = (
   adapterOrigin: string,
   token: string | undefined,
   context: LogContext,
-) => {
-  const url = new URL(request.url);
-  const path = url.pathname.replace(/^\/content/, "");
-  return runAdapter(
-    Effect.gen(function* () {
-      yield* requireTrustedWriteOrigin(request, writeOriginOptions(request, adapterOrigin));
-      const upstream = yield* Effect.tryPromise({
-        try: () =>
-          fetch(`${apiUrl}${path}${url.search}`, {
-            headers: forwardHeaders(request.headers, token),
-            redirect: "manual",
-          }),
-        catch: () =>
-          new AdapterError({
-            status: HttpStatus.BadGateway,
-            message: "CMS read unavailable",
-          }),
-      });
-      return toProxiedResponse(upstream);
-    }),
-    (error) => error,
+) =>
+  proxyUpstream({
+    request,
+    apiUrl,
+    path: new URL(request.url).pathname.replace(/^\/content/, ""),
+    token,
+    bodyMode: "none",
+    unavailableMessage: "CMS read unavailable",
     context,
-  );
-};
+    gate: requireTrustedWriteOrigin(request, writeOriginOptions(request, adapterOrigin)),
+  });
 
 /** Public byte proxy for media files (`<img>` tags carry no auth). */
 export const proxyFile = (
@@ -192,29 +158,16 @@ export const proxyFile = (
   apiUrl: string,
   token: string | undefined,
   context: LogContext,
-) => {
-  const url = new URL(request.url);
-  const path = url.pathname.replace(/^\/content/, "");
-  return runAdapter(
-    Effect.gen(function* () {
-      const upstream = yield* Effect.tryPromise({
-        try: () =>
-          fetch(`${apiUrl}${path}${url.search}`, {
-            headers: forwardHeaders(request.headers, token),
-            redirect: "manual",
-          }),
-        catch: () =>
-          new AdapterError({
-            status: HttpStatus.BadGateway,
-            message: "CMS media unavailable",
-          }),
-      });
-      return toProxiedResponse(upstream);
-    }),
-    (error) => error,
+) =>
+  proxyUpstream({
+    request,
+    apiUrl,
+    path: new URL(request.url).pathname.replace(/^\/content/, ""),
+    token,
+    bodyMode: "none",
+    unavailableMessage: "CMS media unavailable",
     context,
-  );
-};
+  });
 
 export const writeRoute = async ({ request }: { request: Request }) => {
   const { apiUrl, adapterOrigin, token, context } = await cmsApi(request);

@@ -31,7 +31,7 @@ export const deploy = workflow("deploy", {
     },
     push: { branches: ["dev"] },
   },
-  permissions: { contents: "read" },
+  permissions: { contents: "read", "id-token": "write" },
   concurrency: { group: stageConcurrencyGroup, "cancel-in-progress": true },
   env: nodeHeapEnv(),
   jobs: {

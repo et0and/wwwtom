@@ -1,7 +1,6 @@
-import { treaty } from "@elysiajs/eden";
+import type { AdapterApp } from "@tom/adapter";
 import { getRequestEvent, isServer } from "@solidjs/web";
 import { Effect } from "effect";
-import type { AdapterApp } from "@tom/adapter";
 import { LOCAL_SERVICE_URLS } from "@tom/constants/service-urls";
 import { HttpStatus } from "@tom/constants/http";
 import { HttpError } from "@tom/types/errors";
@@ -9,6 +8,7 @@ import { adapterRequest as sharedAdapterRequest } from "@tom/utils/http";
 import type { EdenResult } from "@tom/utils/http";
 import { withLogging } from "@tom/utils/logging";
 import type { LogContext } from "@tom/utils/logging";
+import { makeTreatyClient } from "@tom/utils/treaty";
 
 const DEV_ADAPTER_URL = LOCAL_SERVICE_URLS.sophieAdapter;
 const PROD_ADAPTER_URL = "https://adapter.sophie.st";
@@ -31,8 +31,9 @@ export const getAdapterBaseUrl = (): string => {
  *
  * `parseDate: false`: Eden revives any ISO timestamp into a `Date`, which the
  * wire schemas declare as a string and `@tom/utils/date` then renders empty.
+ * `makeTreatyClient` applies it for every client.
  */
-export const callSophie = () => treaty<AdapterApp>(getAdapterBaseUrl(), { parseDate: false });
+export const callSophie = () => makeTreatyClient<AdapterApp>(getAdapterBaseUrl());
 
 const SOPHIE_REQUEST_MESSAGES = {
   failed: "Sophie request failed",

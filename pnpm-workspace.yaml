@@ -4,6 +4,8 @@ packages:
   - "packages/*"
   - "packages/ui/src/storybook"
   - "infra"
+overrides:
+  "@anomaly/tear>effect": 4.1.2
 onlyBuiltDependencies:
   - "@parcel/watcher"
   - "core-js-pure"

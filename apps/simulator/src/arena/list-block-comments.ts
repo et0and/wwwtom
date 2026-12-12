@@ -6,7 +6,7 @@ export const blockCommentsRoute = new Elysia().get(
   "/v3/blocks/:id/comments",
   ({ params, query }) => {
     if (params.id !== textBlock.id) {
-      return notFound;
+      return notFound();
     }
     const per = query.per ?? 20;
     const data = [comment];

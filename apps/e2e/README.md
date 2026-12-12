@@ -54,7 +54,7 @@ simulator (:8789) — Elysia, fixture stores only
   simulator mirrors `DatabaseService.getGuestbookEntries`'s
   `{ results, page, page_size, total_count }` shape).
 - The web app forwards the header on server-side adapter calls
-  (`apps/web/src/libs/adapter.ts` `callAdapter()` reads the incoming request's
+  (`apps/web/src/data/adapter.ts` `callAdapter()` reads the incoming request's
   header in SSR); browser-side calls already carry it from the Playwright
   context. Adapter CORS allows the header for the browser calls.
 

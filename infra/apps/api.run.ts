@@ -15,6 +15,7 @@ import {
   tomSecrets,
   workerObservability,
 } from "../shared.run.ts";
+import { resolveTomSecrets } from "../secrets/tom-secrets.ts";
 import { tomQueue, tomQueueDlq } from "../queues/tom.queue.ts";
 import { cmsD1 } from "../cms/cms.storage.ts";
 import { sophieD1, sophieMediaBucket } from "../cms/sophie.storage.ts";
@@ -32,6 +33,7 @@ const stageWebUrl = (
 export const api = Effect.gen(function* () {
   const stage = yield* Stage;
   const isAlchemyDev = yield* ALCHEMY_DEV;
+  const source = yield* resolveTomSecrets;
   const {
     tomDevSecrets,
     sophieDevSecrets,
@@ -39,7 +41,8 @@ export const api = Effect.gen(function* () {
     sophieAdminEmails,
     sophieGoogleClientId,
     sophieGoogleClientSecret,
-  } = yield* resolveDeploySecrets(isAlchemyDev);
+  } = yield* resolveDeploySecrets(isAlchemyDev, source.secrets);
+  const sharedSecrets = isAlchemyDev ? undefined : yield* tomSecrets(source.json);
 
   // The Axiom ingest token is minted by the shared stack (production only);
   // reference it there instead of re-registering, which would fight over
@@ -89,7 +92,7 @@ export const api = Effect.gen(function* () {
       // GitHub-only OAuth for this worker (runtime-enforced allowlist).
       CMS_AUTH_PROVIDERS: "github",
       ...tomDevSecrets,
-      ...(isAlchemyDev ? undefined : { TOM_SECRETS: tomSecrets }),
+      ...(sharedSecrets && { TOM_SECRETS: sharedSecrets }),
       ...(axiomToken && { AXIOM_TOKEN: axiomToken }),
       // Admin allowlist as explicit stage config (deploy-time env or
       // bundle, never code): it wins over the opaque shared bundle value.
@@ -147,7 +150,7 @@ export const api = Effect.gen(function* () {
       // Google-only OAuth for this worker (runtime-enforced allowlist).
       CMS_AUTH_PROVIDERS: "google",
       ...sophieDevSecrets,
-      ...(isAlchemyDev ? undefined : { TOM_SECRETS: tomSecrets }),
+      ...(sharedSecrets && { TOM_SECRETS: sharedSecrets }),
       ...(axiomToken && { AXIOM_TOKEN: axiomToken }),
       CMS_D1: sophieDb,
       CMS_MEDIA: sophieMedia,
