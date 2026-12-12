@@ -3,6 +3,7 @@ import { Effect, Schema } from "effect";
 import { WeatherReadingSchema, type Weather } from "@tom/schemas/weather";
 import { HttpStatus } from "@tom/constants/http";
 import { HttpError } from "@tom/types/errors";
+import { setPublicCache } from "@tom/utils/cache";
 import { logContextFromRequest } from "@tom/utils/worker";
 import { AdapterError, runAdapter } from "../runtime";
 
@@ -252,8 +253,7 @@ export const getWeatherRoute = new Elysia().get(
       (error) => new AdapterError({ status: error.status, message: error.message }),
       logContextFromRequest(request, "tom-adapter"),
     );
-    set.headers["Cache-Control"] = WEATHER_CACHE_CONTROL;
-    set.headers["CDN-Cache-Control"] = WEATHER_CACHE_CONTROL;
+    setPublicCache(set, WEATHER_CACHE_CONTROL);
     return weather;
   },
   {

@@ -3,6 +3,7 @@ import { HttpStatus } from "@tom/constants/http";
 import { HttpError } from "@tom/types/errors";
 import { TomSecretsSchema } from "@tom/schemas/secrets";
 import type { CloudflareEnv } from "@tom/utils/config";
+import { readSecretBundle } from "@tom/utils/config";
 import { getRequestEnv } from "@tom/utils/worker";
 
 const GOOGLE_TOKEN_ENDPOINT = "https://oauth2.googleapis.com/token";
@@ -66,7 +67,7 @@ const readBundledClients = Effect.fn("OAuth.readBundledClients")(function* (env:
   const binding = env.TOM_SECRETS;
   if (binding === undefined) return undefined;
   const raw = yield* Effect.tryPromise({
-    try: () => binding.get(),
+    try: () => readSecretBundle(binding),
     catch: (cause) =>
       new HttpError({
         message: "Google OAuth broker configuration is unavailable",

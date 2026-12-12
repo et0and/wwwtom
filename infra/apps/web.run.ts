@@ -12,6 +12,7 @@ import {
   stageWebHost,
   workerObservability,
 } from "../shared.run.ts";
+import { resolveTomSecrets } from "../secrets/tom-secrets.ts";
 
 const rootDir = `${import.meta.dirname}/../../apps/web`;
 
@@ -20,6 +21,7 @@ export const web = Effect.gen(function* () {
   const isAlchemyDev = yield* ALCHEMY_DEV;
   const adapterHost = stageHost(stage, "adapter");
   const appVersion = yield* releaseVersion();
+  const source = yield* resolveTomSecrets;
 
   // The Axiom ingest token is minted by the shared stack (production only);
   // reference it there instead of re-registering, which would fight over
@@ -47,7 +49,7 @@ export const web = Effect.gen(function* () {
       // without this the web bundle is a noop and the footer keeps the old
       // version stamp. Also inlined into the client bundle (VITE_ prefix).
       VITE_APP_VERSION: appVersion,
-      TOM_SECRETS: yield* secretBundleForStage(stage),
+      TOM_SECRETS: yield* secretBundleForStage(stage, source),
       ...(axiomToken && { AXIOM_TOKEN: axiomToken }),
       ADAPTER_URL: isAlchemyDev ? "http://localhost:8788" : `https://${adapterHost}`,
       // Inlined into the client bundle at build time (Alchemy VITE_ prefix).

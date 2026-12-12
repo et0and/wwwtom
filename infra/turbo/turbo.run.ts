@@ -1,13 +1,13 @@
 import * as Cloudflare from "@alchemy.run/cloudflare";
 import { ALCHEMY_DEV } from "alchemy";
-import { Effect, Option, Schema } from "effect";
+import { Effect } from "effect";
 import { ConfigError } from "effect/Config";
 import { SourceError } from "effect/ConfigProvider";
 import { Stack } from "alchemy/Stack";
 import { Stage } from "alchemy/Stage";
 import { secretBundleForStage, stageHost, workerObservability } from "../shared.run.ts";
+import { resolveTomSecrets } from "../secrets/tom-secrets.ts";
 import { turboKv } from "../kv/turbo.kv.ts";
-import { TomSecretsSchema } from "@tom/schemas/secrets";
 
 /**
  * KV-backed Turborepo remote cache (`turbo.infra.tom.so`). The Turbo CLI
@@ -29,16 +29,11 @@ export const turbo = Effect.gen(function* () {
   const stage = yield* Stage;
   const isAlchemyDev = yield* ALCHEMY_DEV;
 
+  const source = yield* resolveTomSecrets;
   // Secrets Store bindings are not supported in local workerd mode, so under
-  // `alchemy dev` the TOM_SECRETS bundle is split into plain vars instead.
-  const devSecrets: Record<string, string> = {};
-  if (isAlchemyDev) {
-    const bundle = process.env.TOM_SECRETS;
-    if (bundle) {
-      const parsed = Schema.decodeUnknownOption(TomSecretsSchema)(bundle);
-      if (Option.isSome(parsed)) Object.assign(devSecrets, parsed.value);
-    }
-  }
+  // `alchemy dev` the Infisical bundle is split into plain vars instead.
+  const devSecrets = isAlchemyDev ? source.secrets : {};
+  const sharedSecrets = isAlchemyDev ? undefined : yield* secretBundleForStage(stage, source);
 
   return yield* Cloudflare.Worker("wwwtom-turbo", {
     main: `${import.meta.dirname}/src/index.ts`,
@@ -59,7 +54,7 @@ export const turbo = Effect.gen(function* () {
       NODE_ENV: "production",
       ...devSecrets,
       TURBO_CACHE_KV: turboKv,
-      ...(isAlchemyDev ? undefined : { TOM_SECRETS: yield* secretBundleForStage(stage) }),
+      ...(sharedSecrets && { TOM_SECRETS: sharedSecrets }),
     },
   });
 });

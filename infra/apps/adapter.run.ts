@@ -1,6 +1,6 @@
 import * as Cloudflare from "@alchemy.run/cloudflare";
 import { ALCHEMY_DEV } from "alchemy";
-import { Effect, Option, Schema } from "effect";
+import { Effect } from "effect";
 import { ConfigError } from "effect/Config";
 import { SourceError } from "effect/ConfigProvider";
 import { Stack } from "alchemy/Stack";
@@ -15,10 +15,10 @@ import {
   sophieWebHost,
   workerObservability,
 } from "../shared.run.ts";
+import { resolveTomSecrets } from "../secrets/tom-secrets.ts";
 import { frameKv } from "../kv/frame.kv.ts";
 import { webHyperdrive } from "../hyperdrive/web.hyperdrive.ts";
 import { tomQueue } from "../queues/tom.queue.ts";
-import { TomSecretsSchema } from "@tom/schemas/secrets";
 
 const rootDir = `${import.meta.dirname}/../..`;
 
@@ -58,18 +58,6 @@ const stripKeys = (
 const devSecretOverride = (name: string, value: string | undefined): Record<string, string> =>
   value === undefined ? {} : { [name]: value };
 
-/** Deploy-time bundle copy; absent or malformed reads as empty. */
-const readDeployBundle = (name: string): Record<string, string> => {
-  const raw = process.env[name];
-  if (raw === undefined) return {};
-  const parsed = Schema.decodeUnknownOption(TomSecretsSchema)(raw);
-  return Option.isSome(parsed) ? parsed.value : {};
-};
-
-/** Preview stages read the throwaway bundle; every other stage the account bundle. */
-const secretBundleName = (stage: string): string =>
-  isPreviewStage(stage) ? "TOM_SECRETS_PREVIEW" : "TOM_SECRETS";
-
 /** Previews must not reach the production Postgres through Hyperdrive. */
 const bindsHyperdrive = (stage: string, isAlchemyDev: boolean): boolean =>
   !isAlchemyDev && !isPreviewStage(stage);
@@ -78,11 +66,12 @@ export const adapter = Effect.gen(function* () {
   const stage = yield* Stage;
   const isAlchemyDev = yield* ALCHEMY_DEV;
 
-  // Deploy-time copy of the TOM_SECRETS bundle (when present), for the
-  // dev split below. Secrets Store bindings are not supported in local
-  // workerd mode, so under `alchemy dev` the bundle is split into plain
-  // vars instead.
-  const deployBundle = readDeployBundle(secretBundleName(stage));
+  // The Infisical bundle, for the dev split below. Secrets Store bindings are
+  // not supported in local workerd mode, so under `alchemy dev` the bundle is
+  // split into plain vars instead.
+  const source = yield* resolveTomSecrets;
+  const deployBundle = source.secrets;
+  const sharedSecrets = isAlchemyDev ? undefined : yield* secretBundleForStage(stage, source);
 
   // Per-tenant isolation for the dev split: neither adapter mints sessions,
   // runs OAuth flows, or calls OpenCode Go, so both drop those provider keys
@@ -148,7 +137,7 @@ export const adapter = Effect.gen(function* () {
       WORK_QUEUE: tomQueue.pipe(retain()),
       FRAME_KV: frameKv,
       ...(apiWorker && { API: apiWorker }),
-      ...(isAlchemyDev ? undefined : { TOM_SECRETS: yield* secretBundleForStage(stage) }),
+      ...(sharedSecrets && { TOM_SECRETS: sharedSecrets }),
       // The only worker that reads `databaseUrl`, so it is the only stack that
       // declares the connection — one per stage. Previews have no database.
       ...(hyperdrive && { HYPERDRIVE: hyperdrive }),
@@ -188,7 +177,7 @@ export const adapter = Effect.gen(function* () {
       TOM_STAGE: stage,
       TENANT: "sophie",
       ...sophieAdapterDevSecrets,
-      ...(isAlchemyDev ? undefined : { TOM_SECRETS: yield* secretBundleForStage(stage) }),
+      ...(sharedSecrets && { TOM_SECRETS: sharedSecrets }),
       ...(axiomToken && { AXIOM_TOKEN: axiomToken }),
       ...(isAlchemyDev
         ? {

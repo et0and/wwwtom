@@ -504,13 +504,15 @@ const authedJson = <B>(
     body: body === undefined ? undefined : JSON.stringify(body),
   });
 
+/** The common CMS write shape: JSON body, admin cookie, POST. */
+const authedPost = <B>(url: string, env: ReturnType<typeof testEnv>, body: B) =>
+  app.fetch(authedJson(url, env, "POST", body));
+
 describe("cms write routes", () => {
   describe("POST /posts", () => {
     it("creates a draft with rendered HTML and category links", async () => {
       const { store, env } = setup();
-      const response = await app.fetch(
-        authedJson("http://localhost/posts", env, "POST", postInput()),
-      );
+      const response = await authedPost("http://localhost/posts", env, postInput());
       expect(response.status).toBe(200);
       const post = (await response.json()) as {
         slug: string;
@@ -557,9 +559,7 @@ describe("cms write routes", () => {
     it("rejects a taken slug with 409", async () => {
       const { env } = setup();
       await app.fetch(authedJson("http://localhost/posts", env, "POST", postInput()));
-      const response = await app.fetch(
-        authedJson("http://localhost/posts", env, "POST", postInput()),
-      );
+      const response = await authedPost("http://localhost/posts", env, postInput());
       expect(response.status).toBe(HttpStatus.Conflict);
     });
 
@@ -572,9 +572,7 @@ describe("cms write routes", () => {
               : undefined,
         },
       });
-      const response = await app.fetch(
-        authedJson("http://localhost/posts", env, "POST", postInput()),
-      );
+      const response = await authedPost("http://localhost/posts", env, postInput());
       expect(response.status).toBe(HttpStatus.Conflict);
       expect(store.posts).toHaveLength(0);
       expect(store.revisions).toHaveLength(0);
@@ -587,9 +585,7 @@ describe("cms write routes", () => {
             sql.startsWith("INSERT INTO posts") ? "D1_ERROR: disk I/O error" : undefined,
         },
       });
-      const response = await app.fetch(
-        authedJson("http://localhost/posts", env, "POST", postInput()),
-      );
+      const response = await authedPost("http://localhost/posts", env, postInput());
       expect(response.status).toBe(HttpStatus.InternalServerError);
     });
 
@@ -1157,9 +1153,7 @@ describe("cms write routes", () => {
     it("rejects writes from sessions outside the admin allowlist", async () => {
       const { env } = setup();
       env.CMS_ADMIN_EMAILS = "someone-else@example.com";
-      const response = await app.fetch(
-        authedJson("http://localhost/posts", env, "POST", postInput()),
-      );
+      const response = await authedPost("http://localhost/posts", env, postInput());
       expect(response.status).toBe(HttpStatus.Forbidden);
     });
   });
@@ -1169,9 +1163,7 @@ describe("cms write routes", () => {
       const { store, env } = setup({
         db: { failOn: (sql) => sql.startsWith("INSERT INTO revisions") },
       });
-      const response = await app.fetch(
-        authedJson("http://localhost/posts", env, "POST", postInput()),
-      );
+      const response = await authedPost("http://localhost/posts", env, postInput());
 
       expect(response.status).toBe(HttpStatus.InternalServerError);
       expect(store.posts).toHaveLength(0);

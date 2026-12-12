@@ -82,4 +82,13 @@ describe("openapi docs", () => {
       200: { description: "Service is healthy" },
     });
   });
+
+  it("documents the CMS write body and response", async () => {
+    const response = await app.fetch(requestWithEnv("http://localhost/openapi.json", testEnv()));
+    const { paths } = await response.json();
+    expect(paths["/posts"].post.requestBody).toBeDefined();
+    expect(paths["/posts"].post.responses[200]).toBeDefined();
+    expect(paths["/posts/{slug}"].put.requestBody).toBeDefined();
+    expect(paths["/works"].post.requestBody).toBeDefined();
+  });
 });

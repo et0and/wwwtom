@@ -1,6 +1,6 @@
 import { Elysia } from "elysia";
 import { ARENA_POSTS_CHANNEL_SLUG } from "@tom/constants/arena";
-import { setPublicContentCache } from "./content-cache";
+import { setPublicContentCache } from "@tom/utils/cache";
 import { arenaSlugParamsSchema, getArenaContent } from "./shared";
 
 export const contentPostRoute = new Elysia().get(

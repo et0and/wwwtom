@@ -8,6 +8,7 @@ import {
 } from "@tom/schemas/arena";
 import arenaFixtures from "../../fixtures/arena.json" with { type: "json" };
 import arenaContent from "../../fixtures/arena-content.json" with { type: "json" };
+import { toProblemResponse } from "@tom/utils/worker";
 
 /**
  * Fixture data decodes through the SDK-backed arena schemas at boot: a
@@ -47,7 +48,7 @@ const contentChannels = [
   ...contentEntries.map((entry) => entry.channel),
 ];
 
-export const notFound = { error: "The resource you are looking for does not exist." };
+export const notFound = () => toProblemResponse(404, "Not found");
 
 export const paginationMeta = (total: number, per: number, page: number) => {
   const totalPages = per > 0 ? Math.ceil(total / per) : 0;

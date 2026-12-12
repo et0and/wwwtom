@@ -3,40 +3,15 @@ import { adopt } from "alchemy/AdoptPolicy";
 import * as Axiom from "@alchemy.run/axiom";
 import * as Cloudflare from "@alchemy.run/cloudflare";
 import { retain } from "alchemy/RemovalPolicy";
-import { Effect, Layer, Redacted, Schema } from "effect";
+import { Effect, Layer, Redacted } from "effect";
 import { ConfigError } from "effect/Config";
 import { SourceError } from "effect/ConfigProvider";
-import { InfrastructureConfigError } from "@tom/types/errors";
-import { TomSecretsSchema } from "@tom/schemas/secrets";
 import { Stack } from "alchemy/Stack";
 import { Stage } from "alchemy/Stage";
 import { tomQueue, tomQueueDlq } from "./queues/tom.queue.ts";
-
-export const readSecretBundle = (
-  name: string,
-): Effect.Effect<Record<string, string>, InfrastructureConfigError> =>
-  Effect.gen(function* () {
-    const value = process.env[name];
-    if (!value) {
-      return yield* new InfrastructureConfigError({
-        variable: name,
-        message: `${name} is required to seed Cloudflare Secrets Store`,
-      });
-    }
-
-    return yield* Effect.try({
-      try: () => Schema.decodeUnknownSync(TomSecretsSchema)(value),
-      catch: (cause) =>
-        new InfrastructureConfigError({
-          variable: name,
-          message: `${name} must be a JSON object of string values`,
-          cause,
-        }),
-    });
-  });
-
-export const requireJsonSecret = (name: string): Effect.Effect<string, InfrastructureConfigError> =>
-  Effect.map(readSecretBundle(name), () => process.env[name]!);
+import * as Infisical from "./secrets/infisical.ts";
+import type { SecretBundle } from "./secrets/infisical.ts";
+import { tomSecretBundle } from "./secrets/tom-secrets.ts";
 
 export const secretsStore = Cloudflare.SecretsStore.Store("wwwtom-secrets");
 
@@ -144,80 +119,62 @@ export const axiomResources = Effect.gen(function* () {
   return { traces, logs, ingestToken, axiomToken };
 }).pipe(adopt(true));
 
-export const tomSecrets = Effect.gen(function* () {
-  const store = yield* secretsStore;
+/**
+ * Seed the account-level TOM_SECRETS secret from the Infisical bundle.
+ *
+ * The Secrets Store is account-level (one per account) and shared by every
+ * stage, so this bundle is NOT stage-scoped. Retain it on teardown so a
+ * per-stage `alchemy destroy` (e.g. the PR-preview cleanup) never deletes the
+ * production TOM_SECRETS secret. The Store itself is already never deleted by
+ * its provider.
+ */
+export const tomSecrets = (source: SecretBundle | Redacted.Redacted<string>) =>
+  Effect.gen(function* () {
+    const store = yield* secretsStore;
 
-  // The Secrets Store is account-level (one per account) and shared by
-  // every stage, so this bundle is NOT stage-scoped. Retain it on teardown
-  // so a per-stage `alchemy destroy` (e.g. the PR-preview cleanup) never
-  // deletes the production TOM_SECRETS secret. The Store itself is already
-  // never deleted by its provider.
-  return yield* Cloudflare.SecretsStore.Secret("TOM_SECRETS", {
-    store,
-    value: Redacted.make(yield* requireJsonSecret("TOM_SECRETS")),
-    comment: "wwwtom secret bundle as a JSON object",
-  }).pipe(retain());
-}).pipe(
-  // Store secrets carry no ownership tags, so the provider's `read` brands
-  // every name match `Unowned`. Every stage writes the same account-level
-  // bundle, so taking over a secret an earlier stage created is correct and
-  // keeps a fresh preview stage from failing on the shared name.
-  adopt(true),
-);
+    return yield* Cloudflare.SecretsStore.Secret("TOM_SECRETS", {
+      store,
+      value: Redacted.isRedacted(source) ? source : source.json,
+      comment: "wwwtom secret bundle as a JSON object",
+    }).pipe(retain());
+  }).pipe(
+    // Store secrets carry no ownership tags, so the provider's `read` brands
+    // every name match `Unowned`. Every non-preview stage writes the same
+    // account-level bundle, so taking over a secret an earlier stage created
+    // is correct.
+    adopt(true),
+  );
 
 /** PR preview stages run branch code: they must never see production secrets. */
 export const isPreviewStage = (stage: string): boolean => stage.startsWith("pr-");
 
 /**
- * Preview-only bundle. It is seeded from `TOM_SECRETS_PREVIEW` (a separate
- * repository/environment secret) and must contain throwaway values: its own
- * session and internal tokens, a preview allowlist, and preview OAuth apps.
- * It must never copy a production database URL, admin token, or control PAT.
- *
- * Only production creates it. Preview stages reference it read-only, so a
- * branch cannot overwrite it even if the deploy token keeps Secrets Store
- * access.
- */
-export const previewSecrets = Effect.gen(function* () {
-  const store = yield* secretsStore;
-  return yield* Cloudflare.SecretsStore.Secret("TOM_SECRETS_PREVIEW", {
-    store,
-    value: Redacted.make(yield* requireJsonSecret("TOM_SECRETS_PREVIEW")),
-    comment: "Preview-only secret bundle; must not contain production credentials",
-  }).pipe(retain());
-}).pipe(adopt(true));
-
-/**
  * The bundle a stage binds as `TOM_SECRETS`. Production, dev and staging own
- * the account bundle; previews only reference the preview bundle, so their
- * deploys are read-only with respect to the Secrets Store.
+ * the account-level Secrets Store secret. PR previews read a throwaway
+ * Infisical environment and bind the resolved bundle as a plain worker secret,
+ * so `CLOUDFLARE_PREVIEW_API_TOKEN` needs no Secrets Store permission and a
+ * branch cannot write (or read) the account bundle.
  */
-export const secretBundleForStage = (stage: string) =>
-  isPreviewStage(stage)
-    ? Cloudflare.SecretsStore.Secret.ref("TOM_SECRETS_PREVIEW", { stack: "wwwtom" })
-    : tomSecrets;
+export const secretBundleForStage = (
+  stage: string,
+  source: { readonly json: Redacted.Redacted<string> },
+) => (isPreviewStage(stage) ? Effect.succeed(source.json) : tomSecrets(source.json));
 
 export default Stack(
   "wwwtom",
   {
-    providers: Layer.provideMerge(Cloudflare.providers(), Axiom.providers()),
+    providers: Layer.provideMerge(
+      Layer.provideMerge(Cloudflare.providers(), Axiom.providers()),
+      Infisical.providers(),
+    ),
     state: Cloudflare.state(),
   },
   Effect.gen(function* () {
     const stage = yield* Stage;
-    const [store, secrets, queue, dlq] = yield* Effect.all([
-      secretsStore,
-      secretBundleForStage(stage),
-      tomQueue,
-      tomQueueDlq,
-    ]);
-
-    // Production seeds the preview bundle once. Preview stages only reference
-    // it, so an `alchemy destroy` or a branch deploy cannot change it.
-    const preview =
-      stage === "production" && process.env.TOM_SECRETS_PREVIEW !== undefined
-        ? yield* previewSecrets
-        : undefined;
+    const [store, queue, dlq] = yield* Effect.all([secretsStore, tomQueue, tomQueueDlq]);
+    // Previews never touch the account bundle: they read the preview Infisical
+    // environment and bind it as a worker secret in each app stack.
+    const secrets = isPreviewStage(stage) ? undefined : yield* tomSecrets(yield* tomSecretBundle);
 
     // The Axiom resources are org-level and can only have one owner, so only
     // production registers them; other stages would fight over ownership on
@@ -227,8 +184,7 @@ export default Stack(
 
     return {
       secretsStore: store.storeName,
-      tomSecrets: secrets.secretName,
-      ...(preview && { previewSecrets: preview.secretName }),
+      ...(secrets && { tomSecrets: secrets.secretName }),
       tomQueue: queue.queueName,
       tomQueueDlq: dlq.queueName,
       ...(axiom && {

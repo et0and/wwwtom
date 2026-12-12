@@ -31,7 +31,12 @@ export const preview = workflow("preview", {
       branches: ["dev"],
     },
   },
-  permissions: { contents: "read", issues: "write", "pull-requests": "write" },
+  permissions: {
+    contents: "read",
+    issues: "write",
+    "pull-requests": "write",
+    "id-token": "write",
+  },
   concurrency: { group: previewConcurrencyGroup, "cancel-in-progress": true },
   env: nodeHeapEnv(),
   jobs: {
@@ -68,6 +73,9 @@ export const preview = workflow("preview", {
       if: closedAction,
       name: "Destroy PR preview",
       "runs-on": "ubuntu-latest",
+      // The destroy still plans stacks, which read the preview Infisical
+      // environment; production credentials are not available here.
+      environment: "preview",
       env: previewEnv(prStage),
       steps: [
         // Teardown needs the infra code and secrets, not the PR head (which
