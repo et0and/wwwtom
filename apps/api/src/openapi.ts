@@ -1,13 +1,23 @@
 import { Schema } from "effect";
 import type { StandardSchemaV1 } from "@standard-schema/spec";
 
-type OpenApiSchema = StandardSchemaV1 & {
-  readonly "~standard": StandardSchemaV1["~standard"] & {
-    readonly jsonSchema: {
-      readonly input: () => unknown;
-      readonly output: () => unknown;
-    };
+type JsonSchemaGetters = {
+  readonly jsonSchema: {
+    readonly input: () => unknown;
+    readonly output: () => unknown;
   };
+};
+
+/**
+ * Standard Schema plus JSON Schema, plus the output type Elysia reads from
+ * `~standard.types`. Without the type Elysia infers every body as `unknown`,
+ * even though it validated the value against this schema.
+ */
+type OpenApiSchema<S extends Schema.ConstraintDecoder<unknown>> = StandardSchemaV1<
+  unknown,
+  S["Type"]
+> & {
+  readonly "~standard": StandardSchemaV1<unknown, S["Type"]>["~standard"] & JsonSchemaGetters;
 };
 
 /**
@@ -17,13 +27,19 @@ type OpenApiSchema = StandardSchemaV1 & {
  */
 export const toOpenApiSchema = <const S extends Schema.ConstraintDecoder<unknown>>(
   schema: S,
-): OpenApiSchema => {
+): OpenApiSchema<S> => {
   const jsonSchema = () => Schema.toJsonSchemaDocument(schema).schema;
   const standard = Schema.toStandardSchemaV1(schema);
   return {
     ...standard,
     "~standard": {
       ...standard["~standard"],
+      // Type-only: Elysia's `StandardSchemaV1Like` reads these to infer the
+      // handler input. The runtime values are never read.
+      types: {
+        input: undefined,
+        output: undefined as never,
+      },
       jsonSchema: { input: jsonSchema, output: jsonSchema },
     },
   };

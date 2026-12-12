@@ -1,4 +1,3 @@
-import { treaty } from "@elysiajs/eden";
 import type { AdapterApp } from "@tom/adapter";
 import { getRequestEvent, isServer } from "@solidjs/web";
 import { Effect } from "effect";
@@ -9,6 +8,7 @@ import { adapterRequest as sharedAdapterRequest } from "@tom/utils/http";
 import type { EdenResult } from "@tom/utils/http";
 import { withLogging } from "@tom/utils/logging";
 import type { LogContext } from "@tom/utils/logging";
+import { makeTreatyClient } from "@tom/utils/treaty";
 
 const DEV_ADAPTER_URL = LOCAL_SERVICE_URLS.adapter;
 const PROD_ADAPTER_URL = "https://adapter.tom.so";
@@ -42,6 +42,7 @@ export const getAdapterBaseUrl = (): string => {
  * timestamp in a JSON response into a `Date`. `ArenaEntrySummarySchema` and
  * the CMS schemas declare those fields as strings, and `@tom/utils/date`
  * renders a `Date` as an empty string, so a post card loses its date.
+ * `makeTreatyClient` applies it for every client.
  */
 export const callAdapter = () => {
   const headers: Record<string, string> = {};
@@ -53,7 +54,7 @@ export const callAdapter = () => {
     credentials: "include",
   };
   if (Object.keys(headers).length > 0) fetchOptions.headers = headers;
-  return treaty<AdapterApp>(getAdapterBaseUrl(), { fetch: fetchOptions, parseDate: false });
+  return makeTreatyClient<AdapterApp>(getAdapterBaseUrl(), { fetch: fetchOptions });
 };
 
 const ADAPTER_REQUEST_MESSAGES = {

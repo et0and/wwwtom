@@ -87,8 +87,8 @@ pnpm dev:adapter
 ```
 
 The adapter runs on `http://localhost:8788`; local secrets are split out of the
-`TOM_SECRETS` bundle because Secrets Store bindings are not supported in local
-mode.
+Infisical `TOM_SECRETS` bundle because Secrets Store bindings are not supported
+in local mode.
 
 ## Turbo remote cache
 
@@ -190,10 +190,56 @@ Alchemy uses the Cloudflare credentials configured by `alchemy login`, or
 `ALCHEMY_PASSWORD` to encrypt deployment state.
 
 `infra/.dev.vars` is the default local deployment environment file. The
-scripts preload it into `process.env`, which the stack uses to seed secrets.
-Set `ALCHEMY_ENV_FILE` to use another dotenv file in CI or locally.
-`TOM_SECRETS` is required for deploys. It must be a JSON object. The shared
-Cloudflare Secrets Store exposes it to both Workers as `TOM_SECRETS`.
+scripts preload it into `process.env`, which the stack uses to configure
+providers. Set `ALCHEMY_ENV_FILE` to use another dotenv file in CI or locally.
+
+### Secrets (Infisical → TOM_SECRETS)
+
+The deploy-time `TOM_SECRETS` bundle is read from Infisical by the repo-local
+`Infisical.SecretBundle` provider (`infra/secrets/infisical.ts`). The shared
+Cloudflare Secrets Store still exposes the resulting JSON to Workers as
+`TOM_SECRETS`, but no deploy reads `TOM_SECRETS` from the environment any more.
+
+Create the Infisical project and a machine identity with read access to it.
+Add the values below as **repository** secrets under Settings → Secrets and
+variables → Actions. The preview workflow declares no `environment`, and the
+deploy workflow's environment secrets inherit repository secrets, so one set
+covers every stage. `infra/.dev.vars` holds the same values locally.
+
+- `INFISICAL_PROJECT_ID` — the project that holds the bundle.
+- `INFISICAL_ENVIRONMENT` — the environment slug to read. It must hold the same
+  value in every GitHub environment: the bundle is account-level and shared
+  across stages, so a stage pointing elsewhere would overwrite production.
+- `INFISICAL_SITE_URL` (default `https://app.infisical.com`) — API origin for
+  self-hosted Infisical.
+- `INFISICAL_SECRET_PATH` (default `/`) — folder inside the environment.
+
+**CI auth (GitHub OIDC).** Preferred in Actions, because no Infisical
+credential is stored in GitHub. Add an **OIDC Auth** method to the machine
+identity with discovery URL and issuer
+`https://token.actions.githubusercontent.com`, subject
+`repo:et0and/wwwtom:*`, and audience `https://github.com/et0and`. Then set:
+
+- `INFISICAL_IDENTITY_ID` — the machine identity ID. It is not a secret.
+- `INFISICAL_OIDC_AUDIENCE` — the same audience configured above.
+
+The workflows already request the token with `permissions: id-token: write`.
+When `INFISICAL_IDENTITY_ID` and the `ACTIONS_ID_TOKEN_REQUEST_*` variables
+exist, the provider logs in with OIDC and ignores any client pair.
+
+**Local auth (Universal Auth).** A developer machine has no GitHub OIDC token,
+so `infra/.dev.vars` keeps Universal Auth:
+
+- `INFISICAL_CLIENT_ID` / `INFISICAL_CLIENT_SECRET` — Universal Auth client
+  credentials. They are held redacted and never appear in resource props or
+  state.
+
+Keep the Universal Auth method on the identity for local deploys. After OIDC
+works in CI, delete the client ID and secret from the repository secrets, not
+from the identity. To roll back an OIDC cutover, unset
+`INFISICAL_IDENTITY_ID` and the provider falls back to Universal Auth.
+
+The bundle is the same flat JSON object it has always been:
 
 ```json
 {
@@ -219,6 +265,34 @@ Cloudflare Secrets Store exposes it to both Workers as `TOM_SECRETS`.
   "TURBO_CACHE_SIGNATURE_KEY": "..."
 }
 ```
+
+One-time migration from the old environment-seeded secret:
+
+1. Write every key of the old `TOM_SECRETS` JSON object into the Infisical
+   project, environment and path the five variables point at, for example
+   with `infisical secrets set --file /tmp/tom.env` (dotenv) or one
+   `infisical secrets set KEY=value` per key. `infisical export --format=dotenv`
+   prints the current Infisical folder for comparison.
+2. Run `pnpm deploy:shared`. The bundle now comes from Infisical; the shared
+   stack writes it to the Secrets Store as `TOM_SECRETS`.
+3. Verify a worker still reads its secrets, then delete the old `TOM_SECRETS`
+   GitHub secret.
+
+The provider fails closed: an empty folder, a duplicate secret key, a malformed
+response or a non-2xx Infisical response aborts the deploy before anything is
+written. It never deletes or updates Infisical secrets.
+
+A missing repository secret reaches the workflow as an empty string. Wait until
+the five values exist before you rerun a failed preview or deploy. The first
+symptom is `SchemaError(Expected string at ["INFISICAL_CLIENT_ID"])` while the
+shared stack resolves its services.
+
+Alchemy persists the bundle in state under a `Redacted` marker. `Redacted` hides
+it from logs, not from state: the Cloudflare state store encrypts state at rest
+with a key held in the account Secrets Store, so anyone who can read both the
+store and its key can recover the bundle. Infisical's native Cloudflare Workers
+sync (secrets delivered to the Worker at runtime) is the follow-up that removes
+the value from state.
 
 Per-tenant keys (`TOM_*`/`SOPHIE_*`) resolve under the shared names with
 shared-value fallback, so existing deploys keep working until the distinct

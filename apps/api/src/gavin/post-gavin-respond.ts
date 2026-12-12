@@ -5,6 +5,7 @@ import type { GavinReply } from "@tom/schemas/gavin";
 import { GavinReplySchema, GavinRequestSchema, OpenCodeResponsesSchema } from "@tom/schemas/gavin";
 import { TomSecretsSchema } from "@tom/schemas/secrets";
 import { HttpError } from "@tom/types/errors";
+import { setNoStore } from "@tom/utils/cache";
 import { tenantFromValue } from "@tom/utils/config";
 import { getRequestEnv, logContextFromRequest, runEffect } from "@tom/utils/worker";
 
@@ -175,8 +176,7 @@ const respondToGavin = Effect.fn("Gavin.respond")(function* (request: Request, t
 export const respondRoute = new Elysia().post(
   "/gavin/respond",
   ({ body, request, set }) => {
-    set.headers["cache-control"] = "no-store";
-    set.headers["pragma"] = "no-cache";
+    setNoStore(set);
     return runEffect(
       respondToGavin(request, body.transcript),
       logContextFromRequest(request, "tom-api"),
