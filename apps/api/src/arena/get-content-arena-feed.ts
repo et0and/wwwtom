@@ -1,5 +1,5 @@
 import { Elysia } from "elysia";
-import { setPublicContentCache } from "./content-cache";
+import { setPublicContentCache } from "@tom/utils/cache";
 import { arenaFeed, feedQuerySchema } from "./shared";
 
 export const contentFeedRoute = new Elysia().get(

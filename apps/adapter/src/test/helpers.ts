@@ -1,6 +1,5 @@
 import { vi } from "vitest";
-import type { CloudflareEnv } from "@tom/utils/config";
-import type { RequestWithEnv } from "@tom/utils/worker";
+import { makeTestEnv } from "@tom/utils/testing";
 
 export const fetchMock = vi.fn();
 
@@ -13,24 +12,12 @@ export const unstubFetch = (): void => {
   vi.unstubAllGlobals();
 };
 
-/**
- * Build a Request with the Cloudflare env attached the same way the worker's
- * fetch wrapper does, so Elysia's getRequestEnv can read it back.
- */
-export const requestWithEnv = (url: string, env: CloudflareEnv, init?: RequestInit): Request => {
-  const request = new Request(url, init);
-  (request as RequestWithEnv).env = env;
-  return request;
-};
+import {
+  jsonResponse as sharedJsonResponse,
+  requestWithEnv as sharedRequestWithEnv,
+} from "@tom/utils/testing";
 
-export const testEnv = (overrides: Partial<CloudflareEnv> = {}): CloudflareEnv => ({
-  NODE_ENV: "test",
-  DATABASE_URL: "postgres://test",
-  ...overrides,
-});
+export const jsonResponse = sharedJsonResponse;
+export const requestWithEnv = sharedRequestWithEnv;
 
-export const jsonResponse = <T>(body: T, status = 200): Response =>
-  new Response(JSON.stringify(body), {
-    status,
-    headers: { "Content-Type": "application/json" },
-  });
+export const testEnv = makeTestEnv({ DATABASE_URL: "postgres://test" });

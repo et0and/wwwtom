@@ -1,6 +1,6 @@
 import { Elysia } from "elysia";
 import { ARENA_WORK_CHANNEL_SLUG } from "@tom/constants/arena";
-import { setPublicContentCache } from "./content-cache";
+import { setPublicContentCache } from "@tom/utils/cache";
 import { arenaListQuerySchema, listArenaContent } from "./shared";
 
 export const contentWorksRoute = new Elysia().get(

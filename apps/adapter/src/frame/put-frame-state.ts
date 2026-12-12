@@ -2,8 +2,8 @@ import { Elysia } from "elysia";
 import { Effect, Schema } from "effect";
 import { LOCAL_SERVICE_URLS } from "@tom/constants/service-urls";
 import { FrameStateUpdateSchema } from "@tom/schemas/frame-state";
+import { setNoStore } from "@tom/utils/cache";
 import { logContextFromRequest } from "@tom/utils/worker";
-import { requireArenaTenant } from "../arena/shared";
 import { allowLocalOriginsForAdapter, tenantFromValue } from "../origins";
 import { runAdapter } from "../runtime";
 import { requireTrustedWriteOrigin } from "../write-origin-gate";
@@ -15,7 +15,6 @@ const FrameStateUpdateBodySchema = Schema.toStandardSchemaV1(FrameStateUpdateSch
 export const putFrameStateRoute = new Elysia().put(
   "/frame/state",
   async ({ request, body, set }) => {
-    requireArenaTenant(request);
     const state = await runAdapter(
       Effect.gen(function* () {
         const env = yield* readFrameEnv(request);
@@ -32,7 +31,7 @@ export const putFrameStateRoute = new Elysia().put(
       (error) => error,
       logContextFromRequest(request, "tom-adapter"),
     );
-    set.headers["Cache-Control"] = "no-store";
+    setNoStore(set);
     return state;
   },
   {

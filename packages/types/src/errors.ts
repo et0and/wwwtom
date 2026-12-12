@@ -130,6 +130,16 @@ export class SecretsError extends Schema.TaggedError<SecretsError>()(
   messageCauseFields,
 ) {}
 
+/** An Infisical API call returned a non-2xx status or failed in transport. */
+export class InfisicalRequestError extends Schema.TaggedError<InfisicalRequestError>()(
+  "InfisicalRequestError",
+  {
+    status: Schema.Finite,
+    message: Schema.String,
+    cause: Schema.optional(Schema.Defect()),
+  },
+) {}
+
 export class WorkerEnvMissingError extends Schema.TaggedError<WorkerEnvMissingError>()(
   "WorkerEnvMissingError",
   messageFields,
