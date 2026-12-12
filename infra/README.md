@@ -364,6 +364,34 @@ registered. The dev APIs trust each PR's editor origin
 (`pr-<n>-cms.tom.so`, `pr-<n>-cms.sophie.st`). Isolating the per-stage
 database does not change those origins or the OAuth callbacks.
 
+### Preview credentials
+
+Previews run branch code, so they never receive production credentials.
+
+- The `preview` GitHub environment points at a throwaway Infisical
+  environment (for example `preview`) with an identity allowed to read only
+  that environment and path. `pr-*` stages read that bundle at deploy time and
+  bind it as a plain worker secret (`secret_text`); they never create or
+  reference the account-level `TOM_SECRETS` Secrets Store secret. The preview
+  bundle must contain throwaway values (its own `BETTER_AUTH_SECRET` and
+  `INTERNAL_API_TOKEN`, a preview admin allowlist, preview OAuth apps) and must
+  not contain the production `DATABASE_URL`, `GITHUB_TOKEN`, `CONTROL_TOKEN`,
+  or cache tokens.
+- The preview, Storybook preview and nightly sweep jobs use
+  `CLOUDFLARE_PREVIEW_API_TOKEN`, not `CLOUDFLARE_API_TOKEN`, and run under
+  `environment: preview`. Grant it the preview resources it needs (Workers,
+  D1, R2, KV, Queues, Hyperdrive) and no Secrets Store permission.
+- Deploy jobs only run for branches in this repository
+  (`head.repo.full_name == github.repository`); fork PRs get no secrets.
+- Preview stages bind no Hyperdrive, so guestbook routes fail there. Use a
+  preview database if that surface needs a working preview.
+- Keep the production deploy credentials (`CLOUDFLARE_API_TOKEN`, the
+  production `INFISICAL_*` values and `AXIOM_TOKEN`) on the protected
+  `production` environment and remove repository-level copies. Staging keeps
+  its own `CLOUDFLARE_API_TOKEN` and Infisical credentials on the `staging`
+  environment because the push-to-`dev` deploy runs there; staging is trusted
+  to write the account bundle, production's credentials are not exposed to it.
+
 ## Retired hosts
 
 `preview.tom.so` is **not** a preview host, despite the name. It is served

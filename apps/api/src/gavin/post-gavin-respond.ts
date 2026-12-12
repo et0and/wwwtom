@@ -6,7 +6,7 @@ import { GavinReplySchema, GavinRequestSchema, OpenCodeResponsesSchema } from "@
 import { TomSecretsSchema } from "@tom/schemas/secrets";
 import { HttpError } from "@tom/types/errors";
 import { setNoStore } from "@tom/utils/cache";
-import { tenantFromValue } from "@tom/utils/config";
+import { readSecretBundle, tenantFromValue } from "@tom/utils/config";
 import { getRequestEnv, logContextFromRequest, runEffect } from "@tom/utils/worker";
 
 const GavinRequestBodySchema = Schema.toStandardSchemaV1(GavinRequestSchema);
@@ -71,7 +71,7 @@ const readOpenCodeConfig = Effect.fn("Gavin.readConfig")(function* (request: Req
   if (binding === undefined) return yield* notConfigured();
 
   const raw = yield* Effect.tryPromise({
-    try: () => binding.get(),
+    try: () => readSecretBundle(binding),
     catch: (cause) =>
       new HttpError({
         status: HttpStatus.ServiceUnavailable,

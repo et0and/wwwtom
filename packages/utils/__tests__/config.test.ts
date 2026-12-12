@@ -131,6 +131,13 @@ describe("Env tenant secrets", () => {
     );
   });
 
+  it("reads a bundle bound as a plain worker secret", async () => {
+    const resolved = await resolveEnv({
+      TOM_SECRETS: JSON.stringify({ INTERNAL_API_TOKEN: "preview-token" }),
+    });
+    expect(resolved.INTERNAL_API_TOKEN).toBe("preview-token");
+  });
+
   it("drops unknown keys from the TOM_SECRETS bundle", async () => {
     const resolved = await resolveEnv(
       bundleEnv({ INTERNAL_API_TOKEN: "token", UNKNOWN_KEY: "nope" }),

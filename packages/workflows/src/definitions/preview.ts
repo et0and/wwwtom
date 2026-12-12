@@ -4,11 +4,11 @@ import { deployChain, destroySteps, previewDestroyStacks, previewStacks } from "
 import { nodeHeapEnv } from "../catalog/node";
 import {
   closedAction,
-  notClosedAction,
   previewConcurrencyGroup,
   previewEnv,
   previewFailureEnv,
   previewSuccessEnv,
+  previewTrustedAction,
   prStage,
 } from "../catalog/preview";
 
@@ -41,9 +41,12 @@ export const preview = workflow("preview", {
   env: nodeHeapEnv(),
   jobs: {
     deploy: {
-      if: notClosedAction,
+      if: previewTrustedAction,
       name: "Deploy PR preview",
       "runs-on": "ubuntu-latest",
+      // Protect production by reviewing preview runs; production secrets are
+      // scoped to their own environment, not this one.
+      environment: "preview",
       env: previewEnv(prStage),
       steps: [
         // Full history so `git describe --tags` can stamp the release version
@@ -70,6 +73,9 @@ export const preview = workflow("preview", {
       if: closedAction,
       name: "Destroy PR preview",
       "runs-on": "ubuntu-latest",
+      // The destroy still plans stacks, which read the preview Infisical
+      // environment; production credentials are not available here.
+      environment: "preview",
       env: previewEnv(prStage),
       steps: [
         // Teardown needs the infra code and secrets, not the PR head (which

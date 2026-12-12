@@ -179,7 +179,9 @@ export type CloudflareEnv = {
   // Alchemy stage (dev, staging, production, pr-*) for environment labels
   // in Telegram error alerts. Set by the infra run files, not a secret.
   TOM_STAGE?: string;
-  TOM_SECRETS?: { get(): Promise<string> };
+  // Previews bind the bundle as a `secret_text` string; other stages bind the
+  // account-level Secrets Store secret.
+  TOM_SECRETS?: SecretBinding | string;
 };
 
 // Keys seeded into the TOM_SECRETS bundle. AXIOM_TOKEN and the OTEL_*
@@ -214,22 +216,30 @@ type TomSecrets = Schema.Schema.Type<typeof TomSecretsSchema>;
 
 const tomSecretsCache = new WeakMap<SecretBinding, Promise<TomSecrets>>();
 
-const readTomSecrets = (binding: SecretBinding): Promise<TomSecrets> => {
-  const cached = tomSecretsCache.get(binding);
-  if (cached !== undefined) return cached;
-  const pending = binding.get().then((raw) =>
-    Effect.runSync(
-      Schema.decodeEffect(TomSecretsSchema)(raw).pipe(
-        Effect.mapError(
-          (cause) =>
-            new SecretsError({
-              message: "TOM_SECRETS must be a JSON object of string values",
-              cause,
-            }),
-        ),
+/** Read the raw bundle JSON from either binding shape. */
+export const readSecretBundle = (binding: SecretBinding | string): Promise<string> =>
+  Schema.is(Schema.String)(binding) ? Promise.resolve(binding) : binding.get();
+
+const decodeTomSecrets = (raw: string): TomSecrets =>
+  Effect.runSync(
+    Schema.decodeEffect(TomSecretsSchema)(raw).pipe(
+      Effect.mapError(
+        (cause) =>
+          new SecretsError({
+            message: "TOM_SECRETS must be a JSON object of string values",
+            cause,
+          }),
       ),
     ),
   );
+
+const readTomSecrets = (binding: SecretBinding | string): Promise<TomSecrets> => {
+  // Previews receive the bundle as a plain worker secret.
+  if (Schema.is(Schema.String)(binding)) return Promise.resolve(decodeTomSecrets(binding));
+
+  const cached = tomSecretsCache.get(binding);
+  if (cached !== undefined) return cached;
+  const pending = readSecretBundle(binding).then(decodeTomSecrets);
   tomSecretsCache.set(binding, pending);
   // A rejected read must not poison the isolate: evict so the next
   // request retries instead of replaying the same failure forever.

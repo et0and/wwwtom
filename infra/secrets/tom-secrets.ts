@@ -22,10 +22,11 @@ const tomSecretProps = (settings: InfisicalSettings): SecretBundleProps => ({
  * The account-level TOM_SECRETS bundle, read from Infisical at deploy time.
  *
  * The Cloudflare Secrets Store is one per account and shared by every stage,
- * so this bundle is NOT stage-scoped. `INFISICAL_ENVIRONMENT` must therefore
- * hold the same value in every GitHub environment; a stage the repo can
- * deploy that points at another environment would overwrite the shared
- * bundle.
+ * so this bundle is NOT stage-scoped. Every non-preview stage writes it, so
+ * `INFISICAL_ENVIRONMENT` must match across `production`, `staging` and `dev`.
+ * The `preview` GitHub environment deliberately uses a different Infisical
+ * environment: `pr-*` stages bind that throwaway bundle as a worker secret
+ * and never write (or read) the account-level secret.
  */
 export const tomSecretBundle = Effect.gen(function* () {
   const settings = yield* infisicalSettings;

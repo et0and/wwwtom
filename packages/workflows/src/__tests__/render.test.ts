@@ -7,6 +7,9 @@ import { ocGate } from "../definitions/actions/oc-gate";
 import { setup } from "../definitions/actions/setup";
 import { ci } from "../definitions/ci";
 import { deploy } from "../definitions/deploy";
+import { preview } from "../definitions/preview";
+import { previewStorybook } from "../definitions/preview-storybook";
+import { previewSweep } from "../definitions/preview-sweep";
 import { CompositeAction } from "../model";
 import { renderDefinition } from "../render";
 import { definitions } from "../registry";
@@ -103,5 +106,40 @@ describe("renderDefinition", () => {
     });
     expect(Result.isFailure(withoutShell)).toBe(true);
     expect(Result.isSuccess(withShell)).toBe(true);
+  });
+
+  it("keeps preview jobs off production credentials", async () => {
+    const contents = await render(preview);
+    const jobs = (parse(contents) as { jobs: Record<string, { environment?: string }> }).jobs;
+
+    // Deploy and destroy both plan preview stacks, so both read the preview
+    // Infisical environment and use the preview token.
+    expect(jobs.deploy?.environment).toBe("preview");
+    expect(jobs.destroy?.environment).toBe("preview");
+    expect(contents).toContain("secrets.CLOUDFLARE_PREVIEW_API_TOKEN");
+    expect(contents).toContain("secrets.INFISICAL_ENVIRONMENT");
+    expect(contents).not.toContain("secrets.CLOUDFLARE_API_TOKEN");
+    expect(contents).not.toContain("secrets.TOM_SECRETS");
+    expect(contents).toContain("head.repo.full_name == github.repository");
+  });
+
+  it("gives Storybook previews the same gate and credentials", async () => {
+    const contents = await render(previewStorybook);
+    const jobs = (parse(contents) as { jobs: Record<string, { environment?: string }> }).jobs;
+
+    expect(jobs.deploy?.environment).toBe("preview");
+    expect(jobs.destroy?.environment).toBe("preview");
+    expect(contents).toContain("secrets.CLOUDFLARE_PREVIEW_API_TOKEN");
+    expect(contents).not.toContain("secrets.CLOUDFLARE_API_TOKEN");
+    expect(contents).toContain("head.repo.full_name == github.repository");
+  });
+
+  it("sweeps preview stages with preview credentials", async () => {
+    const contents = await render(previewSweep);
+    const jobs = (parse(contents) as { jobs: Record<string, { environment?: string }> }).jobs;
+
+    expect(jobs.sweep?.environment).toBe("preview");
+    expect(contents).toContain("secrets.CLOUDFLARE_PREVIEW_API_TOKEN");
+    expect(contents).not.toContain("secrets.CLOUDFLARE_API_TOKEN");
   });
 });

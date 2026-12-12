@@ -37,9 +37,12 @@ export const previewSweep = workflow("preview-sweep", {
     sweep: {
       name: "Destroy previews of closed PRs",
       "runs-on": "ubuntu-latest",
+      // Sweeping plans preview stacks, so it needs the preview Infisical
+      // environment and token, not production credentials.
+      environment: "preview",
       env: {
         CLOUDFLARE_ACCOUNT_ID: secret("CLOUDFLARE_DEFAULT_ACCOUNT_ID"),
-        CLOUDFLARE_API_TOKEN: secret("CLOUDFLARE_API_TOKEN"),
+        CLOUDFLARE_API_TOKEN: secret("CLOUDFLARE_PREVIEW_API_TOKEN"),
         INFISICAL_CLIENT_ID: secret("INFISICAL_CLIENT_ID"),
         INFISICAL_CLIENT_SECRET: secret("INFISICAL_CLIENT_SECRET"),
         INFISICAL_PROJECT_ID: secret("INFISICAL_PROJECT_ID"),
