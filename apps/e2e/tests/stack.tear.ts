@@ -35,6 +35,9 @@ const stack = host<{ readonly base: string }, Act, Reply, Record<string, never>>
   act: async (app, action) => {
     const response = await fetch(`${app.base}${paths[action.op]}`, {
       headers: { "x-use-simulator": "1" },
+      // A server that accepts the socket and never replies would otherwise
+      // stall the run until the runner's job timeout.
+      signal: AbortSignal.timeout(10_000),
     });
 
     return {

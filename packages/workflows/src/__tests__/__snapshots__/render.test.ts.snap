@@ -325,6 +325,7 @@ jobs:
             if curl -sf -H 'x-use-simulator: 1' 'http://127.0.0.1:8788/content/posts?page=1&pageSize=1' >/dev/null; then break; fi
             sleep 1
           done
+          curl -sf -H 'x-use-simulator: 1' 'http://127.0.0.1:8788/content/posts?page=1&pageSize=1' >/dev/null || { echo 'stack not ready: adapter or simulator did not answer' >&2; exit 1; }
           pnpm test:tear:stack
         env:
           SIMULATOR_URL: http://127.0.0.1:8789

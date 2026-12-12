@@ -58,6 +58,9 @@ export const e2e = workflow("e2e", {
             "  if curl -sf -H 'x-use-simulator: 1' 'http://127.0.0.1:8788/content/posts?page=1&pageSize=1' >/dev/null; then break; fi",
             "  sleep 1",
             "done",
+            // Fail with the reason, not a later connection error: a server
+            // that never bound would otherwise only surface inside `tear`.
+            "curl -sf -H 'x-use-simulator: 1' 'http://127.0.0.1:8788/content/posts?page=1&pageSize=1' >/dev/null || { echo 'stack not ready: adapter or simulator did not answer' >&2; exit 1; }",
             "pnpm test:tear:stack",
           ],
           env: { SIMULATOR_URL: "http://127.0.0.1:8789" },
