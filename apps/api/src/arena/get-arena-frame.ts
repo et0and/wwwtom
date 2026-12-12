@@ -10,7 +10,7 @@ import {
 import { logContextFromRequest, getRequestEnv } from "@tom/utils/worker";
 import { Env } from "@tom/utils/env";
 import { Effect } from "effect";
-import { setPublicContentCache } from "./content-cache";
+import { setPublicContentCache } from "@tom/utils/cache";
 import { ChannelSlugParamsSchema, runArena } from "./shared";
 
 /** One are.na page of images per deck; the firmware asks for the next page. */

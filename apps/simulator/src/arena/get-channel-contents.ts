@@ -27,11 +27,11 @@ export const channelContentsRoute = new Elysia().get(
       return { data: blocks, meta: paginationMeta(blocks.length, per, page) };
     }
     if (!matchesChannelId(params.id)) {
-      return notFound;
+      return notFound();
     }
     const data = contentsFor(params.id);
     if (!data) {
-      return notFound;
+      return notFound();
     }
     return { data, meta: paginationMeta(data.length, per, page) };
   },

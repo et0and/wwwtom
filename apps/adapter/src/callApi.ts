@@ -1,6 +1,6 @@
-import { treaty } from "@elysiajs/eden";
 import type { ApiApp } from "@tom/api";
 import { INTERNAL_TOKEN_HEADER } from "@tom/constants/headers";
+import { makeTreatyClient } from "@tom/utils/treaty";
 
 export type ApiClientOptions = {
   /** Shared internal token for routes the adapter alone may call. */
@@ -18,9 +18,8 @@ export type ApiClientOptions = {
  * header so the API's protected routes accept it. When a service binding is
  * provided, requests skip the public hostname entirely.
  *
- * `parseDate: false` on every treaty client in this repo: Eden revives any
- * ISO timestamp into a `Date`, which the wire schemas declare as a string and
- * the Effect codecs then reject. See `apps/web/src/libs/adapter.ts`.
+ * `parseDate: false` lives in `makeTreatyClient`, the one place every client
+ * in this repo goes through.
  */
 export const callApi = (apiUrl: string, options: ApiClientOptions = {}) => {
   // `redirect: "manual"` passes upstream redirects through as responses
@@ -31,10 +30,9 @@ export const callApi = (apiUrl: string, options: ApiClientOptions = {}) => {
   const tokenHeaders = (token: string | undefined): Record<string, string> =>
     token === undefined ? {} : { [INTERNAL_TOKEN_HEADER]: token };
   const headers = { ...tokenHeaders(options.token), ...options.headers };
-  return treaty<ApiApp>(apiUrl, {
+  return makeTreatyClient<ApiApp>(apiUrl, {
     fetch: { redirect: "manual" },
     ...(Object.keys(headers).length > 0 && { headers }),
-    parseDate: false,
     ...(options.fetcher && { fetcher: options.fetcher }),
   });
 };

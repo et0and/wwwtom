@@ -1,16 +1,17 @@
 import { Elysia } from "elysia";
-import { Effect } from "effect";
 import { deleteCategory } from "./commands";
-import { decodeSlugParams, runWrite, withAuthor } from "./shared";
+import { cmsDeleteResponseSchema, cmsSlugParamsSchema, runWrite, withAuthor } from "./shared";
 
-export const deleteCategoryRoute = new Elysia().delete("/categories/:slug", ({ params, request }) =>
-  runWrite(
-    request,
-    withAuthor(request, ({ db }) =>
-      Effect.gen(function* () {
-        const { slug } = yield* decodeSlugParams(params, "delete_category");
-        return yield* deleteCategory(db, slug);
-      }),
+export const deleteCategoryRoute = new Elysia().delete(
+  "/categories/:slug",
+  ({ params, request }) =>
+    runWrite(
+      request,
+      withAuthor(request, ({ db }) => deleteCategory(db, params.slug)),
     ),
-  ),
+  {
+    params: cmsSlugParamsSchema,
+    response: { 200: cmsDeleteResponseSchema },
+    detail: { description: "Delete a category by slug", tags: ["cms"] },
+  },
 );
