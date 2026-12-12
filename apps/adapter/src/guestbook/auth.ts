@@ -45,6 +45,26 @@ const issueToken = (
   });
 
 /**
+ * A bare DNS host, not a URL: no scheme, port, path, userinfo, or IP literal.
+ * The instance string becomes `https://${instance}`, so anything that can
+ * change the origin there turns the public initiate route into an SSRF.
+ *
+ * The WHATWG URL parser also accepts numeric spellings (`127.1`,
+ * `0177.0.0.1`, `0xA9.254.169.254`) and normalises them to an IP, so a plain
+ * dotted-quad check is not enough. Reject any host the parser rewrites as well
+ * as canonical IPv4 literals.
+ */
+const INSTANCE_HOST = /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+$/;
+const IPV4 = /^\d{1,3}(?:\.\d{1,3}){3}$/;
+const isInstanceHost = (instance: string): boolean =>
+  INSTANCE_HOST.test(instance) &&
+  !IPV4.test(instance) &&
+  Option.match(Schema.decodeOption(Schema.URLFromString)(`https://${instance}`), {
+    onNone: () => false,
+    onSome: (url) => url.hostname === instance,
+  });
+
+/**
  * A `user@instance.social` handle split into its two parts. Decoding keeps
  * the previous split/filter semantics: segments around a single `@` with
  * nothing empty.
@@ -53,8 +73,14 @@ const FediverseHandleSchema = Schema.String.pipe(
   Schema.decodeTo(Schema.Struct({ username: Schema.String, instance: Schema.String }), {
     decode: SchemaGetter.transformEffect((value: string, options) => {
       const parts = value.split("@").filter(Boolean);
-      const [username, instance] = parts;
-      if (parts.length !== 2 || username === undefined || instance === undefined) {
+      const [username, rawInstance] = parts;
+      const instance = rawInstance?.toLowerCase();
+      if (
+        parts.length !== 2 ||
+        username === undefined ||
+        instance === undefined ||
+        !isInstanceHost(instance)
+      ) {
         return Effect.fail(new SchemaIssue.InvalidValue(undefined, value, options));
       }
       return Effect.succeed({ username, instance });
