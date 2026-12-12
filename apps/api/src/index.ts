@@ -70,6 +70,7 @@ export const app = new Elysia({
   .onError(
     makeErrorHandler({
       service: "tom-api",
+      unhandledAlertMessage: "Unhandled API error",
       classifyDomainError: (error) => {
         if (Schema.is(HttpError)(error)) {
           return { status: error.status, message: error.message };

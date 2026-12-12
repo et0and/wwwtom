@@ -22,6 +22,8 @@ export type DomainErrorMapping = {
 
 export type ErrorHandlerOptions = {
   readonly service: string;
+  /** Keep an existing alert label so runbook filters do not drift. */
+  readonly unhandledAlertMessage?: string;
   // oxlint-disable-next-line anti-slop/no-unknown-parameters -- Elysia's error union is the boundary; callers narrow it.
   readonly classifyDomainError?: (error: unknown) => DomainErrorMapping | undefined;
 };
@@ -140,7 +142,7 @@ const internalResponse = (options: ErrorHandlerOptions, failure: ErrorFailure): 
   );
   sendErrorAlert(
     getRequestEnv(failure.request),
-    `Unhandled ${options.service} error`,
+    options.unhandledAlertMessage ?? `Unhandled ${options.service} error`,
     failure.error,
     errorDetailsFromRequest(failure.request, {
       service: options.service,

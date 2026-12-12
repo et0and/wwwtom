@@ -93,6 +93,7 @@ export const app = new Elysia({
   .onError(
     makeErrorHandler({
       service: "tom-adapter",
+      unhandledAlertMessage: "Unhandled adapter error",
       classifyDomainError: (error) =>
         Schema.is(AdapterError)(error)
           ? {

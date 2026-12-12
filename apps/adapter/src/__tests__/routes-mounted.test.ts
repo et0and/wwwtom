@@ -4,8 +4,8 @@ import { describe, expect, it } from "vitest";
 import { app } from "../index";
 
 const SRC = new URL("..", import.meta.url).pathname;
-const ROUTE_PATH =
-  /new Elysia\([^)]*\)\s*\.(?:get|post|put|patch|delete|all)\(\s*["'`]([^"'`]+)["'`]/;
+const ROUTE_PATTERN =
+  /new Elysia\([^)]*\)\s*\.(get|post|put|patch|delete|all)\(\s*["'`]([^"'`]+)["'`]/g;
 
 const routeFiles = (dir: string): string[] =>
   readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
@@ -19,18 +19,23 @@ const routeFiles = (dir: string): string[] =>
   });
 
 describe("route registry", () => {
-  it("mounts every route module", () => {
-    const registered = new Set(app.routes.map((route) => route.path));
+  it("mounts every route module under the verb it declares", () => {
+    const registered = new Set(
+      app.routes.map((route) => `${route.method.toUpperCase()} ${route.path}`),
+    );
     const missing: string[] = [];
 
     for (const file of routeFiles(SRC)) {
       const source = readFileSync(file, "utf8");
       if (!source.includes("new Elysia(")) continue;
-      const match = source.match(ROUTE_PATH);
-      if (match === null) continue;
-      const path = match[1];
-      if (path !== undefined && !registered.has(path)) {
-        missing.push(`${file.slice(SRC.length)} -> ${path}`);
+
+      for (const match of source.matchAll(ROUTE_PATTERN)) {
+        const method = match[1]?.toUpperCase();
+        const path = match[2];
+        if (method === undefined || path === undefined) continue;
+        if (!registered.has(`${method} ${path}`)) {
+          missing.push(`${file.slice(SRC.length)} -> ${method} ${path}`);
+        }
       }
     }
 
