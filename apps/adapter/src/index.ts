@@ -25,6 +25,19 @@ import { weatherIntegration } from "./weather";
 const VISITOR_SESSION_MAX_AGE = 60 * 60 * 24 * 90;
 
 /**
+ * The guestbook session cookie is a bearer token, so logs and alerts must not
+ * carry it: anyone who can read Axiom, Workers Logs or the Telegram chat could
+ * replay it. Annotate a stable hash instead, which still correlates requests
+ * from one signed-in visitor without exposing the credential.
+ */
+const sessionFingerprint = async (token: string): Promise<string> => {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(token));
+  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0"))
+    .join("")
+    .slice(0, 16);
+};
+
+/**
  * Not-found error for a route that belongs to another tenant. Each app keeps
  * its own tagged error; the tenant logic is shared.
  */
@@ -78,14 +91,14 @@ export const app = new Elysia({
       },
     );
 
-    const guestbookSession = cookie.guestbook_session?.value;
+    const guestbookSession = Option.getOrElse(
+      Schema.decodeUnknownOption(Schema.String)(cookie.guestbook_session?.value),
+      () => null,
+    );
 
     attachRequestContext(request, {
       requestId,
-      sessionId: Option.getOrElse(
-        Schema.decodeUnknownOption(Schema.String)(guestbookSession),
-        () => visitorId,
-      ),
+      sessionId: guestbookSession === null ? visitorId : await sessionFingerprint(guestbookSession),
       logLevel: logLevelFromEnv(env),
       ...(otel && { otel }),
     });

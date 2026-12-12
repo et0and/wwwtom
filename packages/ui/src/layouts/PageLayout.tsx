@@ -8,6 +8,20 @@ import { Metadata } from "./Meta";
 const resolveProp = (value: string | Accessor<string> | undefined): string | undefined =>
   value instanceof Function ? value() : value;
 
+/**
+ * A script's `innerHTML` is emitted raw by the SSR renderer (the browser does
+ * not decode entities inside a script), so a `</script>` anywhere in a JSON-LD
+ * string closes the tag and starts new markup. Escape the characters that end
+ * or confuse a script body.
+ */
+const serializeJsonLd = (value: JsonLd): string =>
+  JSON.stringify(value)
+    .replace(/</g, "\\u003c")
+    .replace(/>/g, "\\u003e")
+    .replace(/&/g, "\\u0026")
+    .replace(/\u2028/g, "\\u2028")
+    .replace(/\u2029/g, "\\u2029");
+
 const styles = stylex.create({
   main: {
     marginInline: "auto",
@@ -49,7 +63,7 @@ export const PageLayout: Component<PageLayoutProps> = (props) => {
         {...(canonicalUrl && { canonical: canonicalUrl })}
       />
       {props.jsonLd && (
-        <script type="application/ld+json" innerHTML={JSON.stringify(props.jsonLd)} />
+        <script type="application/ld+json" innerHTML={serializeJsonLd(props.jsonLd)} />
       )}
       <main id="main" {...stylex.attrs(styles.main)}>
         {props.children}
