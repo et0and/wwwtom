@@ -1,3 +1,75 @@
+## [5.2.2](https://github.com/et0and/wwwtom/compare/v5.2.1...v5.2.2) (2026-12-06)
+
+
+### Bug Fixes
+
+* **security:** block remaining VCS, IDE and build metadata probes at the edge ([#282](https://github.com/et0and/wwwtom/issues/282)) ([86020d9](https://github.com/et0and/wwwtom/commit/86020d9ccb5be84cf807434a4975737bf7ba6ab0))
+
+## [5.2.1](https://github.com/et0and/wwwtom/compare/v5.2.0...v5.2.1) (2026-12-06)
+
+
+### Bug Fixes
+
+* **web:** tag the cached page response so CDN purges work ([#281](https://github.com/et0and/wwwtom/issues/281)) ([7df9676](https://github.com/et0and/wwwtom/commit/7df967666240fe675065de0241347ba97fa16286))
+
+# [5.2.0](https://github.com/et0and/wwwtom/compare/v5.1.0...v5.2.0) (2026-12-06)
+
+
+### Features
+
+* **yufu:** add the Effect UI app with PR previews ([#280](https://github.com/et0and/wwwtom/issues/280)) ([23d9ba9](https://github.com/et0and/wwwtom/commit/23d9ba939b9b52f0d9b9e68ff995d96924656c1a))
+
+# [5.1.0](https://github.com/et0and/wwwtom/compare/v5.0.3...v5.1.0) (2026-12-05)
+
+
+### Features
+
+* **web:** tag cached public pages for purge by tag ([#279](https://github.com/et0and/wwwtom/issues/279)) ([01c5261](https://github.com/et0and/wwwtom/commit/01c526105362e5d91f86125e39723b8ca7add6ab))
+
+## [5.0.3](https://github.com/et0and/wwwtom/compare/v5.0.2...v5.0.3) (2026-12-05)
+
+
+### Performance Improvements
+
+* **web:** serve public index pages from the Workers Cache API ([#278](https://github.com/et0and/wwwtom/issues/278)) ([cd2e065](https://github.com/et0and/wwwtom/commit/cd2e06564a091ca8b32df99d44c7535e3cf281a0))
+
+## [5.0.2](https://github.com/et0and/wwwtom/compare/v5.0.1...v5.0.2) (2026-11-16)
+
+
+### Bug Fixes
+
+* **adapter:** forward bearer sessions and honour the simulator everywhere ([e612f9e](https://github.com/et0and/wwwtom/commit/e612f9e029ba6ee6b33f0606a7b2d142b17ee9d5))
+* **adapter:** keep simulator routing and Effect errors in the arena proxy ([78fd1a6](https://github.com/et0and/wwwtom/commit/78fd1a6dabca4a49bb0e2ee4f41a16e671061d21))
+
+## [5.0.1](https://github.com/et0and/wwwtom/compare/v5.0.0...v5.0.1) (2026-11-14)
+
+
+### Bug Fixes
+
+* **web:** restamp footer version on every release ([1dc9d36](https://github.com/et0and/wwwtom/commit/1dc9d366185e5a5444ce08938ab6d19fab91e00a))
+
+# [5.0.0](https://github.com/et0and/wwwtom/compare/v4.13.3...v5.0.0) (2026-11-13)
+
+
+* refactor(monorepo)!: tighten domain invariants and delete dead surfaces ([9a75395](https://github.com/et0and/wwwtom/commit/9a75395523af7354ce20651ae4faa5de1c76be11))
+
+
+### Bug Fixes
+
+* **workflows:** remove unused helpers after deploy order update ([70631f9](https://github.com/et0and/wwwtom/commit/70631f965d1de99c167923f088c5ffb450f9d24f))
+
+
+### BREAKING CHANGES
+
+* removes retired CMS surfaces, unsupported tenant routes, unused queue kinds, and dead storage resources; guestbook identity is now server-side.
+
+## [4.13.3](https://github.com/et0and/wwwtom/compare/v4.13.2...v4.13.3) (2026-11-09)
+
+
+### Bug Fixes
+
+* **storybook:** align Storybook packages on 10.6.6 ([0e3ced0](https://github.com/et0and/wwwtom/commit/0e3ced078304760844bd1be6e4a742bc305d306d)), closes [#249](https://github.com/et0and/wwwtom/issues/249)
+
 ## [4.13.2](https://github.com/et0and/wwwtom/compare/v4.13.1...v4.13.2) (2026-11-09)
 
 

@@ -1,22 +1,22 @@
 import { Elysia } from "elysia";
-import { Effect } from "effect";
-import { CmsCategoryInputSchema } from "@tom/schemas/cms";
-import { createCategory } from "./operations";
-import { decodeBoundary, runWrite, withAuthor } from "./shared";
+import { createCategory } from "./commands";
+import {
+  cmsCategoryBodySchema,
+  cmsCategoryCreateResponseSchema,
+  runWrite,
+  withAuthor,
+} from "./shared";
 
-export const createCategoryRoute = new Elysia().post("/categories", ({ body, request }) =>
-  runWrite(
-    request,
-    withAuthor(request, ({ db }) =>
-      Effect.gen(function* () {
-        const input = yield* decodeBoundary(
-          CmsCategoryInputSchema,
-          body,
-          "Invalid category body",
-          "create_category",
-        );
-        return yield* createCategory(db, input);
-      }),
+export const createCategoryRoute = new Elysia().post(
+  "/categories",
+  ({ body, request }) =>
+    runWrite(
+      request,
+      withAuthor(request, ({ db }) => createCategory(db, body)),
     ),
-  ),
+  {
+    body: cmsCategoryBodySchema,
+    response: { 200: cmsCategoryCreateResponseSchema },
+    detail: { description: "Create a category", tags: ["cms"] },
+  },
 );

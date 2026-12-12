@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
+import { Effect } from "effect";
 import type { CmsD1Binding, CmsD1Statement } from "@tom/utils/config";
 import { app } from "../index";
+import { runCms } from "../cms/shared";
 import { requestWithEnv, testEnv } from "../test/helpers";
 
 type Row = Record<string, string | number | null>;
@@ -491,5 +493,16 @@ describe("cms routes", () => {
     const env = seedEnv(fullSeed);
     const missing = await app.fetch(requestWithEnv("http://localhost/media/nope", env));
     expect(missing.status).toBe(404);
+  });
+});
+
+describe("CMS read isolation", () => {
+  it("runs a read without reading the secrets bundle", async () => {
+    const env = testEnv({
+      CMS_D1: fakeDb(fullSeed),
+      TOM_SECRETS: { get: () => Promise.reject(new Error("secrets down")) },
+    });
+    const request = requestWithEnv("http://localhost/content/posts", env);
+    await expect(runCms(Effect.succeed("ok"), request)).resolves.toBe("ok");
   });
 });

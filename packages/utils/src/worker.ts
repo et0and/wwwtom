@@ -1,4 +1,4 @@
-import { Effect, Inspectable, JsonPointer, Layer, Option, Schema } from "effect";
+import { Array, Effect, Inspectable, JsonPointer, Layer, Option, Schema } from "effect";
 import { problemDetailsSchema, type ProblemDetails } from "@tom/schemas/error";
 import { HttpStatus, isErrorStatus } from "@tom/constants/http";
 import { PROBLEM_JSON_MEDIA_TYPE, ProblemType } from "@tom/constants/problem";
@@ -7,7 +7,8 @@ import { TelegramService } from "./telegram";
 import type { AlertLink, ErrorAlertDetails } from "@tom/schemas/telegram";
 import { withLogging } from "./logging";
 import type { LogContext, OtelConfig } from "./logging";
-import { makeAppConfigLayer, readCloudflareEnv } from "./config";
+import { makeAppConfigLayer } from "./config";
+import { Env } from "./env";
 import type { CloudflareEnv } from "./config";
 
 export const runEffect = <A, E>(effect: Effect.Effect<A, E>, context: LogContext): Promise<A> =>
@@ -27,7 +28,7 @@ const createTelegramLayer = (env: CloudflareEnv) => {
     TELEGRAM_BOT_TOKEN: env.TELEGRAM_BOT_TOKEN,
     TELEGRAM_CHAT_ID: env.TELEGRAM_CHAT_ID,
   });
-  return Layer.provide(TelegramService.Default, configLayer);
+  return Layer.provide(TelegramService.layer, configLayer);
 };
 
 export const sendErrorAlert = (
@@ -36,7 +37,7 @@ export const sendErrorAlert = (
   cause?: unknown,
   details?: ErrorAlertDetails,
 ) => {
-  void readCloudflareEnv(env)
+  void Effect.runPromise(Env.make(env))
     .then((resolved) => {
       const layer = createTelegramLayer(resolved);
       const stage = details?.stage ?? resolved.TOM_STAGE;
@@ -185,22 +186,16 @@ export const toProblemResponse = (
 };
 
 /** RFC 9457 problem type for a wrapped error's status, when known. */
-export const problemTypeForStatus = (status: number): ProblemType | undefined => {
-  switch (status) {
-    case HttpStatus.BadRequest:
-      return ProblemType.Validation;
-    case HttpStatus.Unauthorized:
-      return ProblemType.Unauthorized;
-    case HttpStatus.Forbidden:
-      return ProblemType.Forbidden;
-    case HttpStatus.NotFound:
-      return ProblemType.NotFound;
-    case HttpStatus.Conflict:
-      return ProblemType.Conflict;
-    default:
-      return undefined;
-  }
-};
+const problemTypes = new Map<number, ProblemType>([
+  [HttpStatus.BadRequest, ProblemType.Validation],
+  [HttpStatus.Unauthorized, ProblemType.Unauthorized],
+  [HttpStatus.Forbidden, ProblemType.Forbidden],
+  [HttpStatus.NotFound, ProblemType.NotFound],
+  [HttpStatus.Conflict, ProblemType.Conflict],
+]);
+
+export const problemTypeForStatus = (status: number): ProblemType | undefined =>
+  problemTypes.get(status);
 
 const ValidationProblemsSchema = Schema.Struct({
   all: Schema.Array(Schema.Struct({ path: Schema.String, message: Schema.String })),
@@ -215,7 +210,8 @@ export const toValidationProblems = (
   error: unknown,
 ): readonly { readonly detail: string; readonly pointer: string }[] | undefined => {
   const parsed = Schema.decodeUnknownOption(ValidationProblemsSchema)(error);
-  if (Option.isNone(parsed) || parsed.value.all.length === 0) return undefined;
+  if (Option.isNone(parsed) || Array.isReadonlyArrayEmpty(parsed.value.all)) return undefined;
+
   // Dot-joined Elysia error paths become RFC 6901 JSON pointers.
   return parsed.value.all.map(({ path, message }) => ({
     detail: message,

@@ -1,6 +1,5 @@
 import { memoryAdapter } from "better-auth/adapters/memory";
-import type { CloudflareEnv } from "@tom/utils/config";
-import type { RequestWithEnv } from "@tom/utils/worker";
+import { makeTestEnv } from "@tom/utils/testing";
 
 export type MemorySeedRow = Record<string, string | number | boolean | Date | null>;
 
@@ -9,18 +8,12 @@ export const memoryDatabase = (
   seed: Record<string, Array<MemorySeedRow>> = {},
 ): ReturnType<typeof memoryAdapter> => memoryAdapter(seed);
 
-/**
- * Build a Request with the Cloudflare env attached the same way the worker's
- * fetch wrapper does, so Elysia's getRequestEnv can read it back.
- */
-export const requestWithEnv = (url: string, env: CloudflareEnv, init?: RequestInit): Request => {
-  const request = new Request(url, init);
-  (request as RequestWithEnv).env = env;
-  return request;
-};
+import {
+  jsonResponse as sharedJsonResponse,
+  requestWithEnv as sharedRequestWithEnv,
+} from "@tom/utils/testing";
 
-export const testEnv = (overrides: Partial<CloudflareEnv> = {}): CloudflareEnv => ({
-  NODE_ENV: "test",
-  INTERNAL_API_TOKEN: "test-internal-token",
-  ...overrides,
-});
+export const jsonResponse = sharedJsonResponse;
+export const requestWithEnv = sharedRequestWithEnv;
+
+export const testEnv = makeTestEnv({ INTERNAL_API_TOKEN: "test-internal-token" });

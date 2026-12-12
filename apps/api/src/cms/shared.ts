@@ -1,18 +1,37 @@
-import { Effect, Option, Schema } from "effect";
-import { CmsPagingSchema, CmsRestoreInputSchema } from "@tom/schemas/cms";
+import { Effect, Layer, Option, Schema } from "effect";
+import {
+  CmsCategoryInputSchema,
+  CmsCategorySchema,
+  CmsListResponseSchema,
+  CmsMediaSchema,
+  CmsMediaUsageSchema,
+  CmsPagingSchema,
+  CmsPostInputSchema,
+  CmsPostSchema,
+  CmsPostSummarySchema,
+  CmsRestoreInputSchema,
+  CmsRevisionMetaSchema,
+  CmsWorkInputSchema,
+  CmsWorkSchema,
+  CmsWorkSummarySchema,
+} from "@tom/schemas/cms";
 import type { CmsListResponse, CmsPaging, CmsStatusFilter } from "@tom/schemas/cms";
 import { CmsError } from "@tom/types/errors";
 import { HttpStatus } from "@tom/constants/http";
 import { LOCAL_SERVICE_URLS } from "@tom/constants/service-urls";
-import type { CmsD1Binding, CmsR2Binding, CloudflareEnv } from "@tom/utils/config";
-import { readCloudflareEnv, tenantFromValue } from "@tom/utils/config";
+import type { CmsD1Binding, CmsR2Binding } from "@tom/utils/config";
+import { tenantFromValue } from "@tom/utils/config";
+import { CmsD1BindingPort } from "@tom/utils/cms-d1-binding-port";
+import { CmsR2BindingPort } from "@tom/utils/cms-r2-binding-port";
+import { Env } from "@tom/utils/env";
 import { hasSessionCredential } from "@tom/utils/session";
 import { workerCache } from "@tom/utils/http";
-import { getRequestEnv, logContextFromRequest, runEffect } from "@tom/utils/worker";
+import { getRequestEnv, logContextFromRequest, runEffect, toErrorMessage } from "@tom/utils/worker";
+
 import { toOpenApiSchema } from "../openapi";
 import { isAdminEmail, parseAdminEmails } from "@tom/utils/auth";
 import { createAuthFromEnv, requireSession } from "../auth/operations";
-import type { MediaUpload } from "./operations";
+import type { MediaUpload } from "./commands";
 
 export const cmsListQuerySchema = toOpenApiSchema(CmsPagingSchema);
 
@@ -26,57 +45,34 @@ export const cmsMediaParamsSchema = toOpenApiSchema(CmsMediaParamsSchema);
 
 const CmsRevisionParamsSchema = Schema.Struct({ slug: Schema.String, revId: Schema.String });
 
-/** Decode Elysia input at the route boundary; invalid input maps to 400. */
-export const decodeBoundary = <A, I, B>(
-  schema: Schema.Codec<A, I>,
-  input: B,
-  message: string,
-  operation: string,
-): Effect.Effect<A, CmsError> =>
-  Schema.decodeUnknownEffect(schema)(input).pipe(
-    Effect.mapError(
-      (cause) =>
-        new CmsError({
-          message,
-          status: HttpStatus.BadRequest,
-          operation,
-          cause,
-        }),
-    ),
-  );
+export const cmsRevisionParamsSchema = toOpenApiSchema(CmsRevisionParamsSchema);
 
-/** Decode Elysia query input into paging at the route boundary. */
-export const decodePagingQuery = <Q>(
-  query: Q,
-  operation: string,
-): Effect.Effect<CmsPaging, CmsError> =>
-  decodeBoundary(CmsPagingSchema, query, "Invalid paging parameters", operation);
+export const cmsPostBodySchema = toOpenApiSchema(CmsPostInputSchema);
+export const cmsWorkBodySchema = toOpenApiSchema(CmsWorkInputSchema);
+export const cmsCategoryBodySchema = toOpenApiSchema(CmsCategoryInputSchema);
+export const cmsRestoreBodySchema = toOpenApiSchema(CmsRestoreInputSchema);
 
-/** Decode Elysia route params at the boundary (Elysia types them optional). */
-export const decodeSlugParams = <P>(
-  params: P,
-  operation: string,
-): Effect.Effect<{ readonly slug: string }, CmsError> =>
-  decodeBoundary(CmsSlugParamsSchema, params, "Invalid slug parameter", operation);
+export const cmsPostResponseSchema = toOpenApiSchema(CmsPostSchema);
+export const cmsWorkResponseSchema = toOpenApiSchema(CmsWorkSchema);
+export const cmsCategoryResponseSchema = toOpenApiSchema(CmsCategorySchema);
+export const cmsCategoryCreateResponseSchema = toOpenApiSchema(
+  Schema.Struct({ id: Schema.String, slug: Schema.String, title: Schema.String }),
+);
+export const cmsMediaResponseSchema = toOpenApiSchema(CmsMediaSchema);
+export const cmsCategoryListSchema = toOpenApiSchema(Schema.Array(CmsCategorySchema));
+export const cmsMediaUsageResponseSchema = toOpenApiSchema(CmsMediaUsageSchema);
+export const cmsDeleteResponseSchema = toOpenApiSchema(Schema.Struct({ id: Schema.String }));
 
-export const decodeMediaParams = <P>(
-  params: P,
-  operation: string,
-): Effect.Effect<{ readonly id: string }, CmsError> =>
-  decodeBoundary(CmsMediaParamsSchema, params, "Invalid media id parameter", operation);
-
-/** Decode revision route params at the boundary (Elysia types them optional). */
-export const decodeRevisionParams = <P>(
-  params: P,
-  operation: string,
-): Effect.Effect<{ readonly slug: string; readonly revId: string }, CmsError> =>
-  decodeBoundary(CmsRevisionParamsSchema, params, "Invalid revision parameter", operation);
-
-const decodeRestoreInput = <B>(
-  body: B,
-  operation: string,
-): Effect.Effect<{ readonly revisionId: string }, CmsError> =>
-  decodeBoundary(CmsRestoreInputSchema, body, "Invalid restore body", operation);
+export const cmsPostListSchema = toOpenApiSchema(CmsListResponseSchema(CmsPostSchema));
+export const cmsWorkListSchema = toOpenApiSchema(CmsListResponseSchema(CmsWorkSchema));
+export const cmsPostSummaryListSchema = toOpenApiSchema(
+  CmsListResponseSchema(CmsPostSummarySchema),
+);
+export const cmsWorkSummaryListSchema = toOpenApiSchema(
+  CmsListResponseSchema(CmsWorkSummarySchema),
+);
+export const cmsMediaListSchema = toOpenApiSchema(CmsListResponseSchema(CmsMediaSchema));
+export const cmsRevisionListSchema = toOpenApiSchema(Schema.Array(CmsRevisionMetaSchema));
 
 /**
  * Fail closed when a CMS storage binding is missing. `Option` does the
@@ -99,11 +95,26 @@ const requireBinding = <B>(
   );
 
 /** Fail closed when the CMS D1 binding is missing. */
-export const requireCmsD1 = (env: CloudflareEnv): Effect.Effect<CmsD1Binding, CmsError> =>
-  requireBinding(env.CMS_D1, "CMS storage not configured", "require_cms_d1");
+export const requireCmsD1: Effect.Effect<CmsD1Binding, CmsError> = Effect.serviceOption(
+  CmsD1BindingPort,
+).pipe(
+  Effect.flatMap((option) =>
+    requireBinding(Option.getOrUndefined(option), "CMS storage not configured", "require_cms_d1"),
+  ),
+);
+
 /** Fail closed when the CMS media bucket binding is missing. */
-export const requireCmsR2 = (env: CloudflareEnv): Effect.Effect<CmsR2Binding, CmsError> =>
-  requireBinding(env.CMS_MEDIA, "CMS media storage not configured", "require_cms_r2");
+export const requireCmsR2: Effect.Effect<CmsR2Binding, CmsError> = Effect.serviceOption(
+  CmsR2BindingPort,
+).pipe(
+  Effect.flatMap((option) =>
+    requireBinding(
+      Option.getOrUndefined(option),
+      "CMS media storage not configured",
+      "require_cms_r2",
+    ),
+  ),
+);
 
 /**
  * Worker Cache API for hot media bytes. Edge CDN caching covers
@@ -130,63 +141,81 @@ export const putFileCache = (url: string, response: Response): Effect.Effect<voi
 /**
  * Best-effort admin check for reads: a live session unlocks drafts,
  * anything else falls back to published-only. Never fails, so anonymous
- * readers never see auth errors. Resolve the env first: production keeps
+ * readers never see auth errors. Read `Env` from context: production keeps
  * BETTER_AUTH_SECRET and the provider keys in the TOM_SECRETS bundle, so
  * the raw worker env cannot build an auth instance. Fast-path: without a
  * session credential (see hasSessionCredential) there is no session to
- * load, so skip the store read, auth init and the D1 lookup entirely —
- * public reads stay at 2-3 D1 queries instead of 3-4.
+ * load, so skip auth init and the D1 lookup entirely — public reads stay
+ * at 2-3 D1 queries instead of 3-4.
+ *
+ * A session alone is not enough: the allowlist can change after sign-in
+ * (and another tenant's provider may issue sessions), so membership is
+ * re-checked on every read, exactly as `requireAuthor` does for writes.
  */
-export const optionalSession = (
-  request: Request,
-  env: CloudflareEnv,
-): Effect.Effect<boolean, never> => {
+export const draftsVisible = (request: Request): Effect.Effect<boolean> => {
+  // No session credential means no session to load. Check before building the
+  // Env layer, so an anonymous read never touches the Secrets Store.
   if (!hasSessionCredential(request)) return Effect.succeed(false);
   return Effect.gen(function* () {
-    const auth = yield* Effect.gen(function* () {
-      const resolved = yield* Effect.tryPromise({
-        try: () => readCloudflareEnv(env),
-        catch: (cause) =>
-          new CmsError({
-            message: "Failed to read Cloudflare env for CMS read auth",
-            status: HttpStatus.InternalServerError,
-            operation: "optional_session",
-            cause,
-          }),
-      });
-      return yield* createAuthFromEnv(resolved);
-    }).pipe(
-      Effect.tapError((cause) =>
-        Effect.logWarning("CMS read auth unavailable; serving published-only", {
-          cause: String(cause),
-        }),
-      ),
+    const resolved = yield* Env;
+    const auth = yield* createAuthFromEnv(resolved);
+    const author = yield* requireSession(auth, request.headers);
+    const maybeEmail = Option.filter(
+      Option.fromNullishOr(author.user.email),
+      Schema.is(Schema.String),
     );
-    yield* requireSession(auth, request.headers);
-    return true;
-  }).pipe(Effect.orElseSucceed(() => false));
+
+    return (
+      Option.isSome(maybeEmail) &&
+      isAdminEmail(maybeEmail.value, parseAdminEmails(resolved.CMS_ADMIN_EMAILS))
+    );
+  }).pipe(
+    Effect.provide(Env.layer(getRequestEnv(request))),
+    Effect.tapError((cause) =>
+      Effect.logWarning("CMS read auth unavailable; serving published-only", {
+        cause: toErrorMessage(cause),
+      }),
+    ),
+    Effect.orElseSucceed(() => false),
+  );
 };
 
 /** Run a CMS effect with request logging. CmsError failures reject and the
  * worker onError hook maps them to RFC 9457 problem responses, so route
  * return types stay precise for treaty clients. */
-export const runCms = <A>(effect: Effect.Effect<A, CmsError>, request: Request): Promise<A> =>
-  runEffect(effect, logContextFromRequest(request, "tom-api"));
+const cmsConfigError = (cause: unknown): CmsError =>
+  Schema.is(CmsError)(cause)
+    ? cause
+    : new CmsError({
+        message: "Failed to load configuration",
+        status: HttpStatus.InternalServerError,
+        operation: "cms_config",
+        cause,
+      });
+
+export const runCms = <A>(effect: Effect.Effect<A, CmsError>, request: Request): Promise<A> => {
+  const env = getRequestEnv(request);
+
+  return runEffect(
+    effect.pipe(
+      Effect.provide(Layer.mergeAll(CmsD1BindingPort.layer(env), CmsR2BindingPort.layer(env))),
+    ),
+    logContextFromRequest(request, "tom-api"),
+  );
+};
 
 /** Run a CMS read needing D1 with request logging. */
 export const withCms = <A>(
   request: Request,
   use: (db: CmsD1Binding) => Effect.Effect<A, CmsError>,
-): Promise<A> => {
-  const env = getRequestEnv(request);
-  return runCms(
+): Promise<A> =>
+  runCms(
     Effect.gen(function* () {
-      const db = yield* requireCmsD1(env);
+      const db = yield* requireCmsD1;
       return yield* use(db);
     }),
     request,
   );
-};
 
 /**
  * List status for the caller: a verified session (author) gets the
@@ -212,13 +241,13 @@ const listStatus = (
 };
 
 /**
- * Shared list pipeline: storage gate, paging decode, admin check, then the
- * service list fn. Works have no categories, so their routes reject the
- * filter instead of silently ignoring it.
+ * Shared list pipeline: storage gate, admin check, then the service list fn.
+ * Works have no categories, so their routes reject the filter instead of
+ * silently ignoring it.
  */
-export const runListQuery = <T, Q>(
+export const runListQuery = <T>(
   request: Request,
-  query: Q,
+  paging: CmsPaging,
   operation: string,
   allowCategory: boolean,
   list: (
@@ -227,11 +256,10 @@ export const runListQuery = <T, Q>(
     status: CmsStatusFilter,
   ) => Effect.Effect<CmsListResponse<T>, CmsError>,
 ): Promise<CmsListResponse<T>> => {
-  const env = getRequestEnv(request);
   return runCms(
     Effect.gen(function* () {
-      const db = yield* requireCmsD1(env);
-      const paging = yield* decodePagingQuery(query, operation);
+      const db = yield* requireCmsD1;
+
       if (
         !allowCategory &&
         (paging.category !== undefined || paging.excludeCategory !== undefined)
@@ -242,8 +270,10 @@ export const runListQuery = <T, Q>(
           operation,
         });
       }
-      const hasSession = yield* optionalSession(request, env);
+
+      const hasSession = yield* draftsVisible(request);
       const status = yield* listStatus(paging.status, hasSession, operation);
+
       return yield* list(db, paging, status);
     }),
     request,
@@ -262,28 +292,23 @@ export type AuthorContext = {
  * already checked by the guarded group in index.ts, and a live admin
  * session on the request cookies. Fail-closed on every branch.
  */
-export const requireAuthor = (request: Request): Effect.Effect<AuthorContext, CmsError> =>
+export const requireAuthor = (request: Request): Effect.Effect<AuthorContext, CmsError, Env> =>
   Effect.gen(function* () {
-    const env = yield* Effect.tryPromise({
-      try: () => readCloudflareEnv(getRequestEnv(request)),
-      catch: (cause) =>
-        new CmsError({
-          message: "Failed to load configuration",
-          status: HttpStatus.InternalServerError,
-          operation: "cms_auth",
-          cause,
-        }),
-    });
-    const db = yield* requireCmsD1(env);
-    const r2 = yield* requireCmsR2(env);
+    const env = yield* Env;
+    const db = yield* requireCmsD1;
+    const r2 = yield* requireCmsR2;
     const auth = yield* createAuthFromEnv(env);
     const author = yield* requireSession(auth, request.headers);
     // Sessions outlive allowlist edits: re-check membership on every
     // write so removing an email revokes access, not just future sign-ins.
-    const email = Option.filter(Option.fromNullishOr(author.user.email), Schema.is(Schema.String));
+    const maybeEmail = Option.filter(
+      Option.fromNullishOr(author.user.email),
+      Schema.is(Schema.String),
+    );
+
     if (
-      Option.isNone(email) ||
-      !isAdminEmail(email.value, parseAdminEmails(env.CMS_ADMIN_EMAILS))
+      Option.isNone(maybeEmail) ||
+      !isAdminEmail(maybeEmail.value, parseAdminEmails(env.CMS_ADMIN_EMAILS))
     ) {
       return yield* new CmsError({
         message: "Forbidden",
@@ -291,13 +316,25 @@ export const requireAuthor = (request: Request): Effect.Effect<AuthorContext, Cm
         operation: "cms_auth",
       });
     }
+
     return {
       db,
       r2,
       adapterUrl: env.ADAPTER_URL ?? LOCAL_SERVICE_URLS.adapter,
-      actor: email.value,
+      actor: maybeEmail.value,
     };
-  });
+  }).pipe(
+    Effect.mapError((cause) =>
+      Schema.is(CmsError)(cause)
+        ? cause
+        : new CmsError({
+            message: "Failed to load configuration",
+            status: HttpStatus.InternalServerError,
+            operation: "cms_auth",
+            cause,
+          }),
+    ),
+  );
 
 export const failInput = (message: string, operation: string): Effect.Effect<never, CmsError> =>
   Effect.fail(
@@ -310,8 +347,8 @@ export const failInput = (message: string, operation: string): Effect.Effect<nev
 
 export const withAuthor = <A>(
   request: Request,
-  use: (context: AuthorContext) => Effect.Effect<A, CmsError>,
-): Effect.Effect<A, CmsError> =>
+  use: (context: AuthorContext) => Effect.Effect<A, CmsError, Env>,
+): Effect.Effect<A, CmsError, Env> =>
   Effect.gen(function* () {
     const context = yield* requireAuthor(request);
     return yield* use(context);
@@ -336,17 +373,29 @@ export const requireWorksWritesAllowed = (request: Request): Effect.Effect<void,
 
 export const withWorksAuthor = <A>(
   request: Request,
-  use: (context: AuthorContext) => Effect.Effect<A, CmsError>,
-): Effect.Effect<A, CmsError> =>
+  use: (context: AuthorContext) => Effect.Effect<A, CmsError, Env>,
+): Effect.Effect<A, CmsError, Env> =>
   Effect.gen(function* () {
     yield* requireWorksWritesAllowed(request);
     return yield* withAuthor(request, use);
   });
 
-export const runWrite = <A>(request: Request, effect: Effect.Effect<A, CmsError>): Promise<A> =>
-  runEffect(effect, logContextFromRequest(request, "tom-api"));
+export const runWrite = <A>(
+  request: Request,
+  effect: Effect.Effect<A, CmsError, Env>,
+): Promise<A> => {
+  const env = getRequestEnv(request);
 
-export { decodeRestoreInput };
+  return runEffect(
+    effect.pipe(
+      Effect.provide(
+        Layer.mergeAll(CmsD1BindingPort.layer(env), CmsR2BindingPort.layer(env), Env.layer(env)),
+      ),
+      Effect.mapError(cmsConfigError),
+    ),
+    logContextFromRequest(request, "tom-api"),
+  );
+};
 
 // SVG is executable when served top-level, so it is never an upload
 // type (existing rows stay served, hardened by response headers).
@@ -372,6 +421,10 @@ const UploadFormSchema = Schema.Struct({
   alt: Schema.optional(Schema.String),
   caption: Schema.optional(Schema.String),
 });
+
+export const cmsUploadBodySchema = Schema.toStandardSchemaV1(UploadFormSchema);
+
+type UploadForm = typeof UploadFormSchema.Type;
 
 const asciiAt = (bytes: Uint8Array, offset: number, length: number): string => {
   let text = "";
@@ -449,20 +502,17 @@ const detectUploadMime = (bytes: Uint8Array): string | null => {
 };
 
 /** Decode a multipart upload body at the route boundary. */
-export const decodeUploadBody = <B>(
-  body: B,
+export const decodeUploadBody = (
+  body: UploadForm,
   operation: string,
 ): Effect.Effect<MediaUpload, CmsError> =>
   Effect.gen(function* () {
-    const { file, alt, caption } = yield* decodeBoundary(
-      UploadFormSchema,
-      body,
-      "Missing upload file",
-      operation,
-    );
+    const { file, alt, caption } = body;
+
     if (file.size === 0) {
       return yield* failInput("Upload file is empty", operation);
     }
+
     if (file.size > MAX_UPLOAD_BYTES) {
       return yield* new CmsError({
         message: "Upload file too large",
@@ -470,9 +520,11 @@ export const decodeUploadBody = <B>(
         operation,
       });
     }
+
     if (!UPLOAD_MIMES.has(file.type)) {
       return yield* failInput(`Unsupported upload type: ${file.type}`, operation);
     }
+
     const bytes = yield* Effect.tryPromise({
       try: () => file.arrayBuffer(),
       catch: (cause) =>
@@ -484,9 +536,11 @@ export const decodeUploadBody = <B>(
         }),
     });
     const detected = detectUploadMime(new Uint8Array(bytes));
+
     if (detected === null || detected !== file.type) {
       return yield* failInput(`Upload bytes do not match type: ${file.type}`, operation);
     }
+
     return {
       name: sanitizeFileName(file.name),
       mime: file.type,

@@ -1,7 +1,6 @@
 import { Elysia } from "elysia";
-import { Effect } from "effect";
-import { restoreRevision } from "./operations";
-import { decodeRestoreInput, decodeSlugParams, runWrite, withAuthor } from "./shared";
+import { restoreRevision } from "./commands";
+import { cmsRestoreBodySchema, cmsSlugParamsSchema, runWrite, withAuthor } from "./shared";
 
 export const restorePostRevisionRoute = new Elysia().post(
   "/posts/:slug/restore",
@@ -9,11 +8,12 @@ export const restorePostRevisionRoute = new Elysia().post(
     runWrite(
       request,
       withAuthor(request, ({ db, actor, adapterUrl }) =>
-        Effect.gen(function* () {
-          const { slug } = yield* decodeSlugParams(params, "restore_revision");
-          const { revisionId } = yield* decodeRestoreInput(body, "restore_revision");
-          return yield* restoreRevision(db, "post", slug, revisionId, actor, adapterUrl);
-        }),
+        restoreRevision(db, "post", params.slug, body.revisionId, actor, adapterUrl),
       ),
     ),
+  {
+    params: cmsSlugParamsSchema,
+    body: cmsRestoreBodySchema,
+    detail: { description: "Restore a post revision", tags: ["cms"] },
+  },
 );
