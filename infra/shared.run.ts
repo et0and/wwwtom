@@ -171,10 +171,13 @@ export default Stack(
   },
   Effect.gen(function* () {
     const stage = yield* Stage;
-    const [store, queue, dlq] = yield* Effect.all([secretsStore, tomQueue, tomQueueDlq]);
-    // Previews never touch the account bundle: they read the preview Infisical
-    // environment and bind it as a worker secret in each app stack.
-    const secrets = isPreviewStage(stage) ? undefined : yield* tomSecrets(yield* tomSecretBundle);
+    const isPreview = isPreviewStage(stage);
+    // Previews never touch the account Secrets Store: their token has no
+    // Secrets Store permission. They read the preview Infisical environment and
+    // bind it as a worker secret in each app stack.
+    const store = isPreview ? undefined : yield* secretsStore;
+    const secrets = isPreview ? undefined : yield* tomSecrets(yield* tomSecretBundle);
+    const [queue, dlq] = yield* Effect.all([tomQueue, tomQueueDlq]);
 
     // The Axiom resources are org-level and can only have one owner, so only
     // production registers them; other stages would fight over ownership on
@@ -183,7 +186,7 @@ export default Stack(
     const axiom = stage === "production" ? yield* axiomResources : undefined;
 
     return {
-      secretsStore: store.storeName,
+      ...(store && { secretsStore: store.storeName }),
       ...(secrets && { tomSecrets: secrets.secretName }),
       tomQueue: queue.queueName,
       tomQueueDlq: dlq.queueName,
