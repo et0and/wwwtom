@@ -1,3 +1,20 @@
+# [5.3.0](https://github.com/et0and/wwwtom/compare/v5.2.2...v5.3.0) (2026-12-14)
+
+
+### Bug Fixes
+
+* **security:** bound image resize parameters and redirects ([#286](https://github.com/et0and/wwwtom/issues/286)) ([14b7a94](https://github.com/et0and/wwwtom/commit/14b7a94b5e13083f84ca3fbb65779bb36ea874ae))
+* **security:** constrain guestbook fediverse fetches to the instance origin ([#287](https://github.com/et0and/wwwtom/issues/287)) ([783e820](https://github.com/et0and/wwwtom/commit/783e8207286cb5bf009957d555eb27aaac1604b0))
+* **security:** escape script breakouts in JSON-LD output ([#285](https://github.com/et0and/wwwtom/issues/285)) ([cc0663a](https://github.com/et0and/wwwtom/commit/cc0663a98bd9bc7d9fc756cc80505ff6d1e408aa))
+* **security:** stop logging guestbook session tokens ([#283](https://github.com/et0and/wwwtom/issues/283)) ([b1b4f3e](https://github.com/et0and/wwwtom/commit/b1b4f3e84caa6bc09c5faeb803cf0b5bca72eff8))
+* **workflows:** skip generated Storybook output in repo conventions ([#298](https://github.com/et0and/wwwtom/issues/298)) ([82d09eb](https://github.com/et0and/wwwtom/commit/82d09eb2fb35f527f2df54ed8cfa11784664a881))
+
+
+### Features
+
+* **ci:** add the mutant.cafe mutation advisory ([#297](https://github.com/et0and/wwwtom/issues/297)) ([cc8a134](https://github.com/et0and/wwwtom/commit/cc8a1343bb7bf89994c441b2052c2a3444e40661))
+* **infra:** source TOM_SECRETS from Infisical ([#291](https://github.com/et0and/wwwtom/issues/291)) ([3733edb](https://github.com/et0and/wwwtom/commit/3733edb62bf17e9b4227db8830c9b5675d616d48))
+
 ## [5.2.2](https://github.com/et0and/wwwtom/compare/v5.2.1...v5.2.2) (2026-12-06)
 
 
