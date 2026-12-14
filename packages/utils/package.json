@@ -32,6 +32,7 @@
   "scripts": {
     "test": "vitest run",
     "test:mutation": "stryker run",
+    "test:mutants": "mutant-cafe --tsconfig tsconfig.mutants.json",
     "lint": "oxlint",
     "typecheck": "tsc --noEmit"
   },
@@ -49,8 +50,9 @@
     "@stryker-mutator/core": "10.1.1",
     "@stryker-mutator/vitest-runner": "10.1.1",
     "@types/node": "^26.2.0",
+    "mutant-cafe": "0.2.0",
     "typescript": "catalog:",
     "vite": "^8.1.6",
-    "vitest": "4.1.10"
+    "vitest": "catalog:"
   }
 }

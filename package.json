@@ -18,6 +18,7 @@
     "typecheck": "turbo run typecheck",
     "test": "echo 'Running vitest via turbo...' && turbo run test",
     "test:mutation": "pnpm --filter @tom/utils test:mutation",
+    "test:mutants": "pnpm --filter @tom/utils test:mutants",
     "test:e2e": "pnpm --filter @tom/e2e test:e2e",
     "test:all": "pnpm test && pnpm test:e2e",
     "test:update": "cd apps/web && npx vitest run --update && cd ../../packages/utils && npx vitest run --update && cd ../icons && npx vitest run --update && cd ../workflows && npx vitest run --update",
