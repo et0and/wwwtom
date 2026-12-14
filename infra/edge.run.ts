@@ -119,7 +119,6 @@ const PROBE_PATHS = [
   "docker-compose",
   "backup.",
   "/backup/",
-  "/backups",
   ".backup",
   "composer.lock",
   "pipfile.lock",
@@ -148,6 +147,7 @@ const ROOT_PROBE_PATHS = [
   "/server-status",
   "/actuator",
   "/backup",
+  "/backups",
 ] as const;
 
 const pathContains = (paths: ReadonlyArray<string>): string =>
