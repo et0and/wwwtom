@@ -30,7 +30,14 @@ function walk(directory: string): string[] {
   return readdirSync(join(root, directory), { withFileTypes: true }).flatMap((entry) => {
     const path = `${directory}/${entry.name}`;
 
-    if (entry.name === "node_modules" || entry.name === ".git" || entry.name === "dist") {
+    if (
+      entry.name === "node_modules" ||
+      entry.name === ".git" ||
+      entry.name === "dist" ||
+      // Storybook's generated manager bundle contains "@deprecated" strings.
+      // It is build output, not source, and must not fail the release pre-push scan.
+      entry.name === "storybook-static"
+    ) {
       return [];
     }
 
