@@ -27,7 +27,7 @@
     "takumi-js": "2.13.7"
   },
   "devDependencies": {
-    "@better-auth/kysely-adapter": "1.7.18",
+    "@better-auth/kysely-adapter": "1.7.30",
     "kysely": "0.29.5",
     "vitest": "catalog:"
   }
