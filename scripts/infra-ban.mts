@@ -18,7 +18,7 @@
  *
  * Env:
  *   CLOUDFLARE_API_TOKEN   needs Account: Read, Account Analytics: Read,
- *                          Zone: Read and Account Firewall Access Rules: Edit
+ *                          Zone: Read and Zone Firewall Access Rules: Edit
  *   CLOUDFLARE_ACCOUNT_ID  else discovered from GET /accounts
  */
 
@@ -432,8 +432,8 @@ const topProbeIps = async (
           limit: 100,
           filter: {
             datetime_geq: "${sinceIso}",
-            // Cloudflare product traffic (Workers subrequests, purges) is not
-            // an eyeball client, so it is never a ban candidate.
+            # Cloudflare product traffic (Workers subrequests, purges) is not
+            # an eyeball client, so it is never a ban candidate.
             requestSource: "eyeball",
             AND: [
               { OR: [${OWN_HOST_CLAUSES.join(", ")}] },
@@ -532,7 +532,7 @@ const applyZone = async (
     const message = cause instanceof Error ? cause.message : String(cause);
     console.warn(`cannot read ${zone.name} access rules: ${message}`);
     console.warn(
-      "dry run continues with candidates only; apply needs Account Firewall Access Rules: Edit",
+      "dry run continues with candidates only; apply needs Zone Firewall Access Rules: Edit",
     );
     return [] as ReadonlyArray<AccessRule>;
   });
@@ -602,7 +602,7 @@ main().then(
     console.error(`infra-ban failed: ${message}`);
     if (/\b403\b|10000|Authentication/.test(message)) {
       console.error(
-        "the token needs Account: Read, Account Analytics: Read, Zone: Read and Account Firewall Access Rules: Edit",
+        "the token needs Account: Read, Account Analytics: Read, Zone: Read and Zone Firewall Access Rules: Edit",
       );
     }
     process.exit(1);

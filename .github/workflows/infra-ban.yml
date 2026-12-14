@@ -13,7 +13,7 @@ concurrency:
 jobs:
   ban:
     name: Ban loud scanner IPs
-    runs-on: namespace-profile-yufugumi
+    runs-on: ubuntu-latest
     env:
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_DEFAULT_ACCOUNT_ID }}
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}

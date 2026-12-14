@@ -106,4 +106,26 @@ describe("Fediverse OAuth initiate", () => {
     expect(stored[0]?.session_token).not.toBe(stored[1]?.session_token);
     expect(stored[0]?.state).not.toBe(stored[1]?.state);
   });
+
+  it.each([
+    "tom@evil.example:8443",
+    "tom@127.0.0.1",
+    "tom@127.1",
+    "tom@169.254.169",
+    "tom@0xA9.254.169.254",
+    "tom@0177.0.0.1",
+    "tom@999.999.999",
+    "tom@1.2.3.4.5",
+    "tom@evil.example/path",
+    "tom@localhost",
+    "tom@[::1]",
+  ])("rejects the instance in %s", async (handle) => {
+    await expect(
+      Effect.runPromise(
+        initiateAuth(handle, "https://adapter.tom.so/guestbook/callback").pipe(
+          Effect.provide(Layer.merge(Layer.succeed(DatabaseService, stubDatabase()), cryptoLayer)),
+        ),
+      ),
+    ).rejects.toMatchObject({ _tag: "GuestbookValidationError" });
+  });
 });

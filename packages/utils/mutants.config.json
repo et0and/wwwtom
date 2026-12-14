@@ -1,0 +1,5 @@
+{
+  "jobs": 4,
+  "include": ["src/**/*.ts"],
+  "exclude": ["**/{test,tests,__tests__,__mocks__}/**"]
+}

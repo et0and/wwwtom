@@ -56,6 +56,7 @@ const fetchNodeinfoVersion = Effect.fn("fetchNodeinfoVersion")(function* (
   const res = yield* Effect.tryPromise({
     try: () =>
       fetch(href, {
+        redirect: "manual",
         signal: AbortSignal.timeout(20000),
       }),
     catch: (error) =>
@@ -97,6 +98,7 @@ export const detector = Effect.fn("detector")(function* (url: string) {
   const res = yield* Effect.tryPromise({
     try: () =>
       fetch(`${url}/.well-known/nodeinfo`, {
+        redirect: "manual",
         signal: AbortSignal.timeout(20000),
       }),
     catch: (error) =>
@@ -140,6 +142,16 @@ export const detector = Effect.fn("detector")(function* (url: string) {
   }
 
   const version = link.rel === NODEINFO_VERSIONS["2.1"] ? "2.1" : "2.0";
-  const nodeinfo = yield* fetchNodeinfoVersion(link.href, version);
+  // The link comes from the remote instance, so it can point anywhere. Keep
+  // the follow-up fetch on the instance we already chose and on https.
+  const linkUrl = yield* Effect.try({
+    try: () => new URL(link.href, url),
+    catch: (cause) => new NodeinfoError({ message: "Invalid nodeinfo link", cause }),
+  });
+  const instanceUrl = new URL(url);
+  if (linkUrl.protocol !== "https:" || linkUrl.origin !== instanceUrl.origin) {
+    return yield* new NodeinfoError({ message: "Nodeinfo link is outside the instance" });
+  }
+  const nodeinfo = yield* fetchNodeinfoVersion(linkUrl.toString(), version);
   return yield* detectFromNodeinfo(nodeinfo.software, nodeinfo.metadata);
 });

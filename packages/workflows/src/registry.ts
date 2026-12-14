@@ -5,6 +5,7 @@ import { ci } from "./definitions/ci";
 import { deploy } from "./definitions/deploy";
 import { e2e } from "./definitions/e2e";
 import { infraBan } from "./definitions/infra-ban";
+import { mutation } from "./definitions/mutation";
 import { opencode } from "./definitions/opencode";
 import { prComments } from "./definitions/pr-comments";
 import { prReview } from "./definitions/pr-review";
@@ -23,6 +24,7 @@ export const definitions: ReadonlyArray<Definition> = [
   ci,
   deploy,
   e2e,
+  mutation,
   release,
   srht,
   preview,

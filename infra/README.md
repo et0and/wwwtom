@@ -195,7 +195,7 @@ addresses, requires at least 200 probe requests in the hour, and keeps at most
 rules, so this does not consume the WAF rule budget.
 
 The token needs **Account: Read**, **Account Analytics: Read**, **Zone:
-Read** and **Account Firewall Access Rules: Edit**. The existing
+Read** and **Zone Firewall Access Rules: Edit**. The existing
 `CLOUDFLARE_API_TOKEN` must be granted the last permission, or the job fails
 at the rule listing step. Run `node scripts/infra-ban.mts --dry-run` to see
 candidates without writing. If the workflow is disabled, the last rules stay
