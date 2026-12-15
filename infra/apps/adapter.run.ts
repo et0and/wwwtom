@@ -7,11 +7,12 @@ import { Stack } from "alchemy/Stack";
 import { Stage } from "alchemy/Stage";
 import { retain } from "alchemy/RemovalPolicy";
 import {
+  isPreviewStage,
+  secretBundleForStage,
   stageHost,
   stageWebHost,
   sophieStageHost,
   sophieWebHost,
-  tomSecrets,
   workerObservability,
 } from "../shared.run.ts";
 import { resolveTomSecrets } from "../secrets/tom-secrets.ts";
@@ -57,6 +58,10 @@ const stripKeys = (
 const devSecretOverride = (name: string, value: string | undefined): Record<string, string> =>
   value === undefined ? {} : { [name]: value };
 
+/** Previews must not reach the production Postgres through Hyperdrive. */
+const bindsHyperdrive = (stage: string, isAlchemyDev: boolean): boolean =>
+  !isAlchemyDev && !isPreviewStage(stage);
+
 export const adapter = Effect.gen(function* () {
   const stage = yield* Stage;
   const isAlchemyDev = yield* ALCHEMY_DEV;
@@ -66,7 +71,7 @@ export const adapter = Effect.gen(function* () {
   // split into plain vars instead.
   const source = yield* resolveTomSecrets;
   const deployBundle = source.secrets;
-  const sharedSecrets = isAlchemyDev ? undefined : yield* tomSecrets(source.json);
+  const sharedSecrets = isAlchemyDev ? undefined : yield* secretBundleForStage(stage, source);
 
   // Per-tenant isolation for the dev split: neither adapter mints sessions,
   // runs OAuth flows, or calls OpenCode Go, so both drop those provider keys
@@ -104,6 +109,9 @@ export const adapter = Effect.gen(function* () {
     ? undefined
     : yield* Cloudflare.Worker.ref("wwwtom-api", { stack: "wwwtom-api" });
 
+  // Previews must not reach the production Postgres through Hyperdrive.
+  const hyperdrive = bindsHyperdrive(stage, isAlchemyDev) ? yield* webHyperdrive : undefined;
+
   const worker = yield* Cloudflare.Worker("wwwtom-adapter", {
     main: `${rootDir}/apps/adapter/src/index.ts`,
     compatibility: { date: "2025-12-10", flags: ["nodejs_compat"] },
@@ -129,14 +137,10 @@ export const adapter = Effect.gen(function* () {
       WORK_QUEUE: tomQueue.pipe(retain()),
       FRAME_KV: frameKv,
       ...(apiWorker && { API: apiWorker }),
-      ...(isAlchemyDev
-        ? undefined
-        : {
-            ...(sharedSecrets && { TOM_SECRETS: sharedSecrets }),
-            // The only worker that reads `databaseUrl`, so it is the only
-            // stack that declares the connection — one per stage.
-            HYPERDRIVE: webHyperdrive,
-          }),
+      ...(sharedSecrets && { TOM_SECRETS: sharedSecrets }),
+      // The only worker that reads `databaseUrl`, so it is the only stack that
+      // declares the connection — one per stage. Previews have no database.
+      ...(hyperdrive && { HYPERDRIVE: hyperdrive }),
       ...(axiomToken && { AXIOM_TOKEN: axiomToken }),
       ...(isAlchemyDev
         ? {
@@ -173,11 +177,7 @@ export const adapter = Effect.gen(function* () {
       TOM_STAGE: stage,
       TENANT: "sophie",
       ...sophieAdapterDevSecrets,
-      ...(isAlchemyDev
-        ? undefined
-        : {
-            ...(sharedSecrets && { TOM_SECRETS: sharedSecrets }),
-          }),
+      ...(sharedSecrets && { TOM_SECRETS: sharedSecrets }),
       ...(axiomToken && { AXIOM_TOKEN: axiomToken }),
       ...(isAlchemyDev
         ? {

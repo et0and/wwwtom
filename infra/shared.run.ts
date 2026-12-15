@@ -139,11 +139,26 @@ export const tomSecrets = (source: SecretBundle | Redacted.Redacted<string>) =>
     }).pipe(retain());
   }).pipe(
     // Store secrets carry no ownership tags, so the provider's `read` brands
-    // every name match `Unowned`. Every stage writes the same account-level
-    // bundle, so taking over a secret an earlier stage created is correct and
-    // keeps a fresh preview stage from failing on the shared name.
+    // every name match `Unowned`. Every non-preview stage writes the same
+    // account-level bundle, so taking over a secret an earlier stage created
+    // is correct.
     adopt(true),
   );
+
+/** PR preview stages run branch code: they must never see production secrets. */
+export const isPreviewStage = (stage: string): boolean => stage.startsWith("pr-");
+
+/**
+ * The bundle a stage binds as `TOM_SECRETS`. Production, dev and staging own
+ * the account-level Secrets Store secret. PR previews read a throwaway
+ * Infisical environment and bind the resolved bundle as a plain worker secret,
+ * so `CLOUDFLARE_PREVIEW_API_TOKEN` needs no Secrets Store permission and a
+ * branch cannot write (or read) the account bundle.
+ */
+export const secretBundleForStage = (
+  stage: string,
+  source: { readonly json: Redacted.Redacted<string> },
+) => (isPreviewStage(stage) ? Effect.succeed(source.json) : tomSecrets(source.json));
 
 export default Stack(
   "wwwtom",
@@ -156,9 +171,13 @@ export default Stack(
   },
   Effect.gen(function* () {
     const stage = yield* Stage;
-    const [store, queue, dlq] = yield* Effect.all([secretsStore, tomQueue, tomQueueDlq]);
-    const bundle = yield* tomSecretBundle;
-    const secrets = yield* tomSecrets(bundle);
+    const isPreview = isPreviewStage(stage);
+    // Previews never touch the account Secrets Store: their token has no
+    // Secrets Store permission. They read the preview Infisical environment and
+    // bind it as a worker secret in each app stack.
+    const store = isPreview ? undefined : yield* secretsStore;
+    const secrets = isPreview ? undefined : yield* tomSecrets(yield* tomSecretBundle);
+    const [queue, dlq] = yield* Effect.all([tomQueue, tomQueueDlq]);
 
     // The Axiom resources are org-level and can only have one owner, so only
     // production registers them; other stages would fight over ownership on
@@ -167,8 +186,8 @@ export default Stack(
     const axiom = stage === "production" ? yield* axiomResources : undefined;
 
     return {
-      secretsStore: store.storeName,
-      tomSecrets: secrets.secretName,
+      ...(store && { secretsStore: store.storeName }),
+      ...(secrets && { tomSecrets: secrets.secretName }),
       tomQueue: queue.queueName,
       tomQueueDlq: dlq.queueName,
       ...(axiom && {

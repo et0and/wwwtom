@@ -8,11 +8,11 @@ import { Stage } from "alchemy/Stage";
 import { retain } from "alchemy/RemovalPolicy";
 import { resolveDeploySecrets } from "./api.secrets.ts";
 import {
+  secretBundleForStage,
   sophieStageHost,
   sophieWebHost,
   stageHost,
   stageWebHost,
-  tomSecrets,
   workerObservability,
 } from "../shared.run.ts";
 import { resolveTomSecrets } from "../secrets/tom-secrets.ts";
@@ -42,7 +42,7 @@ export const api = Effect.gen(function* () {
     sophieGoogleClientId,
     sophieGoogleClientSecret,
   } = yield* resolveDeploySecrets(isAlchemyDev, source.secrets);
-  const sharedSecrets = isAlchemyDev ? undefined : yield* tomSecrets(source.json);
+  const sharedSecrets = isAlchemyDev ? undefined : yield* secretBundleForStage(stage, source);
 
   // The Axiom ingest token is minted by the shared stack (production only);
   // reference it there instead of re-registering, which would fight over

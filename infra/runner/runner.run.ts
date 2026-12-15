@@ -5,7 +5,7 @@ import { ConfigError } from "effect/Config";
 import { SourceError } from "effect/ConfigProvider";
 import { Stack } from "alchemy/Stack";
 import { Stage } from "alchemy/Stage";
-import { stageHost, tomSecrets } from "../shared.run.ts";
+import { secretBundleForStage, stageHost } from "../shared.run.ts";
 import { resolveTomSecrets } from "../secrets/tom-secrets.ts";
 
 export const runner = Effect.gen(function* () {
@@ -16,7 +16,7 @@ export const runner = Effect.gen(function* () {
   // Secrets Store bindings are not supported in local workerd mode, so under
   // `alchemy dev` the Infisical bundle is split into plain vars instead.
   const devSecrets = isAlchemyDev ? source.secrets : {};
-  const sharedSecrets = isAlchemyDev ? undefined : yield* tomSecrets(source.json);
+  const sharedSecrets = isAlchemyDev ? undefined : yield* secretBundleForStage(stage, source);
 
   // The Axiom ingest token is minted by the shared stack (production only);
   // reference it there instead of re-registering, which would fight over

@@ -36,6 +36,13 @@ Read the nearest one before changing that area.
 - names read like English; booleans read as assertions (`isEnabled`)
 - pick the domain by the area it serves; a new area gets a new directory
 
+## Security
+
+- PR previews use `CLOUDFLARE_PREVIEW_API_TOKEN` and the throwaway `preview`
+  Infisical environment; they never read or write the production secret
+  bundle. Production credentials live on the protected `production`
+  environment.
+
 ## Delivery
 
 - `dev` is the integration branch: branch off it, target PRs at it
