@@ -2,7 +2,7 @@
   "name": "@tom/monorepo",
   "private": true,
   "scripts": {
-    "prepare": "effect-tsgo patch --typescript --no-oxlint && husky",
+    "prepare": "effect-tsgo patch --typescript --no-oxlint && pnpm --filter @tom/icons generate && husky",
     "build": "turbo run build",
     "dev": "turbo run dev",
     "dev:web": "turbo run dev --filter=@tom/web",
