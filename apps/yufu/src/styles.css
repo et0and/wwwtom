@@ -1,18 +1,85 @@
-html {
-  background-color: #f7f7f8;
+@font-face {
+  font-family: "Offgrid Sans Bold";
+  src: url("/fonts/OffgridSansBold.woff2") format("woff2");
+  font-display: swap;
+  font-style: normal;
+  font-weight: 700;
 }
 
-@media (prefers-color-scheme: dark) {
-  html {
-    background-color: #151516;
-  }
+@font-face {
+  font-family: "Helvetica Now Display Bold";
+  src: url("/fonts/HelveticaNowDisplayBold.woff2") format("woff2");
+  font-display: swap;
+  font-style: normal;
+  font-weight: 700;
+}
+
+@font-face {
+  font-family: "Helvetica Now Text Medium";
+  src: url("/fonts/HelveticaNowTextMedium.woff2") format("woff2");
+  font-display: swap;
+  font-style: normal;
+  font-weight: 500;
+}
+
+@font-face {
+  font-family: "Helvetica Now Text Bold";
+  src: url("/fonts/HelveticaNowTextBold.woff2") format("woff2");
+  font-display: swap;
+  font-style: normal;
+  font-weight: 700;
+}
+
+@font-face {
+  font-family: "Offgrid Sans Bold Placeholder";
+  src: local("Arial");
+  ascent-override: 96.88%;
+  descent-override: 24.12%;
+  line-gap-override: 0%;
+  size-adjust: 100%;
+}
+
+@font-face {
+  font-family: "Helvetica Now Text Medium Placeholder";
+  src: local("Arial");
+  ascent-override: 104.46%;
+  descent-override: 33.88%;
+  line-gap-override: 0%;
+  size-adjust: 106.26%;
+}
+
+@font-face {
+  font-family: "Helvetica Now Text Bold Placeholder";
+  src: local("Arial");
+  ascent-override: 105.04%;
+  descent-override: 34.07%;
+  line-gap-override: 0%;
+  size-adjust: 105.68%;
+}
+
+@font-face {
+  font-family: "Helvetica Now Display Bold Placeholder";
+  src: local("Arial");
+  ascent-override: 107.96%;
+  descent-override: 35.02%;
+  line-gap-override: 0%;
+  size-adjust: 102.81%;
+}
+
+html {
+  background-color: #000;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 
 body {
   margin: 0;
+  background-color: #000;
+  font-family: sans-serif;
+  font-size: 12px;
 }
 
 ::selection {
-  background: #ffff00;
-  color: #000000;
+  background: transparent;
+  color: #8f8f8f;
 }
