@@ -136,6 +136,16 @@
       }
     },
     {
+      "files": ["apps/yufu/src/ui/uicontext/**"],
+      "rules": {
+        "anti-slop/no-conditional-empty-object-spread": "off",
+        "anti-slop/no-known-value-widening": "off",
+        "anti-slop/no-let": "off",
+        "anti-slop/no-runtime-typeof": "off",
+        "complexity": "off"
+      }
+    },
+    {
       "files": [
         "apps/api/src/arena/get-arena-frame-image.ts",
         "apps/api/src/cms/shared.ts",

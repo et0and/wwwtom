@@ -3,13 +3,14 @@ import { Locator } from "@effect/ui/testing";
 import { Effect } from "effect";
 import { test } from "vitest";
 
-import { YufuPage } from "../main";
+import { HomePage } from "../pages/HomePage";
 
-test("renders the about heading", async () => {
+test("renders the first quote", async () => {
+  sessionStorage.clear();
   await Effect.runPromise(
     Effect.gen(function* () {
-      const scene = yield* HtmlScene.make(YufuPage, {});
-      scene.expect(Locator.text("About")).toExist();
+      const scene = yield* HtmlScene.make(HomePage, {});
+      scene.expect(Locator.text("為せば成る")).toExist();
     }).pipe(Effect.scoped),
   );
 });
