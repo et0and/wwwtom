@@ -1,3 +1,10 @@
+# [5.4.0](https://github.com/et0and/wwwtom/compare/v5.3.0...v5.4.0) (2026-12-19)
+
+
+### Features
+
+* **yufu:** add routed WebGL shader editor ([#294](https://github.com/et0and/wwwtom/issues/294)) ([81bab29](https://github.com/et0and/wwwtom/commit/81bab29a82134e34a40e15c8b3b8aa7260c72e9a))
+
 # [5.3.0](https://github.com/et0and/wwwtom/compare/v5.2.2...v5.3.0) (2026-12-14)
 
 
