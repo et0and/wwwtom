@@ -100,9 +100,11 @@ Alpine image, cached whole in SQLite, with a persistent data disk made of
 binary into the data disk and starts a personal server with Rex's built-in
 Tailscale (`--tailscale`), so the machine is a device on your tailnet:
 connect with `rex -S https://rex.<tailnet>.ts.net`. Guest outbound traffic
-(apk, the Rex installer, Tailscale coordination/DERP) rides a
-Workers-native backend: raw TCP sockets for connections, DNS-over-HTTPS for
-lookups.
+(apk, Tailscale coordination/DERP) rides a Workers-native backend: raw TCP
+sockets for connections, DNS-over-HTTPS for lookups. The Rex release archive
+redirects to a Cloudflare-proxied host that guest raw sockets cannot reach,
+so the Worker fetches the archive, streams it into temporary SQLite chunks,
+and mounts it read-only in the guest for installation.
 
 - The production worker lives at `https://rex.tom.so`; other stages get
   `{stage}-rex.tom.so`. The domain is only the control plane (below). Rex
