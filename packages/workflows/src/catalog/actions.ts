@@ -1,4 +1,4 @@
-import type { UsesStep, With } from "../model";
+import type { RunStep, UsesStep, With } from "../model";
 
 /**
  * Third-party actions pinned to commit SHAs, with the release version as a
@@ -18,9 +18,15 @@ export const actionPins = {
   pnpmSetup: `pnpm/action-setup@${pnpmActionPin}`,
   setupBun: `oven-sh/setup-bun@${setupBunPin}`,
   uploadArtifact: `actions/upload-artifact@${uploadArtifactPin}`,
-  // The opencode action publishes only moving tags; there is no SHA to pin.
-  opencode: "anomalyco/opencode/github@latest",
 } as const;
+
+export const installOpencodeStep = (): RunStep => ({
+  name: "Install OpenCode",
+  run: [
+    "curl -fsSL https://opencode.ai/install | bash",
+    'echo "$HOME/.opencode/bin" >> "$GITHUB_PATH"',
+  ],
+});
 
 const localSetupAction = "./.github/actions/setup";
 

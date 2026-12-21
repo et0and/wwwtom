@@ -55,7 +55,9 @@ export const mutation = workflow("mutation", {
           env: { GH_TOKEN: "${{ github.token }}" },
           run: [
             'PR="${{ github.event.pull_request.number }}"',
-            `EXISTING=$(gh pr view "$PR" --json comments --jq '.comments[] | select(.body | startswith("${STICKY_MARKER}")) | .id' | tail -n 1)`,
+            'EXISTING=$(gh api "repos/${{ github.repository }}/issues/$PR/comments" --paginate --jq \'.[] | select(.body | startswith("' +
+              STICKY_MARKER +
+              "\")) | .id' | tail -n 1)",
             'if [ -n "$EXISTING" ]; then',
             "  jq -n --rawfile body \"$GITHUB_WORKSPACE/mutant-summary.md\" '{body: $body}' \\",
             '    | gh api -X PATCH "repos/${{ github.repository }}/issues/comments/$EXISTING" --input -',

@@ -40,6 +40,10 @@ jobs:
       - uses: ./.github/actions/setup
         with:
           install: "false"
+      - name: Install OpenCode
+        run: |-
+          curl -fsSL https://opencode.ai/install | bash
+          echo "$HOME/.opencode/bin" >> "$GITHUB_PATH"
       - name: Sign in to OpenCode
         run: |-
           oidc=$(curl -sSf --oauth2-bearer "$ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
@@ -53,18 +57,24 @@ jobs:
           echo "OPENCODE_API_KEY=$token" >> "$GITHUB_ENV"
         env:
           AUDIENCE: https://opencode.ai/console
-      - name: Triage
-        uses: anomalyco/opencode/github@latest
+      - name: Checkout PR head
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          model: opencode-go/deepseek-v4.1-flash
-          variant: low
-          prompt: |-
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Triage
+        run: opencode run --standalone --auto --archived --model "opencode-go/deepseek-v4.1-flash#low" "$PROMPT" > "$RUNNER_TEMP/triage.md"
+        env:
+          HUSKY: "0"
+          OPENCODE_CONFIG_CONTENT: '{"permissions":[{"action":"edit","resource":"*","effect":"deny"},{"action":"external_directory","resource":"*","effect":"deny"},{"action":"webfetch","resource":"*","effect":"deny"},{"action":"websearch","resource":"*","effect":"deny"}]}'
+          PROMPT: |-
             Triage pull request #${{ github.event.pull_request.number }}
             against its base branch. The PR head is checked out; see the
             change with `git diff ${{ env.PR_MERGE_BASE }} HEAD`, and read
             the files it touches for the parts that matter. Do not use `gh`
-            or the network, and stay inside the checkout — external
-            directory access is denied.
+            or the network, and stay inside the checkout. External
+            directory access, edits, webfetch and websearch are denied.
 
             Report only what is genuinely wrong: real defects, and
             violations of AGENTS.md or the nearest AGENTS.md in a
@@ -74,10 +84,12 @@ jobs:
             End with the review comment: the findings that matter, most
             important first, each with the file and the reason. Say plainly
             when a change is fine. If you find nothing, say so in one line.
-            The action posts your final response as the single comment.
+            Your final response is posted as the single PR comment.
 
             Do not edit files, do not push, do not approve, and do not
-            merge — this run must not change the branch it reviews.
+            merge: this run must not change the branch it reviews.
+      - name: Post triage comment
+        run: gh pr comment "$PR_NUMBER" --body-file "$RUNNER_TEMP/triage.md"
         env:
-          HUSKY: "0"
-          OPENCODE_CONFIG_CONTENT: '{"permission":{"external_directory":"deny"}}'
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}

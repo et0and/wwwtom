@@ -160,6 +160,11 @@ export class RunnerError extends Schema.TaggedError<RunnerError>()(
   messageCauseFields,
 ) {}
 
+export class RexError extends Schema.TaggedError<RexError, { readonly brand: unique symbol }>()(
+  "RexError",
+  messageCauseFields,
+) {}
+
 export class GitHubApiError extends Schema.TaggedError<GitHubApiError>()("GitHubApiError", {
   message: Schema.String,
   status: Schema.optional(Schema.Finite),
