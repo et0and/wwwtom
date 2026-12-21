@@ -43,6 +43,22 @@ export const opencode = workflow("opencode", {
           if: "steps.oc.outputs.triggered == 'true'",
         }),
         step({
+          name: "Reject stale comment",
+          if: onPullRequest,
+          env: {
+            GH_TOKEN: "${{ github.token }}",
+            PR_NUMBER: "${{ github.event.pull_request.number || github.event.issue.number }}",
+            COMMENT_AT: "${{ github.event.comment.created_at }}",
+          },
+          run: [
+            'pushed_at=$(gh api "repos/${{ github.repository }}/pulls/$PR_NUMBER" --jq .pushed_at)',
+            'if [[ $(date -d "$pushed_at" +%s) -gt $(date -d "$COMMENT_AT" +%s) ]]; then',
+            '  echo "PR changed after the triggering comment; ask again on the new head" >&2',
+            "  exit 1",
+            "fi",
+          ],
+        }),
+        step({
           name: "Checkout PR branch",
           if: onPullRequest,
           env: {

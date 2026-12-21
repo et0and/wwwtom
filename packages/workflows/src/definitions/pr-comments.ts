@@ -7,9 +7,9 @@ const onPullRequest =
   "steps.oc.outputs.triggered == 'true' && (github.event_name == 'pull_request_review_comment' || github.event.issue.pull_request != null)";
 
 /**
- * Any author may trigger this workflow as long as the PR carries the
- * `opencode` label; the oc-gate composite enforces both the label and the
- * trigger phrase.
+ * A contributor may trigger this workflow as long as the PR carries the
+ * `opencode` label; the oc-gate composite enforces the label and trigger
+ * phrase, while the job guard keeps execution to trusted commenters.
  */
 export const prComments = workflow("pr-comments", {
   name: "Respond to PR Comments",
@@ -21,7 +21,7 @@ export const prComments = workflow("pr-comments", {
   jobs: {
     respond: {
       "runs-on": "ubuntu-latest",
-      if: "contains(github.event.pull_request.labels.*.name, 'opencode') || contains(github.event.issue.labels.*.name, 'opencode')",
+      if: "(github.event_name == 'pull_request_review_comment' || github.event.issue.pull_request != null) && contains(fromJson('[\"OWNER\",\"MEMBER\",\"COLLABORATOR\"]'), github.event.comment.author_association) && (contains(github.event.pull_request.labels.*.name, 'opencode') || contains(github.event.issue.labels.*.name, 'opencode'))",
       permissions: {
         contents: "write",
         "pull-requests": "write",
@@ -42,6 +42,22 @@ export const prComments = workflow("pr-comments", {
         step({
           ...installOpencodeStep(),
           if: "steps.oc.outputs.triggered == 'true'",
+        }),
+        step({
+          name: "Reject stale comment",
+          if: onPullRequest,
+          env: {
+            GH_TOKEN: "${{ github.token }}",
+            PR_NUMBER: "${{ github.event.pull_request.number || github.event.issue.number }}",
+            COMMENT_AT: "${{ github.event.comment.created_at }}",
+          },
+          run: [
+            'pushed_at=$(gh api "repos/${{ github.repository }}/pulls/$PR_NUMBER" --jq .pushed_at)',
+            'if [[ $(date -d "$pushed_at" +%s) -gt $(date -d "$COMMENT_AT" +%s) ]]; then',
+            '  echo "PR changed after the triggering comment; ask again on the new head" >&2',
+            "  exit 1",
+            "fi",
+          ],
         }),
         step({
           name: "Checkout PR branch",
