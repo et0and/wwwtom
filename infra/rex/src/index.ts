@@ -571,35 +571,38 @@ export class RexKernel extends DurableObject<RexEnv> {
     const scriptMount = await vm.mount(REX_SCRIPT_MOUNT, new MemoryFs({ "install.sh": script }), {
       readOnly: true,
     });
-    const archiveMount = await vm.mount(
-      REX_ARCHIVE_MOUNT,
-      new ChunkedFileFs(REX_ARCHIVE_FILENAME, size, (chunk) => {
-        const row = this.ctx.storage.sql
-          .exec<{ readonly data: ArrayBuffer }>(
-            `SELECT data FROM ${REX_ARCHIVE_CHUNKS} WHERE chunk = ?`,
-            chunk,
-          )
-          .toArray()[0];
-        return row === undefined ? undefined : new Uint8Array(row.data);
-      }),
-      { readOnly: true },
-    );
     try {
-      const install = await this.execute(
-        vm,
-        "sh",
-        [
-          "-c",
-          `mkdir -p /data/tmp && TMPDIR=/data/tmp sh ${REX_SCRIPT_MOUNT}/install.sh --tarball-file ${REX_ARCHIVE_MOUNT}/${REX_ARCHIVE_FILENAME}`,
-        ],
-        { user: "root", deadlineMs: 240_000 },
+      const archiveMount = await vm.mount(
+        REX_ARCHIVE_MOUNT,
+        new ChunkedFileFs(REX_ARCHIVE_FILENAME, size, (chunk) => {
+          const row = this.ctx.storage.sql
+            .exec<{ readonly data: ArrayBuffer }>(
+              `SELECT data FROM ${REX_ARCHIVE_CHUNKS} WHERE chunk = ?`,
+              chunk,
+            )
+            .toArray()[0];
+          return row === undefined ? undefined : new Uint8Array(row.data);
+        }),
+        { readOnly: true },
       );
-      if (install.exitCode !== 0) throw exitFailure("rex install", install);
-      this.dropRexArchive();
+      try {
+        const install = await this.execute(
+          vm,
+          "sh",
+          [
+            "-c",
+            `mkdir -p /data/tmp && TMPDIR=/data/tmp sh ${REX_SCRIPT_MOUNT}/install.sh --tarball-file ${REX_ARCHIVE_MOUNT}/${REX_ARCHIVE_FILENAME}`,
+          ],
+          { user: "root", deadlineMs: 240_000 },
+        );
+        if (install.exitCode !== 0) throw exitFailure("rex install", install);
+        this.dropRexArchive();
+      } finally {
+        await archiveMount.unmount().catch((cause: unknown) => {
+          console.error("rex archive unmount failed", toErrorMessage(cause));
+        });
+      }
     } finally {
-      await archiveMount.unmount().catch((cause: unknown) => {
-        console.error("rex archive unmount failed", toErrorMessage(cause));
-      });
       await scriptMount.unmount().catch((cause: unknown) => {
         console.error("rex script unmount failed", toErrorMessage(cause));
       });

@@ -29,13 +29,15 @@ describe("ChunkedFileFs", () => {
     expect(file.read(BLOB_CHUNK_SIZE - 5, 15)).toEqual(expected);
   });
 
-  it("rejects writes and missing paths", () => {
+  it("rejects writes and invalid paths with POSIX errors", () => {
     const fs = new ChunkedFileFs("archive.tar.gz", 10, () => new Uint8Array(BLOB_CHUNK_SIZE));
     expect(() => fs.open("/missing", readFlags)).toThrowError("ENOENT");
     expect(() =>
       fs.open("/archive.tar.gz", { read: true, write: true, truncate: false, append: false }),
     ).toThrowError("EROFS");
+    expect(() => fs.open("/", readFlags)).toThrowError("EISDIR");
     expect(() => fs.readdir("/archive.tar.gz")).toThrowError("ENOTDIR");
+    expect(() => fs.readdir("/missing")).toThrowError("ENOENT");
   });
 
   it("reports a missing chunk as EIO", () => {

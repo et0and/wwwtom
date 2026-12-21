@@ -22,11 +22,13 @@ export class ChunkedFileFs implements Fs {
   }
 
   readdir(path: string): FsDirEntry[] {
-    if (path !== "/") throw new FsError("ENOTDIR");
-    return [{ name: this.name, type: "file" }];
+    if (path === "/") return [{ name: this.name, type: "file" }];
+    if (path === this.filePath()) throw new FsError("ENOTDIR");
+    throw new FsError("ENOENT");
   }
 
   open(path: string, flags: FsOpenFlags): FsFile {
+    if (path === "/") throw new FsError("EISDIR");
     if (path !== this.filePath()) throw new FsError("ENOENT");
     if (flags.write || flags.truncate || flags.append) throw new FsError("EROFS");
     return {
