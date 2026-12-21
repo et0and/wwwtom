@@ -6,6 +6,21 @@ packages:
   - "infra"
 overrides:
   "@anomaly/tear>effect": 4.1.2
+  "brace-expansion@1": 1.1.22
+  "brace-expansion@2": 2.1.8
+  "brace-expansion@5": 5.1.6
+  "cross-spawn": 7.1.2
+  "follow-redirects": 1.16.3
+  "form-data": 4.0.7
+  "handlebars": 4.7.10
+  "ip-address": 10.7.8
+  "js-yaml@3": 3.15.3
+  "js-yaml@4": 4.3.3
+  "minimatch@9": 9.0.9
+  "source-map-js": 1.3.0
+  "tinypool": 2.1.2
+  "tmp": 0.2.7
+  "ws": 8.23.4
 onlyBuiltDependencies:
   - "@parcel/watcher"
   - "core-js-pure"
@@ -17,7 +32,7 @@ catalog:
   effect: 4.1.2
   "@effect/platform-node": 4.1.2
   "@effect/tsgo": 0.64.1
-  kysely: 0.28.9
+  kysely: 0.28.21
   postgres: 3.4.7
   solid-js: 2.0.0
   "@solidjs/web": 2.0.0
@@ -92,3 +107,5 @@ minimumReleaseAgeExclude:
   - "@solidjs/web@2.0.0"
   - "@tanstack/solid-query@6.0.0-rc.6"
   - solid-js@2.0.0
+  - ip-address@10.7.8
+  - vite@8.4.5
