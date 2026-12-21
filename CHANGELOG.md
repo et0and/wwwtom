@@ -1,3 +1,10 @@
+# [5.5.0](https://github.com/et0and/wwwtom/compare/v5.4.0...v5.5.0) (2026-12-21)
+
+
+### Features
+
+* **rex:** run unkernel Linux and Rex in a Durable Object ([#301](https://github.com/et0and/wwwtom/issues/301)) ([29e4b04](https://github.com/et0and/wwwtom/commit/29e4b047cf001eca52f23afa0b7fee30e3505e3b))
+
 # [5.4.0](https://github.com/et0and/wwwtom/compare/v5.3.0...v5.4.0) (2026-12-19)
 
 
