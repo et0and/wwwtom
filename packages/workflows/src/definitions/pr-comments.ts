@@ -21,6 +21,7 @@ export const prComments = workflow("pr-comments", {
   jobs: {
     respond: {
       "runs-on": "ubuntu-latest",
+      if: "contains(github.event.pull_request.labels.*.name, 'opencode') || contains(github.event.issue.labels.*.name, 'opencode')",
       permissions: {
         contents: "write",
         "pull-requests": "write",

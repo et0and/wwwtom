@@ -20,6 +20,7 @@ export const opencode = workflow("opencode", {
   jobs: {
     opencode: {
       "runs-on": "ubuntu-latest",
+      if: "github.actor == 'et0and'",
       permissions: {
         contents: "write",
         "pull-requests": "write",
