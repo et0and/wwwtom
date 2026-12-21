@@ -259,18 +259,26 @@ export class RexKernel extends DurableObject<RexEnv> {
     const generation = this.generation;
     this.booting = undefined;
     this.ensuring = undefined;
-    await this.ctx.storage.deleteAlarm();
     const vm = this.vm;
     this.resetVmState();
+    await this.ctx.storage.deleteAlarm();
     if (vm !== undefined) {
       try {
         await vm.sync();
+      } catch (cause) {
+        console.error("rex sync failed", toErrorMessage(cause));
+      }
+      try {
         const exit = await vm.stop();
         if (this.generation === generation && this.vm === undefined && this.booting === undefined) {
           this.lastExit = { code: exit.code, reason: exit.reason };
         }
       } catch (cause) {
         console.error("rex stop failed", toErrorMessage(cause));
+        return toProblemResponse(HttpStatus.BadGateway, "Failed to stop rex machine", {
+          type: ProblemType.Upstream,
+          detail: toErrorMessage(cause),
+        });
       }
     }
     return Response.json({ stopped: true });
