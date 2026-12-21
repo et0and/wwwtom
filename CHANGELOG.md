@@ -1,3 +1,10 @@
+## [5.5.2](https://github.com/et0and/wwwtom/compare/v5.5.1...v5.5.2) (2026-12-21)
+
+
+### Bug Fixes
+
+* **deps:** patch high and critical Dependabot alerts ([#303](https://github.com/et0and/wwwtom/issues/303)) ([69581ce](https://github.com/et0and/wwwtom/commit/69581ceb47bbe8129122f67b576aba4d5ae656b9))
+
 ## [5.5.1](https://github.com/et0and/wwwtom/compare/v5.5.0...v5.5.1) (2026-12-21)
 
 
