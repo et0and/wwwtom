@@ -44,6 +44,21 @@ export const prComments = workflow("pr-comments", {
           if: "steps.oc.outputs.triggered == 'true'",
         }),
         step({
+          name: "Reject fork PR",
+          if: "steps.oc.outputs.triggered == 'true'",
+          env: {
+            GH_TOKEN: "${{ github.token }}",
+            PR_NUMBER: "${{ github.event.pull_request.number || github.event.issue.number }}",
+          },
+          run: [
+            'head=$(gh api "repos/${{ github.repository }}/pulls/$PR_NUMBER" --jq .head.repo.full_name)',
+            'if [[ "$head" != "${{ github.repository }}" ]]; then',
+            '  echo "fork PRs are not processed" >&2',
+            "  exit 1",
+            "fi",
+          ],
+        }),
+        step({
           name: "Reject stale comment",
           if: onPullRequest,
           env: {
@@ -103,6 +118,7 @@ export const prComments = workflow("pr-comments", {
         }),
         step({
           name: "Commit and push remaining changes",
+          id: "push",
           if: onPullRequest,
           run: [
             'if [[ -n "$(git status --porcelain)" ]]; then',
@@ -119,9 +135,10 @@ export const prComments = workflow("pr-comments", {
             GH_TOKEN: "${{ github.token }}",
             NUMBER: "${{ github.event.pull_request.number || github.event.issue.number }}",
             OUTCOME: "${{ steps.agent.outcome }}",
+            PUSH_OUTCOME: "${{ steps.push.outcome }}",
           },
           run: [
-            'if [[ "$OUTCOME" == "success" && -s "$RUNNER_TEMP/opencode-response.md" ]]; then',
+            'if [[ "$OUTCOME" == "success" && ( "$PUSH_OUTCOME" == "success" || "$PUSH_OUTCOME" == "skipped" ) && -s "$RUNNER_TEMP/opencode-response.md" ]]; then',
             '  gh api --method POST "repos/${{ github.repository }}/issues/${NUMBER}/comments" -f body="$(cat "$RUNNER_TEMP/opencode-response.md")"',
             "else",
             '  gh api --method POST "repos/${{ github.repository }}/issues/${NUMBER}/comments" -f body="Something went wrong while processing your request. Please check the workflow logs."',

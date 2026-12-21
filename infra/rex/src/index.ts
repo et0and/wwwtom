@@ -5,6 +5,7 @@ import type { CreateKernelOptions, ExecResult, KernelInstance } from "unkernel/w
 import kernelWasm from "unkernel/unkernel.wasm";
 import { HttpStatus } from "@tom/constants/http";
 import { ProblemType } from "@tom/constants/problem";
+import { TomSecretsSchema } from "@tom/schemas/secrets";
 import { RexError } from "@tom/types/errors";
 import { readCloudflareEnv, type CloudflareEnv } from "@tom/utils/config";
 import { logLevelFromEnv, otelConfigFromResolvedEnv } from "@tom/utils/logging";
@@ -26,9 +27,9 @@ const DEFAULT_DISTRO_URL =
   "https://github.com/pithings/unkernel/releases/download/v0.3.0-261211-8c60aa6/alpine.erofs";
 
 const DISK_SIZE_KEY = "rexDiskSize";
-const DISTRO_CACHE_KEY = "distroCache";
 const REX_CHUNKS = "rex_chunks";
 const DISTRO_CHUNKS = "distro_chunks";
+const DISTRO_META = "distro_meta";
 const DISTRO_CHUNK_SIZE = 1 << 20;
 const ALARM_INTERVAL_MS = 60_000;
 const DISTRO_FETCH_TIMEOUT_MS = 60_000;
@@ -70,6 +71,8 @@ type RexEnv = CloudflareEnv & {
   // Plain vars set by the stack (see rex.run.ts).
   readonly UNKERNEL_DISTRO_URL?: string | undefined;
   readonly REX_MEMORY_MIB?: string | undefined;
+  // Plain var only under `alchemy dev`; deployed rex reads TOM_SECRETS below.
+  readonly TAILSCALE_AUTH_KEY?: string | undefined;
 };
 
 const RexSecrets = Schema.Struct({
@@ -94,6 +97,24 @@ const rexError = (message: string, cause: unknown): RexError =>
   cause instanceof RexError
     ? cause
     : new RexError({ message: `${message}: ${toErrorMessage(cause)}`, cause });
+
+/**
+ * The one-time Tailscale auth key is read directly from TOM_SECRETS so
+ * readCloudflareEnv never materializes it into other workers.
+ */
+const readTailscaleAuthKey = (env: RexEnv): Effect.Effect<string | undefined, RexError> => {
+  if (env.TAILSCALE_AUTH_KEY) return Effect.succeed(env.TAILSCALE_AUTH_KEY);
+  const binding = env.TOM_SECRETS;
+  if (binding === undefined) return Effect.undefined;
+  return Effect.tryPromise({
+    try: () => binding.get(),
+    catch: (cause) => new RexError({ message: "TOM_SECRETS read failed", cause }),
+  }).pipe(
+    Effect.flatMap(Schema.decodeUnknownEffect(TomSecretsSchema)),
+    Effect.map((bundle) => bundle.TAILSCALE_AUTH_KEY || undefined),
+    Effect.mapError((cause) => rexError("TAILSCALE_AUTH_KEY unavailable", cause)),
+  );
+};
 
 const truncateOutput = (text: string): string =>
   text.length > MAX_OUTPUT_CHARS ? `${text.slice(0, MAX_OUTPUT_CHARS)}\n…truncated` : text;
@@ -142,11 +163,6 @@ const readDistroImage = (sql: SqlStorage, size: number): Uint8Array => {
   return bytes;
 };
 
-interface DistroCache {
-  readonly url: string;
-  readonly size: number;
-}
-
 interface RexState {
   readonly booted: boolean;
   readonly booting: boolean;
@@ -168,6 +184,7 @@ interface RexState {
 export class RexKernel extends DurableObject<RexEnv> {
   private vm: KernelInstance | undefined;
   private booting: Promise<KernelInstance> | undefined;
+  private stopping: Promise<void> | undefined;
   private ensuring: Promise<void> | undefined;
   private ensuredVm: KernelInstance | undefined;
   private outputTail = "";
@@ -255,33 +272,50 @@ export class RexKernel extends DurableObject<RexEnv> {
   }
 
   private async stopResponse(): Promise<Response> {
+    if (this.stopping !== undefined) {
+      await this.stopping.catch(() => undefined);
+      return Response.json({ stopped: true });
+    }
+    const stop = this.stopVm();
+    this.stopping = stop;
+    try {
+      await stop;
+      return Response.json({ stopped: true });
+    } catch (cause) {
+      console.error("rex stop failed", toErrorMessage(cause));
+      return toProblemResponse(HttpStatus.BadGateway, "Failed to stop rex machine", {
+        type: ProblemType.Upstream,
+        detail: toErrorMessage(cause),
+      });
+    } finally {
+      if (this.stopping === stop) this.stopping = undefined;
+    }
+  }
+
+  private async stopVm(): Promise<void> {
     this.generation += 1;
-    const generation = this.generation;
-    this.booting = undefined;
     this.ensuring = undefined;
+    const booting = this.booting;
+    this.booting = undefined;
     const vm = this.vm;
     this.resetVmState();
     await this.ctx.storage.deleteAlarm();
-    if (vm !== undefined) {
-      try {
-        await vm.sync();
-      } catch (cause) {
-        console.error("rex sync failed", toErrorMessage(cause));
-      }
-      try {
-        const exit = await vm.stop();
-        if (this.generation === generation && this.vm === undefined && this.booting === undefined) {
-          this.lastExit = { code: exit.code, reason: exit.reason };
-        }
-      } catch (cause) {
-        console.error("rex stop failed", toErrorMessage(cause));
-        return toProblemResponse(HttpStatus.BadGateway, "Failed to stop rex machine", {
-          type: ProblemType.Upstream,
-          detail: toErrorMessage(cause),
-        });
-      }
+    const booted = booting === undefined ? undefined : await booting.catch(() => undefined);
+    const target = vm ?? booted;
+    if (target === undefined) return;
+    const exit = await this.shutdownVm(target);
+    if (this.vm === undefined && this.booting === undefined) {
+      this.lastExit = { code: exit.code, reason: exit.reason };
     }
-    return Response.json({ stopped: true });
+  }
+
+  private async shutdownVm(vm: KernelInstance): Promise<{ code: number; reason: string }> {
+    try {
+      await vm.sync();
+    } catch (cause) {
+      console.error("rex sync failed", toErrorMessage(cause));
+    }
+    return vm.stop();
   }
 
   private resetVmState(): void {
@@ -293,7 +327,7 @@ export class RexKernel extends DurableObject<RexEnv> {
   }
 
   private async state(): Promise<RexState> {
-    const env = await readCloudflareEnv(this.env);
+    const authKey = await Effect.runPromise(readTailscaleAuthKey(this.env));
     return {
       booted: this.vm !== undefined,
       booting: this.booting !== undefined,
@@ -302,29 +336,43 @@ export class RexKernel extends DurableObject<RexEnv> {
       rexInstalled: this.rexInstalled ?? null,
       rexServerStatus: this.rexServerStatus ?? null,
       tailscaleAddress: this.tailscaleAddress ?? null,
-      tailscaleAuthKeyPresent: Boolean(env.TAILSCALE_AUTH_KEY),
+      tailscaleAuthKeyPresent: authKey !== undefined,
       outputTail: this.outputTail,
     };
   }
 
-  private ensureVm(): Promise<KernelInstance> {
-    if (this.vm !== undefined) return Promise.resolve(this.vm);
+  private async ensureVm(): Promise<KernelInstance> {
+    while (this.stopping !== undefined) {
+      await this.stopping.catch(() => undefined);
+    }
+    if (this.vm !== undefined) return this.vm;
     if (this.booting !== undefined) return this.booting;
     const generation = this.generation;
-    const booting = this.bootKernel().then(async (vm) => {
-      if (this.generation !== generation) {
-        await vm.stop().catch((cause: unknown) => {
-          console.error("rex stop failed", toErrorMessage(cause));
+    const booting = this.bootKernel()
+      .catch((cause: unknown) => {
+        if (this.generation === generation) {
+          void this.scheduleAlarm().catch((cause: unknown) => {
+            console.error("rex alarm schedule failed", toErrorMessage(cause));
+          });
+        }
+        throw cause;
+      })
+      .then(async (vm) => {
+        if (this.generation !== generation) {
+          try {
+            await this.shutdownVm(vm);
+          } catch (cause) {
+            console.error("rex stop failed", toErrorMessage(cause));
+          }
+          throw new RexError({ message: "rex machine stopped while booting" });
+        }
+        this.vm = vm;
+        this.lastExit = null;
+        void this.scheduleAlarm().catch((cause: unknown) => {
+          console.error("rex alarm schedule failed", toErrorMessage(cause));
         });
-        throw new RexError({ message: "rex machine stopped while booting" });
-      }
-      this.vm = vm;
-      this.lastExit = null;
-      void this.scheduleAlarm().catch((cause: unknown) => {
-        console.error("rex alarm schedule failed", toErrorMessage(cause));
+        return vm;
       });
-      return vm;
-    });
     this.booting = booting;
     const clear = () => {
       if (this.booting === booting) this.booting = undefined;
@@ -335,7 +383,7 @@ export class RexKernel extends DurableObject<RexEnv> {
 
   private async bootKernel(): Promise<KernelInstance> {
     try {
-      const env = await readCloudflareEnv(this.env);
+      const authKey = await Effect.runPromise(readTailscaleAuthKey(this.env));
       this.createTables();
       const disk = await this.dataDisk();
       const distro = await this.distroDevice();
@@ -351,9 +399,9 @@ export class RexKernel extends DurableObject<RexEnv> {
         jit: false,
         cpus: 1,
       };
-      if (env.TAILSCALE_AUTH_KEY) {
+      if (authKey) {
         options.mounts = {
-          [TAILSCALE_KEY_MOUNT]: new MemoryFs({ [TAILSCALE_KEY_FILE]: env.TAILSCALE_AUTH_KEY }),
+          [TAILSCALE_KEY_MOUNT]: new MemoryFs({ [TAILSCALE_KEY_FILE]: authKey }),
         };
       }
       const vm = await createKernel(options);
@@ -411,7 +459,7 @@ export class RexKernel extends DurableObject<RexEnv> {
     const generation = this.generation;
     const vm = await this.ensureVm();
     this.assertCurrent(generation);
-    const env = await readCloudflareEnv(this.env);
+    const authKey = await Effect.runPromise(readTailscaleAuthKey(this.env));
     this.assertCurrent(generation);
 
     const install = await this.execute(vm, "sh", ["-c", INSTALL_SCRIPT], {
@@ -422,7 +470,7 @@ export class RexKernel extends DurableObject<RexEnv> {
     this.assertCurrent(generation);
     this.rexInstalled = true;
 
-    const keyArg = env.TAILSCALE_AUTH_KEY
+    const keyArg = authKey
       ? ` --tailscale-auth-key-file ${TAILSCALE_KEY_MOUNT}/${TAILSCALE_KEY_FILE}`
       : "";
     const start = await this.execute(
@@ -459,11 +507,15 @@ export class RexKernel extends DurableObject<RexEnv> {
   }
 
   private createTables(): void {
+    const sql = this.ctx.storage.sql;
     for (const table of [REX_CHUNKS, DISTRO_CHUNKS]) {
-      this.ctx.storage.sql.exec(
+      sql.exec(
         `CREATE TABLE IF NOT EXISTS ${table} (chunk INTEGER PRIMARY KEY, data BLOB NOT NULL)`,
       );
     }
+    sql.exec(
+      `CREATE TABLE IF NOT EXISTS ${DISTRO_META} (id INTEGER PRIMARY KEY CHECK (id = 1), url TEXT NOT NULL, size INTEGER NOT NULL)`,
+    );
   }
 
   /**
@@ -474,7 +526,11 @@ export class RexKernel extends DurableObject<RexEnv> {
   private async distroDevice(): Promise<MemoryBlockDevice> {
     const sql = this.ctx.storage.sql;
     const url = this.env.UNKERNEL_DISTRO_URL ?? DEFAULT_DISTRO_URL;
-    const cached = await this.ctx.storage.get<DistroCache>(DISTRO_CACHE_KEY);
+    const cached = sql
+      .exec<{ readonly url: string; readonly size: number }>(
+        `SELECT url, size FROM ${DISTRO_META} WHERE id = 1`,
+      )
+      .toArray()[0];
     if (cached?.url === url) {
       return new MemoryBlockDevice(readDistroImage(sql, cached.size));
     }
@@ -495,8 +551,12 @@ export class RexKernel extends DurableObject<RexEnv> {
           bytes.slice(start, start + DISTRO_CHUNK_SIZE).buffer as ArrayBuffer,
         );
       });
+      sql.exec(
+        `INSERT INTO ${DISTRO_META} (id, url, size) VALUES (1, ?, ?) ON CONFLICT(id) DO UPDATE SET url = excluded.url, size = excluded.size`,
+        url,
+        bytes.length,
+      );
     });
-    await this.ctx.storage.put(DISTRO_CACHE_KEY, { url, size: bytes.length } satisfies DistroCache);
     return new MemoryBlockDevice(bytes);
   }
 

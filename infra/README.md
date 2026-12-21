@@ -117,10 +117,12 @@ lookups.
   truncated at 32 KiB; a command that writes more than 1 MiB to either stream
   is killed.
 - `TAILSCALE_AUTH_KEY` in the bundle is the one-time auth key for the
-  guest's first `rex server start --tailscale`. It is passed into the guest
-  through an in-memory mount only; after the first login the node keys live
-  on the data disk and later boots need no key. Without the key the guest
-  still boots and installs Rex, but status reports no tailnet address.
+  guest's first `rex server start --tailscale`; the rex worker reads it
+  directly from `TOM_SECRETS` so other workers never materialize it. It is
+  passed into the guest through an in-memory mount only; after the first
+  login the node keys live on the data disk and later boots need no key.
+  Without the key the guest still boots and installs Rex, but status reports
+  no tailnet address.
 - Eviction is a reboot, not a loss: blocks are committed to SQLite as the
   guest writes them, and a DO alarm (every minute) reboots the kernel and
   re-runs the idempotent install/start when the machine is down or Rex is not

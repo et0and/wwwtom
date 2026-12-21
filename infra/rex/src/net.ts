@@ -92,7 +92,7 @@ class SocketConnection implements NetConnection {
       .write(copy)
       .then(() => {
         this.bufferedBytes -= copy.byteLength;
-        if (!this.isClosed) this.events.onDrain();
+        if (!this.isClosed && this.bufferedBytes === 0) this.events.onDrain();
       })
       .catch((cause: unknown) => this.fail(toError(cause)));
   }
@@ -105,6 +105,8 @@ class SocketConnection implements NetConnection {
 
   destroy(): void {
     this.isClosed = true;
+    this.resumeWaiter?.();
+    this.resumeWaiter = undefined;
     void this.socket.close().catch(() => undefined);
   }
 
