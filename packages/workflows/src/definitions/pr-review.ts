@@ -1,6 +1,15 @@
 import { step, workflow } from "../builders";
-import { actionPins, checkout, setupStep } from "../catalog/actions";
+import { actionPins, checkout, installOpencodeStep, setupStep } from "../catalog/actions";
 import { nodeHeapEnv } from "../catalog/node";
+
+const triagePermissions = JSON.stringify({
+  permissions: [
+    { action: "edit", resource: "*", effect: "deny" },
+    { action: "external_directory", resource: "*", effect: "deny" },
+    { action: "webfetch", resource: "*", effect: "deny" },
+    { action: "websearch", resource: "*", effect: "deny" },
+  ],
+});
 
 /**
  * PR triage, done by an agent.
@@ -15,10 +24,9 @@ import { nodeHeapEnv } from "../catalog/node";
  * Comment only: the agent does not edit, push, approve or merge.
  *
  * The job checks out the base branch first, so the setup action always comes
- * from the base. The triage action then checks out the PR head to read the
- * change, so PR-controlled files are present while the agent runs, and it
- * posts its review with a token that can write comments. Fork PRs and drafts
- * are skipped.
+ * from the base. A second checkout puts the PR head in the workspace before
+ * the agent runs, and the workflow itself posts the agent's final response as
+ * the single review comment. Fork PRs and drafts are skipped.
  */
 export const prReview = workflow("pr-review", {
   name: "PR triage",
@@ -57,11 +65,9 @@ export const prReview = workflow("pr-review", {
           "fetch-depth": 0,
           "persist-credentials": false,
         }),
-        // The triage action fetches the PR head with a shallow boundary, so
-        // three-dot diffing inside the agent can fail on long branches. Resolve
-        // the merge base while the full history is still here and hand the
-        // agent that commit instead: `git diff <merge-base> HEAD` compares the
-        // same two trees without walking history again.
+        // Resolve the merge base while the full history is still here and hand
+        // the agent that commit instead: `git diff <merge-base> HEAD` compares
+        // the same two trees without walking history again.
         step({
           name: "Find the merge base",
           run: [
@@ -73,8 +79,9 @@ export const prReview = workflow("pr-review", {
         // the agent's own tooling needs Node 24 and pnpm on the job PATH. It
         // installs dependencies itself; nothing here needs them.
         setupStep({ install: "false" }),
+        installOpencodeStep(),
         // GitHub's OIDC token stands in for a static key: exchange it for a
-        // short-lived OpenCode token and hand that to the action below.
+        // short-lived OpenCode token and hand that to the run below.
         step({
           name: "Sign in to OpenCode",
           env: { AUDIENCE: "https://opencode.ai/console" },
@@ -90,27 +97,30 @@ export const prReview = workflow("pr-review", {
             'echo "OPENCODE_API_KEY=$token" >> "$GITHUB_ENV"',
           ],
         }),
-        // Headless CI has no one to answer a permission prompt. Anything that
-        // reaches outside the checkout (gh's own config, /tmp caches) must fail
-        // immediately instead of stalling until the job timeout.
+        step({
+          name: "Checkout PR head",
+          uses: actionPins.checkout,
+          with: {
+            ref: "${{ github.event.pull_request.head.sha }}",
+            "fetch-depth": 0,
+            "persist-credentials": false,
+          },
+        }),
+        // Headless CI has no one to answer a permission prompt. The agent may
+        // read and inspect the checkout, but cannot edit files, reach outside
+        // it, or use the network.
         step({
           name: "Triage",
-          uses: actionPins.opencode,
           env: {
             HUSKY: "0",
-            OPENCODE_CONFIG_CONTENT: '{"permission":{"external_directory":"deny"}}',
-          },
-          with: {
-            model: "opencode-go/deepseek-v4.1-flash",
-            // Low reasoning effort: a cheap read of the diff, not a deep audit.
-            variant: "low",
-            prompt: [
+            OPENCODE_CONFIG_CONTENT: triagePermissions,
+            PROMPT: [
               "Triage pull request #${{ github.event.pull_request.number }}",
               "against its base branch. The PR head is checked out; see the",
               "change with `git diff ${{ env.PR_MERGE_BASE }} HEAD`, and read",
               "the files it touches for the parts that matter. Do not use `gh`",
-              "or the network, and stay inside the checkout — external",
-              "directory access is denied.",
+              "or the network, and stay inside the checkout. External",
+              "directory access, edits, webfetch and websearch are denied.",
               "",
               "Report only what is genuinely wrong: real defects, and",
               "violations of AGENTS.md or the nearest AGENTS.md in a",
@@ -120,12 +130,23 @@ export const prReview = workflow("pr-review", {
               "End with the review comment: the findings that matter, most",
               "important first, each with the file and the reason. Say plainly",
               "when a change is fine. If you find nothing, say so in one line.",
-              "The action posts your final response as the single comment.",
+              "Your final response is posted as the single PR comment.",
               "",
               "Do not edit files, do not push, do not approve, and do not",
-              "merge — this run must not change the branch it reviews.",
-            ],
+              "merge: this run must not change the branch it reviews.",
+            ].join("\n"),
           },
+          run: [
+            'opencode run --standalone --auto --archived --model "opencode-go/deepseek-v4.1-flash#low" "$PROMPT" > "$RUNNER_TEMP/triage.md"',
+          ],
+        }),
+        step({
+          name: "Post triage comment",
+          env: {
+            GH_TOKEN: "${{ github.token }}",
+            PR_NUMBER: "${{ github.event.pull_request.number }}",
+          },
+          run: ['gh pr comment "$PR_NUMBER" --body-file "$RUNNER_TEMP/triage.md"'],
         }),
       ],
     },
