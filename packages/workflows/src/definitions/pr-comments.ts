@@ -45,7 +45,7 @@ export const prComments = workflow("pr-comments", {
         }),
         step({
           name: "Reject fork PR",
-          if: "steps.oc.outputs.triggered == 'true'",
+          if: onPullRequest,
           env: {
             GH_TOKEN: "${{ github.token }}",
             PR_NUMBER: "${{ github.event.pull_request.number || github.event.issue.number }}",

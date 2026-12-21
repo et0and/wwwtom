@@ -184,6 +184,7 @@ interface RexState {
 export class RexKernel extends DurableObject<RexEnv> {
   private vm: KernelInstance | undefined;
   private booting: Promise<KernelInstance> | undefined;
+  private abandonedVm: KernelInstance | undefined;
   private stopping: Promise<void> | undefined;
   private ensuring: Promise<void> | undefined;
   private ensuredVm: KernelInstance | undefined;
@@ -272,11 +273,7 @@ export class RexKernel extends DurableObject<RexEnv> {
   }
 
   private async stopResponse(): Promise<Response> {
-    if (this.stopping !== undefined) {
-      await this.stopping.catch(() => undefined);
-      return Response.json({ stopped: true });
-    }
-    const stop = this.stopVm();
+    const stop = this.stopping ?? this.stopVm();
     this.stopping = stop;
     try {
       await stop;
@@ -298,15 +295,22 @@ export class RexKernel extends DurableObject<RexEnv> {
     const booting = this.booting;
     this.booting = undefined;
     const vm = this.vm;
-    this.resetVmState();
-    await this.ctx.storage.deleteAlarm();
     const booted = booting === undefined ? undefined : await booting.catch(() => undefined);
-    const target = vm ?? booted;
-    if (target === undefined) return;
-    const exit = await this.shutdownVm(target);
-    if (this.vm === undefined && this.booting === undefined) {
-      this.lastExit = { code: exit.code, reason: exit.reason };
+    const target = vm ?? booted ?? this.abandonedVm;
+    this.abandonedVm = undefined;
+    if (target === undefined) {
+      this.resetVmState();
+    } else {
+      try {
+        const exit = await this.shutdownVm(target);
+        this.resetVmState();
+        this.lastExit = { code: exit.code, reason: exit.reason };
+      } catch (cause) {
+        this.vm = target;
+        throw cause;
+      }
     }
+    await this.ctx.storage.deleteAlarm();
   }
 
   private async shutdownVm(vm: KernelInstance): Promise<{ code: number; reason: string }> {
@@ -357,13 +361,9 @@ export class RexKernel extends DurableObject<RexEnv> {
         }
         throw cause;
       })
-      .then(async (vm) => {
+      .then((vm) => {
         if (this.generation !== generation) {
-          try {
-            await this.shutdownVm(vm);
-          } catch (cause) {
-            console.error("rex stop failed", toErrorMessage(cause));
-          }
+          this.abandonedVm = vm;
           throw new RexError({ message: "rex machine stopped while booting" });
         }
         this.vm = vm;
@@ -412,7 +412,7 @@ export class RexKernel extends DurableObject<RexEnv> {
         );
       });
       void vm.exited.then((exit) => {
-        if (this.vm !== vm) return;
+        if (this.vm !== vm || this.stopping !== undefined) return;
         this.lastExit = { code: exit.code, reason: exit.reason };
         this.resetVmState();
       });
