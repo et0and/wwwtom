@@ -52,9 +52,9 @@ export const rex = Effect.gen(function* () {
     env: {
       NODE_ENV: "production",
       ...devSecrets,
-      // Guest RAM in MiB. Alpine boots in 48 MiB under unkernel; the whole
-      // machine (kernel wasm + JS heap) must also fit the isolate limit.
-      REX_MEMORY_MIB: "48",
+      // Guest RAM in MiB. Alpine + Rex + tsnet need the headroom above the
+      // 48 MiB boot floor; the whole machine must also fit the isolate limit.
+      REX_MEMORY_MIB: "64",
       // The DO class exported by src/index.ts. The binding key is the env
       // name; className defaults to the first argument.
       REX_KERNEL: Cloudflare.DurableObject("RexKernel"),
