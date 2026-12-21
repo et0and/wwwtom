@@ -3,7 +3,7 @@ import { checkout, setupStep } from "../catalog/actions";
 import { nodeHeapEnv } from "../catalog/node";
 import {
   closedAction,
-  notClosedAction,
+  previewTrustedAction,
   prStage,
   storybookPreviewConcurrencyGroup,
   storybookPreviewEnv,
@@ -29,9 +29,11 @@ export const previewStorybook = workflow("preview-storybook", {
   env: nodeHeapEnv(),
   jobs: {
     deploy: {
-      if: notClosedAction,
+      if: previewTrustedAction,
       name: "Deploy Storybook preview",
       "runs-on": "ubuntu-latest",
+      // Branch code runs here, so it gets the preview-scoped credentials.
+      environment: "preview",
       env: storybookPreviewEnv(prStage),
       steps: [
         checkout(),
@@ -43,6 +45,7 @@ export const previewStorybook = workflow("preview-storybook", {
       if: closedAction,
       name: "Destroy Storybook preview",
       "runs-on": "ubuntu-latest",
+      environment: "preview",
       env: storybookPreviewEnv(prStage),
       steps: [
         // Teardown needs the infra code and secrets, not the PR head (which

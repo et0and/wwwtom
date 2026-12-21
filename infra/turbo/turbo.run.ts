@@ -5,7 +5,7 @@ import { ConfigError } from "effect/Config";
 import { SourceError } from "effect/ConfigProvider";
 import { Stack } from "alchemy/Stack";
 import { Stage } from "alchemy/Stage";
-import { stageHost, tomSecrets, workerObservability } from "../shared.run.ts";
+import { secretBundleForStage, stageHost, workerObservability } from "../shared.run.ts";
 import { resolveTomSecrets } from "../secrets/tom-secrets.ts";
 import { turboKv } from "../kv/turbo.kv.ts";
 
@@ -33,7 +33,7 @@ export const turbo = Effect.gen(function* () {
   // Secrets Store bindings are not supported in local workerd mode, so under
   // `alchemy dev` the Infisical bundle is split into plain vars instead.
   const devSecrets = isAlchemyDev ? source.secrets : {};
-  const sharedSecrets = isAlchemyDev ? undefined : yield* tomSecrets(source.json);
+  const sharedSecrets = isAlchemyDev ? undefined : yield* secretBundleForStage(stage, source);
 
   return yield* Cloudflare.Worker("wwwtom-turbo", {
     main: `${import.meta.dirname}/src/index.ts`,

@@ -249,15 +249,18 @@ Cloudflare Secrets Store still exposes the resulting JSON to Workers as
 `TOM_SECRETS`, but no deploy reads `TOM_SECRETS` from the environment any more.
 
 Create the Infisical project and a machine identity with read access to it.
-Add the values below as **repository** secrets under Settings → Secrets and
-variables → Actions. The preview workflow declares no `environment`, and the
-deploy workflow's environment secrets inherit repository secrets, so one set
-covers every stage. `infra/.dev.vars` holds the same values locally.
+Add the values below to the GitHub **environment** that deploys them: the
+protected `production` environment, the `staging` environment, and the
+`preview` environment. Do not keep production Infisical or Cloudflare values at
+repository level. Previews use the `preview` environment and a throwaway
+Infisical environment; see [Preview credentials](#preview-credentials).
+`infra/.dev.vars` holds the same values locally.
 
 - `INFISICAL_PROJECT_ID` — the project that holds the bundle.
-- `INFISICAL_ENVIRONMENT` — the environment slug to read. It must hold the same
-  value in every GitHub environment: the bundle is account-level and shared
-  across stages, so a stage pointing elsewhere would overwrite production.
+- `INFISICAL_ENVIRONMENT` — the environment slug to read. Production and
+  staging must hold the same value: that bundle is account-level and shared
+  across stages, so a stage pointing elsewhere would overwrite production. The
+  `preview` environment points at the throwaway environment instead.
 - `INFISICAL_SITE_URL` (default `https://app.infisical.com`) — API origin for
   self-hosted Infisical.
 - `INFISICAL_SECRET_PATH` (default `/`) — folder inside the environment.
@@ -283,7 +286,7 @@ so `infra/.dev.vars` keeps Universal Auth:
   state.
 
 Keep the Universal Auth method on the identity for local deploys. After OIDC
-works in CI, delete the client ID and secret from the repository secrets, not
+works in CI, delete the client ID and secret from the GitHub environments, not
 from the identity. To roll back an OIDC cutover, unset
 `INFISICAL_IDENTITY_ID` and the provider falls back to Universal Auth.
 
@@ -331,7 +334,7 @@ The provider fails closed: an empty folder, a duplicate secret key, a malformed
 response or a non-2xx Infisical response aborts the deploy before anything is
 written. It never deletes or updates Infisical secrets.
 
-A missing repository secret reaches the workflow as an empty string. Wait until
+A missing environment secret reaches the workflow as an empty string. Wait until
 the five values exist before you rerun a failed preview or deploy. The first
 symptom is `SchemaError(Expected string at ["INFISICAL_CLIENT_ID"])` while the
 shared stack resolves its services.
@@ -415,6 +418,34 @@ URIs are exact-match at Google/GitHub, so per-PR hosts can never be
 registered. The dev APIs trust each PR's editor origin
 (`pr-<n>-cms.tom.so`, `pr-<n>-cms.sophie.st`). Isolating the per-stage
 database does not change those origins or the OAuth callbacks.
+
+### Preview credentials
+
+Previews run branch code, so they never receive production credentials.
+
+- The `preview` GitHub environment points at a throwaway Infisical
+  environment (for example `preview`) with an identity allowed to read only
+  that environment and path. `pr-*` stages read that bundle at deploy time and
+  bind it as a plain worker secret (`secret_text`); they never create or
+  reference the account-level `TOM_SECRETS` Secrets Store secret. The preview
+  bundle must contain throwaway values (its own `BETTER_AUTH_SECRET` and
+  `INTERNAL_API_TOKEN`, a preview admin allowlist, preview OAuth apps) and must
+  not contain the production `DATABASE_URL`, `GITHUB_TOKEN`, `CONTROL_TOKEN`,
+  or cache tokens.
+- The preview, Storybook preview and nightly sweep jobs use
+  `CLOUDFLARE_PREVIEW_API_TOKEN`, not `CLOUDFLARE_API_TOKEN`, and run under
+  `environment: preview`. Grant it the preview resources it needs (Workers,
+  D1, R2, KV, Queues, Hyperdrive) and no Secrets Store permission.
+- Deploy jobs only run for branches in this repository
+  (`head.repo.full_name == github.repository`); fork PRs get no secrets.
+- Preview stages bind no Hyperdrive, so guestbook routes fail there. Use a
+  preview database if that surface needs a working preview.
+- Keep the production deploy credentials (`CLOUDFLARE_API_TOKEN`, the
+  production `INFISICAL_*` values and `AXIOM_TOKEN`) on the protected
+  `production` environment and remove repository-level copies. Staging keeps
+  its own `CLOUDFLARE_API_TOKEN` and Infisical credentials on the `staging`
+  environment because the push-to-`dev` deploy runs there; staging is trusted
+  to write the account bundle, production's credentials are not exposed to it.
 
 ## Retired hosts
 
