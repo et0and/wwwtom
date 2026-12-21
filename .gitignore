@@ -29,6 +29,10 @@ effect
 node_modules
 __pycache__
 
+# Generated Phosphor icon components, regenerated on install by root `prepare`.
+packages/icons/src/*.tsx
+!packages/icons/src/IconBase.tsx
+
 # IDEs and editors
 /.idea
 .project
