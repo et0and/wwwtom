@@ -1,3 +1,10 @@
+## [5.5.1](https://github.com/et0and/wwwtom/compare/v5.5.0...v5.5.1) (2026-12-21)
+
+
+### Bug Fixes
+
+* **rex:** install Rex from a Worker-fetched archive ([#302](https://github.com/et0and/wwwtom/issues/302)) ([87d8364](https://github.com/et0and/wwwtom/commit/87d8364608e494eb8aa0481f3b549f38200d88ec))
+
 # [5.5.0](https://github.com/et0and/wwwtom/compare/v5.4.0...v5.5.0) (2026-12-21)
 
 
