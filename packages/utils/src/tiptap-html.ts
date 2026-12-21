@@ -2,10 +2,8 @@ import { Duration, Effect, Exit, Option } from "effect";
 import type { CmsBannerStyle, TiptapBlock, TiptapDoc, TiptapInline } from "@tom/schemas/cms";
 import { ShikiError } from "@tom/types/errors";
 
-/** Resolve an editor media reference to its absolute public file URL. */
 export type MediaUrlResolver = (mediaId: string) => string;
 
-/** Badge label per banner style; styles come from the validated schema. */
 const BANNER_TITLES = {
   info: "Note",
   warning: "Warning",
@@ -21,7 +19,6 @@ const escapeHtml = (value: string): string =>
     .replace(/"/g, "&quot;")
     .replace(/'/g, "&#39;");
 
-/** Keep only navigable link targets; anything else renders as plain text. */
 const safeHref = (href: string): string | null => {
   const target = href.trim();
   return target.startsWith("https://") ||
@@ -33,14 +30,8 @@ const safeHref = (href: string): string | null => {
     : null;
 };
 
-/** Navigability check over the same trimmed target safeHref renders. */
 export const isSafeLinkHref = (href: string): boolean => safeHref(href) !== null;
 
-/**
- * Only these link targets render; anything else (e.g. pasted
- * `target="evil"` or javascript-frame tricks) is dropped. Enforced here
- * rather than in the schema so legacy rows keep decoding.
- */
 const SAFE_LINK_TARGETS: ReadonlySet<string> = new Set(["_blank", "_self"]);
 
 const renderInline = (inline: TiptapInline): string => {
@@ -72,7 +63,6 @@ const renderBlocks = (
     Effect.map((parts) => parts.join("")),
   );
 
-/** Languages bundled for highlighting; anything else renders plain. */
 const KNOWN_CODE_LANGUAGES: ReadonlyArray<string> = [
   "typescript",
   "javascript",
@@ -88,7 +78,6 @@ const KNOWN_CODE_LANGUAGES: ReadonlyArray<string> = [
   "rust",
 ];
 
-/** Short aliases to bundled language ids. */
 type CodeLanguageAliases = {
   readonly [alias: string]: string | undefined;
 };
@@ -135,11 +124,6 @@ const createHighlighter = async (): Promise<Highlighter> => {
   });
 };
 
-/**
- * Cached Shiki instance. A success stays cached for the isolate's lifetime, a
- * failed init has a zero TTL so the next code block retries, and concurrent
- * blocks share one init.
- */
 const getHighlighter = Effect.runSync(
   Effect.cachedWithTTL(
     Effect.tryPromise({
@@ -162,7 +146,6 @@ const codeFigure = (
   inner +
   `</figure>`;
 
-/** Plain fallback matching the highlighted structure (both themes). */
 const plainCode = (code: string, language: string): string => {
   const pre = `<pre><code class="language-${escapeHtml(language)}">${escapeHtml(code)}</code></pre>`;
   return `<div class="shiki-light">${pre}</div><div class="shiki-dark">${pre}</div>`;
@@ -246,12 +229,6 @@ const renderBlock = (
   );
 };
 
-/**
- * Render a validated Tiptap document to HTML at write time. Input is already
- * schema-validated, so rendering is total: text and attributes are escaped,
- * dangerous link targets are dropped, code falls back to plain output when
- * highlighting is unavailable, and the output is safe to inject.
- */
 export const renderTiptapHtml = (
   doc: TiptapDoc,
   resolveMediaUrl: MediaUrlResolver,

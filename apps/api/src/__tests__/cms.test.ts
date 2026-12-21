@@ -58,7 +58,6 @@ type Seed = {
   readonly links: ReadonlyArray<{ readonly postId: string; readonly categoryId: string }>;
 };
 
-/** In-memory CmsD1Binding answering the exact queries CmsService issues. */
 const fakeDb = (seed: Seed): CmsD1Binding => ({
   prepare: (sql: string): CmsD1Statement => {
     const run = <T>(values: ReadonlyArray<string | number | null>) =>
@@ -83,7 +82,6 @@ const fakeDb = (seed: Seed): CmsD1Binding => ({
 const matchStatus = (row: Row, status: string | number | null): boolean =>
   status === "all" || row["status"] === status;
 
-/** Category slugs linked to a post, via the seed join rows. */
 const postCategories = (seed: Seed, postId: string): Array<string> =>
   seed.links
     .filter((link) => link.postId === postId)
@@ -93,7 +91,6 @@ const postCategories = (seed: Seed, postId: string): Array<string> =>
         .map((category) => String(category["slug"])),
     );
 
-/** Narrow seed rows to a category when the SQL carries a slug filter. */
 const scopeByCategory = (
   posts: ReadonlyArray<Row>,
   seed: Seed,
@@ -124,7 +121,6 @@ const scopeByCategory = (
   return scoped;
 };
 
-/** Page bounds from bound values; category filters shift the positions. */
 type PageBounds = {
   readonly limit: number;
   readonly offset: number;
@@ -167,9 +163,6 @@ const runQuery = async <T>(
     const status = values[1] ?? "published";
     return posts.filter((row) => row["slug"] === values[0] && matchStatus(row, status)) as Array<T>;
   }
-  // List queries bind [status, status, limit, offset], or with a category
-  // filter [status, status, category, limit, offset].
-  // Works list alphabetically; posts list newest first (mirrors the SQL).
   const status = values[0] ?? "published";
   const { limit, offset } = pageBounds(sql, values);
   const ordered = scopeByCategory(posts, seed, sql, values).filter((row) =>
@@ -287,14 +280,11 @@ describe("cms routes", () => {
       requestWithEnv("http://localhost/posts?page=not-a-number", seedEnv(fullSeed)),
     );
     expect(response.status).toBe(400);
-    // The route schema rejects the query before the handler runs.
     const body = (await response.json()) as { title: string };
     expect(body.title).toBe("Validation error");
   });
 
   it("rejects page 0 with 400", async () => {
-    // The bounds live in CmsPagingSchema, so an out-of-range page is a 400 at
-    // the boundary rather than a silent clamp to 1.
     const response = await app.fetch(
       requestWithEnv("http://localhost/posts?page=0&pageSize=10", seedEnv(fullSeed)),
     );

@@ -21,9 +21,6 @@ import { tomQueue } from "../queues/tom.queue.ts";
 
 const rootDir = `${import.meta.dirname}/../..`;
 
-// Bundle-only keys never reach worker env as separate vars: each worker
-// gets the resolved value under the shared name (dev split) or via runtime
-// selection from the TOM_SECRETS binding (production, readCloudflareEnv).
 const TENANT_BUNDLE_KEYS = [
   "TOM_BETTER_AUTH_SECRET",
   "SOPHIE_BETTER_AUTH_SECRET",
@@ -33,7 +30,6 @@ const TENANT_BUNDLE_KEYS = [
   "SOPHIE_CMS_ADMIN_EMAILS",
 ];
 
-// Neither adapter calls OpenCode Go or mints OAuth/session credentials.
 const ADAPTER_EXCLUDED_KEYS = [
   "GITHUB_CLIENT_ID",
   "GITHUB_CLIENT_SECRET",
@@ -46,14 +42,12 @@ const ADAPTER_EXCLUDED_KEYS = [
   ...TENANT_BUNDLE_KEYS,
 ];
 
-/** Drop keys from a secret record (per-tenant isolation). */
 const stripKeys = (
   secrets: Record<string, string>,
   keys: ReadonlyArray<string>,
 ): Record<string, string> =>
   Object.fromEntries(Object.entries(secrets).filter(([key]) => !keys.includes(key)));
 
-/** Resolved value under the shared name, for the dev split only. */
 const devSecretOverride = (name: string, value: string | undefined): Record<string, string> =>
   value === undefined ? {} : { [name]: value };
 
@@ -61,20 +55,10 @@ export const adapter = Effect.gen(function* () {
   const stage = yield* Stage;
   const isAlchemyDev = yield* ALCHEMY_DEV;
 
-  // The Infisical bundle, for the dev split below. Secrets Store bindings are
-  // not supported in local workerd mode, so under `alchemy dev` the bundle is
-  // split into plain vars instead.
   const source = yield* resolveTomSecrets;
   const deployBundle = source.secrets;
   const sharedSecrets = isAlchemyDev ? undefined : yield* tomSecrets(source.json);
 
-  // Per-tenant isolation for the dev split: neither adapter mints sessions,
-  // runs OAuth flows, or calls OpenCode Go, so both drop those provider keys
-  // and BETTER_AUTH_SECRET entirely; each keeps only its own
-  // INTERNAL_API_TOKEN (per-tenant bundle key with fallback to the shared
-  // value, so existing deploys keep working). In production the shared bundle
-  // rides the TOM_SECRETS binding and TENANT selects the token at runtime
-  // (readCloudflareEnv), so a stray token can never cross tenants.
   const adapterDevSecrets: Record<string, string> = isAlchemyDev
     ? {
         ...stripKeys(deployBundle, ADAPTER_EXCLUDED_KEYS),
@@ -88,18 +72,11 @@ export const adapter = Effect.gen(function* () {
       }
     : {};
 
-  // The Axiom ingest token is minted by the shared stack (production only);
-  // reference it there instead of re-registering, which would fight over
-  // dataset ownership. Secrets Store bindings are unsupported in local
-  // workerd mode, so skip the ref under `alchemy dev`.
   const axiomToken =
     stage === "production" && !isAlchemyDev
       ? yield* Cloudflare.SecretsStore.Secret.ref("AXIOM_TOKEN", { stack: "wwwtom" })
       : undefined;
 
-  // Service binding to the api Worker: the adapter's are.na proxy reads it in
-  // the same colo instead of dialling the public api.tom.so hostname. Local
-  // workerd dev and the e2e harness have no binding and use API_URL.
   const apiWorker = isAlchemyDev
     ? undefined
     : yield* Cloudflare.Worker.ref("wwwtom-api", { stack: "wwwtom-api" });
@@ -107,21 +84,15 @@ export const adapter = Effect.gen(function* () {
   const worker = yield* Cloudflare.Worker("wwwtom-adapter", {
     main: `${rootDir}/apps/adapter/src/index.ts`,
     compatibility: { date: "2025-12-10", flags: ["nodejs_compat"] },
-    // Only the custom domain: workers.dev would bypass the zone edge rules.
     workersDev: false,
     dev: {
-      // Local workerd dev server via `alchemy dev`; ADAPTER_URL points back at it.
       port: 8788,
     },
     observability: workerObservability,
-    // Every stage gets a deterministic worker name and custom domain so other
-    // stacks can reference it (production adopts the existing worker).
     ...(stage === "production"
       ? { name: "wwwtom-adapter", domain: stageHost(stage, "adapter") }
       : { name: `wwwtom-adapter-${stage}`, domain: stageHost(stage, "adapter") }),
     env: {
-      // Local workerd trusts localhost editors and clears `secure` cookies;
-      // deployed stages gate both on NODE_ENV.
       NODE_ENV: isAlchemyDev ? "development" : "production",
       TOM_STAGE: stage,
       TENANT: "tom",
@@ -133,8 +104,6 @@ export const adapter = Effect.gen(function* () {
         ? undefined
         : {
             ...(sharedSecrets && { TOM_SECRETS: sharedSecrets }),
-            // The only worker that reads `databaseUrl`, so it is the only
-            // stack that declares the connection — one per stage.
             HYPERDRIVE: webHyperdrive,
           }),
       ...(axiomToken && { AXIOM_TOKEN: axiomToken }),
@@ -152,14 +121,9 @@ export const adapter = Effect.gen(function* () {
     },
   });
 
-  // Sophie adapter reuses the same worker code with Sophie URLs. One deploy
-  // ships both adapters; no separate stack or duplicated setup lives here.
-  // Only the Tom adapter binds a queue (the guestbook producer). Sophie has
-  // no producer and no database, so neither binding exists on its worker.
   const sophieWorker = yield* Cloudflare.Worker("sophie-adapter", {
     main: `${rootDir}/apps/adapter/src/index.ts`,
     compatibility: { date: "2025-12-10", flags: ["nodejs_compat"] },
-    // Only the custom domain: workers.dev would bypass the zone edge rules.
     workersDev: false,
     dev: {
       port: 8790,

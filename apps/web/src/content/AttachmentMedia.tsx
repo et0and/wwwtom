@@ -17,19 +17,6 @@ export type AttachmentKind = "pdf" | "video" | "audio" | "file";
 const VIDEO_EXTENSIONS = /\.(mp4|webm|mov|m4v|ogv)$/i;
 const AUDIO_EXTENSIONS = /\.(mp3|m4a|aac|wav|ogg|oga|flac|opus)$/i;
 
-/**
- * What an attachment is, decided from the strongest signal available.
- * `content_type` is authoritative when are.na sends one, but it is optional and
- * is not always helpful (uploads can arrive as `application/octet-stream`), so
- * the stored filename decides next.
- *
- * The human title is consulted last and only as a fallback: it is free text, so
- * a video titled "Holiday clip" must still preview rather than quietly become a
- * download link.
- *
- * Both surfaces that show an attachment — the post body and the are.na channel
- * strip — ask this one function, so they cannot disagree about what a file is.
- */
 export const attachmentKind = (
   attachment: ArenaAttachment,
   title?: string | null,
@@ -50,11 +37,9 @@ export const attachmentKind = (
   return kindFromName(attachment.filename) ?? kindFromName(title) ?? "file";
 };
 
-/** What to call an attachment on screen: its title, else its stored filename. */
 export const attachmentName = (attachment: ArenaAttachment, title?: string | null): string =>
   title || attachment.filename || "Attachment";
 
-/** are.na's cover, when it sends a usable one. */
 const arenaCover = (image: ArenaImage | null): ArenaImage | null =>
   image && hasArenaImageSource(image) ? image : null;
 
@@ -70,12 +55,6 @@ export function PlayOverlay() {
   );
 }
 
-/**
- * are.na sends no cover for an uploaded video, so the preview asks the browser
- * for its first frame. That read is lazy — only a preview on screen starts it —
- * and when it fails the plain play cover stays. Playback still waits for a
- * click, so an unopened video costs only the thumbnail read.
- */
 export function VideoAttachment(props: { url: string; name: string; cover: ArenaImage | null }) {
   const [isPlaying, setIsPlaying] = createSignal(false);
   const [frame, setFrame] = createSignal<string | null>(null);
@@ -162,11 +141,6 @@ export function VideoAttachment(props: { url: string; name: string; cover: Arena
   );
 }
 
-/**
- * Audio needs no click-to-load: `preload="metadata"` fetches only the header, so
- * the player can sit inline like any other block. are.na's cover, when it has
- * one, stands in as artwork above it.
- */
 export function AudioAttachment(props: { url: string; name: string; cover: ArenaImage | null }) {
   const cover = () => arenaCover(props.cover);
   return (

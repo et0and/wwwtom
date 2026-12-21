@@ -2,10 +2,6 @@ import type { Generator } from "../types";
 
 const NOISES = ["white", "pink"] as const;
 
-/**
- * Harsh digital static: noise through a bit-crusher and hard distortion, with
- * a resonant bandpass sweeping slowly over it.
- */
 export const staticNoise: Generator = {
   id: "static",
   title: "Static",

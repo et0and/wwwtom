@@ -13,41 +13,11 @@ import {
   toProblemResponse,
 } from "@tom/utils/worker";
 
-/**
- * Turborepo remote cache server backed by Cloudflare KV.
- *
- * Implements the `turborepo-remote-cache` HTTP contract used by the Turbo CLI
- * (see `turborepo-cache` / `turborepo-api-client` client code):
- * - `PUT /v8/artifacts/{hash}` uploads an artifact (gzip-compressed tarball)
- * - `GET /v8/artifacts/{hash}` downloads one (404 = cache miss)
- * - `HEAD /v8/artifacts/{hash}` checks existence
- * - `GET /v8/artifacts/status` reports caching as enabled
- * - `POST /v8/artifacts/events` accepts (and discards) usage analytics
- *
- * All routes require `Authorization: Bearer <TURBO_CACHE_TOKEN>`.
- *
- * When `TURBO_CACHE_SIGNATURE_KEY` is set, uploads must carry an
- * `x-artifact-tag` header: base64 HMAC-SHA256 over `hash || teamId || body`
- * (Turbo signs the same payload client-side via
- * `TURBO_REMOTE_CACHE_SIGNATURE_KEY`). Tags are stored and echoed back on
- * downloads so a signed client can verify the artifact it fetched.
- */
-
-// Cloudflare KV rejects values over 25 MiB, so artifacts are capped up front
-// to fail with a clear 413 instead of a mid-flight KV error.
 export const MAX_ARTIFACT_BYTES = 25 * 1024 * 1024;
-// Artifacts expire so stale branch caches do not accumulate forever.
 export const ARTIFACT_TTL_SECONDS = 7 * 24 * 60 * 60;
 
-// Turbo artifact hashes are URL-safe opaque strings (usually 64-char hex).
-// The range also caps the KV key at the platform's 512-byte limit.
 const ARTIFACT_ROUTE_PATTERN = /^\/v8\/artifacts\/([A-Za-z0-9._~-]{8,512})$/;
 
-/**
- * A numeric request header. Blank is not a number — `Number("")` is 0 and
- * `Number("12abc")` is NaN — so a blank or malformed header decodes to
- * nothing instead of a plausible-looking wrong value.
- */
 const HeaderNumber = Schema.Trim.pipe(
   Schema.check(Schema.isMinLength(1)),
   Schema.decodeTo(Schema.Number, {
@@ -56,14 +26,8 @@ const HeaderNumber = Schema.Trim.pipe(
   }),
 );
 
-/** A build duration in milliseconds. A negative one is not a duration. */
 const HeaderDuration = HeaderNumber.pipe(Schema.check(Schema.isGreaterThanOrEqualTo(0)));
 
-/**
- * Turbo artifact metadata, decoded from the request headers that carry it.
- * A header that is absent, unparseable, or negative is simply not metadata,
- * so every field is optional and a bad one never fails the whole decode.
- */
 const ArtifactMetadataSchema = Schema.Struct({
   duration: Schema.optional(Schema.NullOr(HeaderDuration)),
   tag: Schema.optional(Schema.NullOr(Schema.String)),
@@ -78,13 +42,6 @@ export type ArtifactMetadata = {
   readonly dirtyHash?: string;
 };
 
-/**
- * base64 (standard, padded) HMAC-SHA256 of `hash || teamId || body`, the
- * payload Turbo signs with its `TURBO_REMOTE_CACHE_SIGNATURE_KEY`. The client
- * only signs over the teamId query parameter when `TURBO_TEAMID` is set;
- * with plain `TURBO_TEAM` it signs over an empty team, so the server must
- * fall back to "" when the URL carries no `teamId`.
- */
 const computeArtifactTag = (
   key: string,
   hash: string,
@@ -118,11 +75,6 @@ const computeArtifactTag = (
     const binary = Array.from(bytes, (byte) => String.fromCharCode(byte)).join("");
     return btoa(binary);
   });
-/**
- * The KV surface this worker relies on. Kept narrow so the handler stays
- * testable without faking the entire KVNamespace interface; Cloudflare's
- * KVNamespace binding satisfies it structurally.
- */
 type TurboCacheKv = {
   put(
     key: string,
@@ -137,16 +89,12 @@ type TurboCacheKv = {
 
 export type TurboCacheEnv = CloudflareEnv & {
   readonly TURBO_CACHE_KV: TurboCacheKv;
-  // Resolved from the TOM_SECRETS bundle by readCloudflareEnv.
   readonly TURBO_CACHE_TOKEN?: string;
-  // Optional — same value as Turbo's TURBO_REMOTE_CACHE_SIGNATURE_KEY.
   readonly TURBO_CACHE_SIGNATURE_KEY?: string;
 };
 
 const TurboCacheSecrets = Schema.Struct({
   TURBO_CACHE_TOKEN: Schema.String.check(Schema.isMinLength(32)),
-  // Optional; when set, uploads are verified against this signature key.
-  // Must match Turbo's TURBO_REMOTE_CACHE_SIGNATURE_KEY.
   TURBO_CACHE_SIGNATURE_KEY: Schema.optional(Schema.String.check(Schema.isMinLength(32))),
 });
 
@@ -160,10 +108,6 @@ const parseTurboCacheSecrets = (
     catch: (cause) => new TurboCacheError({ message: "Turbo cache secrets are invalid", cause }),
   });
 
-/**
- * Constant-time byte comparison of two same-length buffers (WebCrypto has no
- * timingSafeEqual on Workers).
- */
 const constantTimeEqual = (a: Uint8Array, b: Uint8Array): boolean => {
   if (a.length !== b.length) return false;
   let diff = 0;
@@ -269,9 +213,6 @@ const putArtifact = ({
   secrets: TurboCacheSecrets;
 }): Effect.Effect<Response, TurboCacheError> =>
   Effect.gen(function* () {
-    // An early exit only: Content-Length is client-asserted, so an absent or
-    // malformed value simply skips this and the authoritative byteLength check
-    // below still rejects an oversized body.
     const contentLength = Schema.decodeUnknownOption(HeaderNumber)(
       request.headers.get("Content-Length"),
     );
@@ -361,7 +302,6 @@ const handleRequest = (
 ): Effect.Effect<Response, TurboCacheError> =>
   Effect.gen(function* () {
     const url = yield* Effect.try({
-      // Effect.try is the Effect-idiomatic try/catch; request.url is platform-valid.
       try: () => new URL(request.url), // pi-lens-ignore: unchecked-throwing-call
       catch: (cause) => new TurboCacheError({ message: "Invalid request URL", cause }),
     });
@@ -423,9 +363,6 @@ const handleRequestWithAlerts = (
 
 const worker = {
   fetch: async (request: Request, rawEnv: TurboCacheEnv): Promise<Response> => {
-    // Resolve the TOM_SECRETS bundle into plain env vars (TURBO_CACHE_TOKEN,
-    // telegram alert vars) before anything else. The spread preserves the KV
-    // binding and the plain vars.
     const resolvedEnv = await readCloudflareEnv(rawEnv);
     const env = resolvedEnv as TurboCacheEnv;
 

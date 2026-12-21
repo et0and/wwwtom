@@ -9,7 +9,6 @@ import type { TiptapHandle } from "../tiptap";
 
 const mediaUrl = (mediaId: string): string => `https://cdn.test/${mediaId}/file`;
 
-/** Every schema node type, with and without optional attrs. */
 const fullDoc = {
   type: "doc",
   content: [

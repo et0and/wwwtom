@@ -21,10 +21,6 @@ import { oauthRoutes } from "./oauth";
 import { gavinRoutes } from "./gavin";
 import { queueHandler, type MessageBatch } from "./queue/consumer";
 
-/**
- * Not-found error for a route that belongs to another tenant. Each app keeps
- * its own tagged error; the tenant logic is shared.
- */
 const tenantNotFound = () => new HttpError({ message: "Not found", status: HttpStatus.NotFound });
 
 export const app = new Elysia({
@@ -94,14 +90,8 @@ export const app = new Elysia({
   )
   .use(healthRoutes)
   .use(oauthRoutes)
-  // OG image generation is a public route: social crawlers (Twitter, Slack,
-  // iMessage) fetch the image URL without any auth headers.
   .use(ogRoutes)
-  // are.na content is Tom-only and internal: only the adapter calls it, with
-  // the shared internal token. Sophie's blog reads its D1 CMS instead.
   .use(internalArenaRoutes)
-  // The CMS is Sophie's only. Tom's editor is retired and its site reads
-  // are.na, so no CMS read or write route exists on the Tom worker.
   .guard({ transform: requireSophieTenant(tenantNotFound) }, (app) =>
     app
       .use(cmsRoutes)

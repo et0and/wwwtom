@@ -1,11 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { worktableChannel, worktableTextBlock, worktableImageBlock } from "../src/fixture-stores";
 
-/**
- * /worktable — the Are.na carousel, driven by the arena fixture store. The
- * channel slug (tom-s-worktable) is a fixture channel; text blocks render
- * their content html, image blocks render the image with the title as alt.
- */
 test.describe("worktable", () => {
   test("headline and channel copy render", async ({ page }) => {
     await page.goto("/worktable");

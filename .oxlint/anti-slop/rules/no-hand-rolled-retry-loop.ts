@@ -1,19 +1,11 @@
 import { defineRule } from "@oxlint/plugins";
 import type { ESTree } from "@oxlint/plugins";
 
-/**
- * Playwright call names that already retry or auto-wait on their own: the
- * runner retries a failed test through `retries`, an assertion retries through
- * `expect(...).toPass()` and `expect.poll`, and these methods wait for
- * actionability themselves.
- */
 const PLAYWRIGHT_METHODS = new Set([
-  // Navigation
   "goto",
   "reload",
   "goBack",
   "goForward",
-  // Waiting
   "waitForURL",
   "waitForLoadState",
   "waitForSelector",
@@ -22,7 +14,6 @@ const PLAYWRIGHT_METHODS = new Set([
   "waitForEvent",
   "waitForFunction",
   "waitForTimeout",
-  // Actions
   "click",
   "dblclick",
   "tripleclick",
@@ -41,7 +32,6 @@ const PLAYWRIGHT_METHODS = new Set([
   "blur",
   "dragTo",
   "dispatchEvent",
-  // APIRequestContext
   "get",
   "post",
   "put",
@@ -51,7 +41,6 @@ const PLAYWRIGHT_METHODS = new Set([
   "dispose",
 ]);
 
-/** `fetch` on a global is the platform's, not Playwright's, so it is never a match. */
 const GLOBAL_OBJECTS = new Set(["globalThis", "global", "window", "self"]);
 
 const FUNCTION_TYPES = new Set([
@@ -60,7 +49,6 @@ const FUNCTION_TYPES = new Set([
   "FunctionExpression",
 ]);
 
-/** The awaited Playwright method name, or null when the value awaits anything else. */
 function awaitedPlaywrightMethod(expression: ESTree.Expression): string | null {
   let current = expression;
   while (current.type === "ParenthesizedExpression") current = current.expression;
@@ -72,12 +60,6 @@ function awaitedPlaywrightMethod(expression: ESTree.Expression): string | null {
   return callee.property.name;
 }
 
-/**
- * The retry-shaped loop the node sits in, or null. `for...of` and `for...in`
- * are their own node types and never match, so iterating a list stays legal;
- * a counted `for`, `while` and `do...while` are the shapes a hand-rolled
- * retry takes.
- */
 function enclosingRetryLoop(node: ESTree.Node): ESTree.Node | null {
   let current = node.parent;
   while (current.type !== "Program") {
@@ -89,7 +71,6 @@ function enclosingRetryLoop(node: ESTree.Node): ESTree.Node | null {
   return null;
 }
 
-/** Disallow a retry-shaped loop that awaits a Playwright call. */
 export const noHandRolledRetryLoopRule = defineRule({
   meta: {
     type: "problem",

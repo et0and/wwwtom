@@ -69,7 +69,6 @@ export type BreadcrumbsProps = Omit<JSX.HTMLAttributes<HTMLElement>, "class" | "
   size?: TomuiBreadcrumbsSize;
   items?: ReadonlyArray<BreadcrumbItem>;
   children?: JSX.Element;
-  /** Caller styles, merged last so they win. */
   style?: stylex.StyleXStyles;
 };
 
@@ -132,7 +131,6 @@ export type BreadcrumbLinkProps = Omit<
   "class" | "style"
 > & {
   children?: JSX.Element;
-  /** Caller styles, merged last so they win. */
   style?: stylex.StyleXStyles;
 };
 
@@ -151,7 +149,6 @@ export type BreadcrumbCurrentProps = Omit<
   "class" | "style"
 > & {
   children?: JSX.Element;
-  /** Caller styles, merged last so they win. */
   style?: stylex.StyleXStyles;
 };
 

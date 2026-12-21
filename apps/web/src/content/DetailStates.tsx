@@ -12,14 +12,12 @@ const styles = stylex.create({
   },
 });
 
-/** Loading shell for post/work detail pages while the query is pending. */
 export const DetailLoading = () => (
   <main id="main" {...stylex.attrs(styles.detailLoading)}>
     <Loader />
   </main>
 );
 
-/** Not-found state for settled-null detail reads (the fetcher maps 404s to null). */
 export const DetailNotFound = (props: { kind: "post" | "work"; slug: string | undefined }) => (
   <PageLayout title="Not found" description="The page you are looking for does not exist.">
     <article>
@@ -35,7 +33,6 @@ export const DetailNotFound = (props: { kind: "post" | "work"; slug: string | un
   </PageLayout>
 );
 
-/** Error banner for settled-error detail reads (500s, timeouts). */
 export const DetailError = (props: { kind: "post" | "work"; message: string }) => (
   <PageLayout title="Error" description={`Something went wrong loading this ${props.kind}.`}>
     <article>
@@ -52,7 +49,6 @@ export const DetailError = (props: { kind: "post" | "work"; message: string }) =
   </PageLayout>
 );
 
-/** Source link back to the are.na channel a post or work is drawn from. */
 export const ArenaSourceLink = (props: { arenaSlug: string }) => (
   <a href={`https://are.na/tom/${props.arenaSlug}`} target="_blank" rel="noopener noreferrer">
     <Text variant="secondary" size="sm" as="span">

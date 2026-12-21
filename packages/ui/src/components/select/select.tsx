@@ -94,7 +94,6 @@ export type SelectProps = Omit<
   value?: string;
   defaultValue?: string;
   onChange?: (value: string) => void;
-  /** Caller styles, merged last so they win. */
   style?: stylex.StyleXStyles;
 };
 

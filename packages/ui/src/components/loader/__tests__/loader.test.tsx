@@ -2,11 +2,6 @@ import { render } from "@solidjs/testing-library";
 import { describe, expect, it } from "vitest";
 import { Loader, loaderVariants } from "../loader";
 
-/**
- * Loader size is a dynamic style, so it lands in the `style` attribute as a
- * StyleX custom property rather than a class. jsdom loads no stylesheet, so the
- * attribute is the only observable signal.
- */
 const customProps = (element: Element): Record<string, string> => {
   const style = element.getAttribute("style") ?? "";
   return Object.fromEntries(

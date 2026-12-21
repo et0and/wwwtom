@@ -145,9 +145,6 @@ export class TelegramService extends Context.Service<TelegramService, TelegramSe
       });
 
       const service: TelegramServiceContract = {
-        // Resolve fetch per call: the Fetch reference default pins the
-        // first-seen implementation process-wide, which breaks stubbed fetch
-        // in tests (and hides the seam in production).
         sendAlert: Effect.fn("TelegramService.sendAlert")((message: string) =>
           Effect.provide(doSendTelegramAlert(message), liveHttpClient()),
         ),

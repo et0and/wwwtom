@@ -17,9 +17,6 @@ beforeEach(() => {
   fetchMock.mockClear();
 });
 
-// Fonts load from the worker's own /fonts/* assets: stub the fetch with
-// fixture bytes (takumi's render is stubbed in test setup) and assert every
-// call stays same-origin, proving no third-party fetch happens.
 const stubLocalFonts = (): void => {
   vi.stubGlobal("fetch", fetchMock);
 };
@@ -29,10 +26,6 @@ const fetchedUrls = (): Array<string> => fetchMock.mock.calls.map((call) => new 
 describe("og route", () => {
   it("accepts commas in title/summary (Elysia splits them into lists)", async () => {
     stubLocalFonts();
-    // Before the fix Elysia's standard-schema parser turned the comma value
-    // into an array and failed String validation with a 400 before the
-    // handler ran. The route must now reach the handler — never the
-    // query-validation 400.
     const response = await app.fetch(
       requestWithEnv("http://localhost/og?title=Hi,Tom&summary=Aotearoa,New%20Zealand", testEnv()),
     );
@@ -49,9 +42,6 @@ describe("og route", () => {
 
     expect(response.status).toBe(200);
     expect(response.headers.get("content-type")).toBe("image/png");
-    // Fonts ship as worker assets and load same-origin. The font cache is
-    // module state, so this has to be the first render of the template that
-    // loads a given font for the fetch to happen here.
     const urls = fetchedUrls();
     expect(urls.length).toBeGreaterThan(0);
     for (const url of urls) {

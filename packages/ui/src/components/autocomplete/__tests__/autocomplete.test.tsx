@@ -109,7 +109,6 @@ describe("Autocomplete", () => {
 
     await vi.waitFor(() => {
       const items = container.querySelectorAll("[data-tomui-part=item]");
-      // Only the selected item renders its check column.
       expect(items[0]?.querySelectorAll("svg")).toHaveLength(1);
       expect(items[1]?.querySelectorAll("svg")).toHaveLength(0);
     });

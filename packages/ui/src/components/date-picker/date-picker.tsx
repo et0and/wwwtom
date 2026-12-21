@@ -37,8 +37,6 @@ const sizeStyles = {
   lg: styles.sizeLg,
 } as const satisfies Record<TomuiDatePickerSize, stylex.StyleXStyles>;
 
-/** The return type is inferred because StyleX types a pseudo-only member as a
-    pseudo map, which `stylex.StyleXStyles` does not cover. */
 export function datePickerVariants(props: { size?: TomuiDatePickerSize } = {}) {
   const merged = merge(TOMUI_DATE_PICKER_DEFAULT_VARIANTS, props);
   return [styles.base, sizeStyles[merged.size]];
@@ -51,7 +49,6 @@ export type DatePickerProps = Omit<
   size?: TomuiDatePickerSize;
   value?: string;
   onChange?: (value: string) => void;
-  /** Caller styles, merged last so they win. */
   style?: stylex.StyleXStyles;
 };
 

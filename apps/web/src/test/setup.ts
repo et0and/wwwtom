@@ -2,7 +2,6 @@ import "@testing-library/jest-dom/vitest";
 import { cleanup } from "@solidjs/testing-library";
 import { afterEach } from "vitest";
 
-// jsdom has no layout, so scrollTo and matchMedia need shims.
 Object.defineProperty(window, "scrollTo", {
   writable: true,
   value: () => {},
@@ -22,7 +21,6 @@ Object.defineProperty(window, "matchMedia", {
   }),
 });
 
-// Global cleanup after each test
 afterEach(() => {
   cleanup();
 });

@@ -26,7 +26,6 @@ const styles = stylex.create({
     fontWeight: 400,
     color: textColors["--text-color-tomui-subtle"],
   },
-  /** Visually hidden, still announced by screen readers. */
   srOnly: {
     position: "absolute",
     width: "1px",
@@ -47,7 +46,6 @@ export type LabelProps = Omit<JSX.LabelHTMLAttributes<HTMLLabelElement>, "style"
   htmlFor?: string | undefined;
   asContent?: boolean | undefined;
   icon?: JSX.Element | undefined;
-  /** Caller styles, merged last so they win. */
   style?: stylex.StyleXStyles;
 };
 

@@ -9,7 +9,6 @@ import { halo } from "./halo";
 import { low } from "./low";
 import { staticNoise } from "./static";
 
-/** The pieces offered on /work/wwwork/garden, in display order. */
 export const GENERATORS: readonly Generator[] = [
   drift,
   halo,

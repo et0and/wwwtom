@@ -89,8 +89,6 @@ const fetchJson = <A, I>(
 
 const fetchWttrWeather = (location: string): Effect.Effect<Weather, HttpError> =>
   Effect.gen(function* () {
-    // `m` forces metric units; wttr.in otherwise picks units from the caller's
-    // egress location, which is a US Cloudflare colo in production.
     const url = `${WTTR_ENDPOINT}/${encodeURIComponent(location)}?format=%C|%t&m`;
     const response = yield* Effect.tryPromise({
       try: () =>
@@ -162,7 +160,6 @@ const geocodeLocation = (
     return first;
   });
 
-/** WMO weather code to a short ASCII label for the panel. */
 const WEATHER_CONDITIONS = new Map<number, string>([
   [0, "Clear"],
   [1, "Mainly clear"],
@@ -246,8 +243,6 @@ const fetchWeather = (location: string): Effect.Effect<Weather, HttpError> =>
 export const getWeatherRoute = new Elysia().get(
   "/weather/:location",
   async ({ params, request, set }) => {
-    // Only set cache headers on the success path; a failed read must not be
-    // stored at the edge.
     const weather = await runAdapter(
       fetchWeather(params.location),
       (error) => new AdapterError({ status: error.status, message: error.message }),

@@ -11,30 +11,16 @@ import { AdapterError } from "../runtime";
 
 export type ArenaApi = ReturnType<typeof callApi>;
 
-/**
- * Typed client to the internal are.na routes. Deployed stages reach api over
- * the service binding (same colo, no public hostname); local dev and the e2e
- * harness fall back to API_URL. The internal token is attached here, never by
- * the browser.
- */
 export const arenaApi = async (request: Request): Promise<ArenaApi> => {
   const env = simulatorEnv(await Effect.runPromise(Env.make(getRequestEnv(request))), request);
   const session = sessionHeaders(request);
   return callApi(env.API_URL ?? LOCAL_SERVICE_URLS.api, {
     token: env.INTERNAL_API_TOKEN,
     fetcher: env.API?.fetch.bind(env.API),
-    // The api decides cache policy from the session credential, so a
-    // signed-in read must arrive with the browser's cookie or bearer token.
     ...(Object.keys(session).length > 0 && { headers: session }),
   });
 };
 
-/**
- * Unwrap an internal are.na read and forward its cache policy. The api owns
- * `Cache-Control` (it knows which reads are public and session-free), so the
- * adapter copies the headers onto the public response instead of deciding
- * again. Failures become AdapterErrors for the global onError hook.
- */
 type ArenaResponse = {
   readonly data: unknown;
   readonly error: unknown;
@@ -81,12 +67,6 @@ export const feedQuerySchema = sharedFeedQuerySchema;
 export const IdOrSlugParamsSchema = SharedIdOrSlugParamsSchema;
 export const arenaSlugParamsSchema = SharedSlugParamsSchema;
 
-/**
- * The pagination fields the caller set, or `undefined` when none were. Keys
- * without a value are omitted rather than passed as `undefined`: the Arena
- * client spreads these over its defaults, so an explicit `per: undefined`
- * would clobber the default page size.
- */
 export const pagingParams = (query: PaginationQuery) => {
   const paging = toPaginationAttributes(query);
   return paging === undefined ? undefined : { query: paging };

@@ -35,11 +35,6 @@ import {
 } from "./records";
 import { CmsCategorySchema } from "@tom/schemas/cms";
 
-/**
- * CMS reads. Every function takes the bound D1 handle, so the route layer owns
- * auth and storage resolution and this module only queries.
- */
-
 const toListResponse = <T>(
   docs: ReadonlyArray<T>,
   total: number,
@@ -58,23 +53,12 @@ const toListResponse = <T>(
   };
 };
 
-/**
- * The SQL window for a validated paging request. The bounds live in
- * `CmsPagingSchema`, so a decoded `page`/`pageSize` is already in range and
- * this is arithmetic: nothing to clamp, nothing to fail on.
- */
 const toPageWindow = (paging: CmsPaging) => {
   const limit = paging.pageSize ?? DEFAULT_PAGE_SIZE;
   const current = paging.page ?? 1;
   return { limit, current, offset: (current - 1) * limit };
 };
 
-/**
- * Category scoping for post lists, shared by full and summary selects so
- * the two cannot diverge. `category` keeps only linked posts;
- * `excludeCategory` drops one category (Sophie hides its reserved pages
- * without skewing totals, which a client-side filter would).
- */
 const postListFilters = (paging: CmsPaging) => {
   const category = paging.category ?? null;
   const excluded = paging.excludeCategory ?? null;
@@ -146,11 +130,6 @@ export const listPosts = Effect.fn("CmsService.listPosts")(function* (
   return toListResponse(docs, total, current, limit);
 });
 
-/**
- * Slim post list for indexes and sitemaps: selects no body columns and
- * skips the Tiptap parse, so list payloads stay small. Full reads (single
- * post, feed, editor) keep listPosts.
- */
 export const listPostSummaries = Effect.fn("CmsService.listPostSummaries")(function* (
   db: CmsD1Binding,
   paging: CmsPaging,
@@ -239,10 +218,6 @@ export const listWorks = Effect.fn("CmsService.listWorks")(function* (
   return toListResponse(docs, total, current, limit);
 });
 
-/**
- * Slim work list for indexes and sitemaps: no body columns, no Tiptap
- * parse. Full reads (single work, editor) keep listWorks.
- */
 export const listWorkSummaries = Effect.fn("CmsService.listWorkSummaries")(function* (
   db: CmsD1Binding,
   paging: CmsPaging,
@@ -377,7 +352,6 @@ export const getRevision = Effect.fn("CmsService.getRevision")(function* (
   return yield* parseSnapshot(row.snapshot_json, entity, "get_revision");
 });
 
-/** Load a media object's bytes for public file serving. */
 export const getMediaFile = Effect.fn("CmsService.getMediaFile")(function* (
   db: CmsD1Binding,
   r2: CmsR2Binding,

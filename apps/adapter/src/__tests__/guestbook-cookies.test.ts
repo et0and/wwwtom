@@ -4,7 +4,6 @@ import { requestWithEnv, testEnv } from "../test/helpers";
 
 const env = testEnv();
 
-/** A complete, well-formed identity the old flow would have trusted. */
 const forgedIdentity = encodeURIComponent(
   JSON.stringify({
     username: "tom",
@@ -60,9 +59,6 @@ describe("guestbook cookie handling", () => {
     });
 
     it("serves a signed-out read without a configured database", async () => {
-      // The public page asks /me on every load. With no session there is
-      // nothing to look up, so a missing DATABASE_URL must not turn the
-      // signed-out read into a 500.
       const response = await app.fetch(
         requestWithEnv("http://localhost/guestbook/me", testEnv({ DATABASE_URL: "" })),
       );

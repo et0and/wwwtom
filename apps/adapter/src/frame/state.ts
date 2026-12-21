@@ -12,28 +12,11 @@ import { GavinMoodSchema, type GavinMood } from "@tom/schemas/gavin";
 import type { ResolvedCloudflareEnv } from "@tom/utils/config";
 import { AdapterError } from "../runtime";
 
-/**
- * The mode document and Gavin's mood live under one key each. Cloudflare KV
- * has no compare-and-swap and no multi-key transaction, so a mood write that
- * read-modify-wrote the whole document could overwrite a mode change that
- * landed between its read and its write. One key per writer means concurrent
- * mode and mood writes cannot clobber each other; within one key the last
- * write still wins. A read spans both keys and KV is eventually consistent,
- * so it can observe a mode from one instant with a mood from another. That
- * window is the guarantee — not an atomic snapshot.
- */
 const FRAME_STATE_KEY = "state";
 const GAVIN_MOOD_KEY = "gavin-mood";
 
 const EPOCH = new Date(0).toISOString();
 
-/**
- * Stored mode document. `gavinMood` is deliberately absent: the mood key is
- * the only place a mood is written. A stored mode this build does not know
- * (a retired mode, or a future one) reads as deck while keeping the channel;
- * fields from older documents, such as `streamUrl` and `gavinMood`, are
- * ignored — the mood key is the only mood source.
- */
 const StoredFrameStateSchema = Schema.Struct({
   mode: Schema.String,
   channel: Schema.NullOr(Schema.NonEmptyString),
@@ -125,7 +108,6 @@ const readGavinMood = (
     return Option.getOrNull(Schema.decodeOption(Schema.fromJsonString(GavinMoodRecordSchema))(raw));
   });
 
-/** Timestamps are ISO-8601 UTC strings, so lexical order is time order. */
 const laterTimestamp = (left: string, right: string): string => (left >= right ? left : right);
 
 const stateForUpdate = (
@@ -154,11 +136,6 @@ export const readFrameState = (
     };
   });
 
-/**
- * Writes the mode document only. Reading the mood when Gavin is selected is
- * for the response body, not a read-modify-write: the mood key is untouched,
- * so a mood update racing this write survives.
- */
 export const saveFrameUpdate = (
   env: ResolvedCloudflareEnv,
   update: FrameStateUpdate,
@@ -175,12 +152,6 @@ export const saveFrameUpdate = (
     return stateForUpdate(update, mood?.mood ?? "idle", updatedAt);
   });
 
-/**
- * Writes the mood key only, and only after a point-in-time check that Gavin
- * is active. A mode change that lands between the check and the write leaves
- * an unread mood; readers ignore it outside Gavin mode, so the mode change is
- * never lost.
- */
 export const saveGavinMood = (
   env: ResolvedCloudflareEnv,
   mood: GavinMood,

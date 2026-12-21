@@ -3,10 +3,6 @@ import { actionPins, checkout, setupStep } from "../catalog/actions";
 import { nodeHeapEnv } from "../catalog/node";
 import { secret } from "../catalog/secrets";
 
-/**
- * The trigger and author check lives in the shared oc-gate composite: the job
- * runs on every comment and gates its real steps on the `triggered` output.
- */
 export const opencode = workflow("opencode", {
   name: "opencode",
   on: {

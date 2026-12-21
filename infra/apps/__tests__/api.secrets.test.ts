@@ -14,7 +14,6 @@ type ManagedEnvKey = (typeof MANAGED_ENV_KEYS)[number];
 
 const originalEnv = { ...process.env };
 
-/** Set exactly the managed env keys given; delete the rest. */
 const setEnv = (values: Partial<Record<ManagedEnvKey, string | undefined>>): void => {
   for (const key of MANAGED_ENV_KEYS) {
     const value = values[key];
@@ -42,7 +41,6 @@ type DeploySecretState = { bundle: Record<string, string> };
 
 const secretState: DeploySecretState = { bundle: {} };
 
-/** Seed the deploy bundle from the fixture; undefined overrides drop keys. */
 const setBundle = (
   overrides: Partial<Record<keyof typeof bundle, string | undefined>> = {},
 ): void => {

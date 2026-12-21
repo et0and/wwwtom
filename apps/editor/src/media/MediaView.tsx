@@ -77,10 +77,6 @@ const UsageList = (props: {
   </Show>
 );
 
-/**
- * Media browser: newest-first grid with filename search. Usage loads
- * per asset on demand; delete confirms with the referencing titles.
- */
 export const MediaView = (props: { onEdit: (kind: ContentKind, slug: string) => void }) => {
   const [items, setItems] = createSignal<ReadonlyArray<CmsMedia>>([]);
   const [query, setQuery] = createSignal("");

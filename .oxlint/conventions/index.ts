@@ -11,7 +11,6 @@ import { solid2Only } from "./rules/solid-2-only.ts";
 import { styleXAttrs } from "./rules/style-x-attrs.ts";
 import { twoArgCreateEffect } from "./rules/two-arg-create-effect.ts";
 
-/** Repo conventions that used to be prose in AGENTS.md. */
 const conventionsPlugin = definePlugin({
   meta: { name: "conventions" },
   rules: {

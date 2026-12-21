@@ -31,7 +31,6 @@ const styles = stylex.create({
     backgroundColor: colors["--color-tomui-base"],
   },
   cell: { padding: "0.75rem" },
-  /** Zebra striping. Selected rows override this with a flat tint instead. */
   rowDefault: {
     backgroundColor: colors["--color-tomui-base"],
     ":nth-child(even)": { backgroundColor: colors["--color-tomui-elevated"] },
@@ -52,7 +51,6 @@ export function tableRowVariants(props: { variant?: TomuiTableRowVariant } = {})
 export type TableProps = Omit<JSX.HTMLAttributes<HTMLTableElement>, "style"> & {
   children?: JSX.Element;
   layout?: TomuiTableLayout;
-  /** Caller styles, merged last so they win. */
   style?: stylex.StyleXStyles;
 };
 
@@ -76,7 +74,6 @@ export function Table(props: TableProps) {
 
 export type TableHeaderProps = Omit<JSX.HTMLAttributes<HTMLTableSectionElement>, "style"> & {
   children?: JSX.Element;
-  /** Caller styles, merged last so they win. */
   style?: stylex.StyleXStyles;
 };
 
@@ -92,7 +89,6 @@ export function TableHeader(props: TableHeaderProps) {
 
 export type TableBodyProps = Omit<JSX.HTMLAttributes<HTMLTableSectionElement>, "style"> & {
   children?: JSX.Element;
-  /** Caller styles, merged last so they win. */
   style?: stylex.StyleXStyles;
 };
 
@@ -109,7 +105,6 @@ export function TableBody(props: TableBodyProps) {
 export type TableRowProps = Omit<JSX.HTMLAttributes<HTMLTableRowElement>, "style"> & {
   children?: JSX.Element;
   variant?: TomuiTableRowVariant;
-  /** Caller styles, merged last so they win. */
   style?: stylex.StyleXStyles;
 };
 
@@ -129,7 +124,6 @@ export function TableRow(props: TableRowProps) {
 
 export type TableHeadProps = Omit<JSX.ThHTMLAttributes<HTMLTableCellElement>, "style"> & {
   children?: JSX.Element;
-  /** Caller styles, merged last so they win. */
   style?: stylex.StyleXStyles;
 };
 
@@ -145,7 +139,6 @@ export function TableHead(props: TableHeadProps) {
 
 export type TableCellProps = Omit<JSX.TdHTMLAttributes<HTMLTableCellElement>, "style"> & {
   children?: JSX.Element;
-  /** Caller styles, merged last so they win. */
   style?: stylex.StyleXStyles;
 };
 

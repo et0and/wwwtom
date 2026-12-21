@@ -5,11 +5,6 @@ import { CmsSlug } from "@tom/schemas/cms";
 import type { CmsPostInput, CmsWorkInput, TiptapDoc } from "@tom/schemas/cms";
 import { createPost, createWork, updatePost, updateWork } from "../cms/commands";
 
-/**
- * The guard fires before any database touch, so the binding only needs to
- * satisfy the type — a write reaching it returns empty rows (and would
- * fail with 404, not 400).
- */
 const inertStatement: CmsD1Statement = {
   bind: () => inertStatement,
   first: async () => null,
@@ -28,7 +23,6 @@ const content: TiptapDoc = {
   content: [{ type: "paragraph", content: [{ type: "text", text: "Hello" }] }],
 };
 
-/** The shadowed slug, branded through the same schema production uses. */
 const reservedSlug = Effect.runSync(Schema.decodeEffect(CmsSlug)("summary"));
 
 const meta = { title: null, description: null, image: null };

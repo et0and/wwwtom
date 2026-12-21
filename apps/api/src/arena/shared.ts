@@ -42,12 +42,6 @@ export const arenaSlugParamsSchema = SharedSlugParamsSchema;
 
 const createArenaLayer = (env: CloudflareEnv) => createServiceLayer(env, ArenaService.layer);
 
-/**
- * The pagination fields the caller set, or `undefined` when none were. Keys
- * without a value are omitted rather than passed as `undefined`: the Arena
- * client spreads these over its defaults, so an explicit `per: undefined`
- * would clobber the default page size.
- */
 export const toPaginationAttributes = (
   query: PaginationQuery,
 ): PaginationAttributes | undefined => {
@@ -68,8 +62,6 @@ const arenaOperation = <T>(
   Effect.gen(function* () {
     const arena = yield* ArenaService;
     const client = mode === "public" ? arena.publicClient : arena.client;
-    // Retry only upstream failures: 404s are answers, and retrying 429s
-    // ignores are.na's Retry-After and extends the rate-limit window.
     return yield* operation(client).pipe(
       Effect.retry({
         schedule: retryPolicy,
@@ -102,11 +94,6 @@ export const runArena = <T>(
     context,
   );
 
-/**
- * Content reads use the public client: the master channels and their entries
- * are closed, which are.na serves to anonymous readers. The account token is
- * never needed here, so responses stay honestly cacheable.
- */
 const runContent = <T>(
   request: Request,
   operation: (client: ArenaContentClient) => Effect.Effect<T, HttpError>,

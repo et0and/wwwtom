@@ -12,12 +12,6 @@ import {
   type IconProps,
 } from "./types.ts";
 
-/**
- * Base renderer for all icons. Instantiates the paths for the active weight
- * on each render and paints them with the resolved size and color tokens.
- * Children render below the icon paths, so callers can add background
- * layers or animation.
- */
 export function IconBase(props: IconBaseProps): JSX.Element {
   const merged = merge(
     {
@@ -41,8 +35,6 @@ export function IconBase(props: IconBaseProps): JSX.Element {
   );
   const sizePx = (): number => iconSizePx(merged.size);
   const fill = (): string => iconColorValue(merged.color);
-  // Fall back to the default weight so plain-JS callers passing an
-  // unknown weight still get a rendered icon instead of no paths.
   const paths = (): ReadonlyArray<IconPath> =>
     merged.paths[merged.weight] ?? merged.paths[DEFAULT_ICON_WEIGHT];
   const title = (): string | undefined => {
@@ -72,10 +64,6 @@ export function IconBase(props: IconBaseProps): JSX.Element {
   );
 }
 
-/**
- * Bind one icon's path data into a component. Generated icon modules call
- * this so the per-icon wrapper lives in one place.
- */
 export function defineIcon(paths: IconPathData): (props: IconProps) => JSX.Element {
   return (props) => <IconBase paths={paths} {...props} />;
 }

@@ -14,7 +14,6 @@ import { GardenMatrix } from "./Matrix";
 import { randomSeed } from "./rng";
 import type { Generator } from "./types";
 
-/** Rendered on the server, replaced with a random seed once the client mounts. */
 const DEFAULT_SEED = "solstice";
 
 const MATRIX_ROWS = 7;
@@ -53,7 +52,6 @@ const styles = stylex.create({
     cursor: "pointer",
     color: colors["--color-tomui-contrast"],
     textAlign: "left",
-    // The glyph inherits this colour, so the border and icon turn pink together.
     ":hover": { borderColor: gardenVars.accent, color: gardenVars.accent },
   },
   cover: {
@@ -86,7 +84,6 @@ const styles = stylex.create({
 
 export interface GardenPlayerProps {
   generators?: readonly Generator[];
-  /** Injection seam for tests; defaults to the real Tone.js engine. */
   createEngine?: () => Promise<GardenEngine>;
 }
 
@@ -97,8 +94,6 @@ export function GardenPlayer(props: GardenPlayerProps) {
   const [levels, setLevels] = createSignal<number[]>(zeroLevels());
   const [isPreparing, setIsPreparing] = createSignal(false);
   const [error, setError] = createSignal<string | null>(null);
-  /** False until the client has read the seed from the URL, so the sync
-   * effect cannot overwrite an incoming `?seed=` before it is read. */
   const [isReady, setIsReady] = createSignal(false);
 
   let engine: GardenEngine | undefined;
@@ -106,7 +101,6 @@ export function GardenPlayer(props: GardenPlayerProps) {
   let frame: number | undefined;
   let smoothed: number[] = zeroLevels();
   let lastMatrixAt = 0;
-  /** Last started piece, so lock-screen Play resumes after Pause clears `playingId`. */
   let lastPlayed: Generator | undefined;
 
   const ensureEngine = async (): Promise<GardenEngine> => {
@@ -115,7 +109,6 @@ export function GardenPlayer(props: GardenPlayerProps) {
     try {
       engine = await enginePromise;
     } catch (cause) {
-      // Do not cache a failed load: a later click should be able to retry.
       enginePromise = undefined;
       throw cause;
     }
@@ -166,7 +159,6 @@ export function GardenPlayer(props: GardenPlayerProps) {
     };
   });
 
-  // Keep the seed and the playing piece in the URL so a piece is shareable.
   createEffect(
     () => ({ ready: isReady(), seed: seed(), piece: playingId() }),
     (state) => {
@@ -303,7 +295,6 @@ export function GardenPlayer(props: GardenPlayerProps) {
   );
 }
 
-/** Cover art with a fallback: a missing CDN image just leaves the plain tile. */
 function TileCover(props: { src: string }) {
   const [hasFailed, setHasFailed] = createSignal(false);
   return (

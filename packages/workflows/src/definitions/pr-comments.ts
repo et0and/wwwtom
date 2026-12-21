@@ -3,11 +3,6 @@ import { actionPins, checkout, setupStep } from "../catalog/actions";
 import { nodeHeapEnv } from "../catalog/node";
 import { secret } from "../catalog/secrets";
 
-/**
- * Any author may trigger this workflow as long as the PR carries the
- * `opencode` label; the oc-gate composite enforces both the label and the
- * trigger phrase.
- */
 export const prComments = workflow("pr-comments", {
   name: "Respond to PR Comments",
   on: {

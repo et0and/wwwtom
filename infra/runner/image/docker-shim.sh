@@ -26,8 +26,6 @@ if ! $uses_runner_network || [[ "${1:-}" != create && "${1:-}" != run ]]; then
 	exec "$real_docker" "$@"
 fi
 
-# Cloudflare disables iptables in nested Docker. Use the supported host network
-# for runner-managed containers so pulls and job traffic can reach the network.
 arguments=()
 skip_next=false
 for argument in "$@"; do

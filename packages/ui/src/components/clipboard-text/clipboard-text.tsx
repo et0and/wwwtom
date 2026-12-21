@@ -24,8 +24,6 @@ const styles = stylex.create({
     display: "flex",
     alignItems: "center",
     overflow: "hidden",
-    // Overrides the horizontal padding that inputVariants sets, so the text
-    // label controls its own inset.
     paddingInline: 0,
     backgroundColor: colors["--color-tomui-base"],
     ...monoFont,
@@ -56,7 +54,6 @@ const styles = stylex.create({
       boxShadow: "inset 0 0 0 2px " + colors["--color-tomui-brand"],
     },
   },
-  /** The two marks cross-fade by sliding vertically past each other. */
   markStack: {
     display: "flex",
     alignItems: "center",
@@ -101,7 +98,6 @@ const sizeStyles = {
   lg: styles.sizeLg,
 } satisfies Record<TomuiClipboardTextSize, stylex.StyleXStyles>;
 
-/** ClipboardText sizes map one to one onto Button sizes. */
 const buttonSize = {
   sm: "sm",
   base: "base",
@@ -109,13 +105,6 @@ const buttonSize = {
 } as const satisfies Record<TomuiClipboardTextSize, "sm" | "base" | "lg">;
 
 export interface TomuiClipboardTextVariantsProps {
-  /**
-   * Size of the clipboard text field.
-   * - `"sm"` — Small clipboard text for compact UIs
-   * - `"base"` — Default clipboard text size
-   * - `"lg"` — Large clipboard text for prominent display
-   * @default "lg"
-   */
   size?: TomuiClipboardTextSize;
 }
 
@@ -126,48 +115,19 @@ export function clipboardTextVariants(
   return [styles.root, sizeStyles[merged.size]];
 }
 
-/** Tooltip config for the copy button. Shows tooltip on hover; the popup text swaps to `copiedText` after copying. */
 export interface ClipboardTextTooltip {
-  /** Text shown in tooltip on hover. @default "Copy" */
   text?: string;
-  /** Text shown in the tooltip after copying. @default "Copied" */
   copiedText?: string;
-  /** Tooltip placement. @default "top" */
   side?: "top" | "bottom" | "left" | "right";
 }
 
-/**
- * ClipboardText component props.
- *
- * @example
- * ```tsx
- * <ClipboardText text="sk_live_abc123" />
- * <ClipboardText text="npm install @tom/ui" size="sm" />
- * ```
- */
 export interface ClipboardTextProps extends TomuiClipboardTextVariantsProps {
-  /** The text to display and copy to clipboard. */
   text: string;
-  /** If provided, this text will be copied to clipboard instead of the `text` prop. */
   textToCopy?: string;
-  /** Caller styles, merged last so they win. */
   style?: stylex.StyleXStyles;
-  /** Callback fired after text is copied to clipboard. */
   onCopy?: () => void;
-  /**
-   * Tooltip config. Shows tooltip on hover; the popup swaps to `copiedText` after copying.
-   * @example
-   * ```tsx
-   * <ClipboardText
-   *   text="abc123"
-   *   tooltip={{ text: "Copy", copiedText: "Copied!", side: "top" }}
-   * />
-   * ```
-   */
   tooltip?: ClipboardTextTooltip;
-  /** Accessible labels for i18n. */
   labels?: {
-    /** @default "Copy to clipboard" */
     copyAction?: string;
   };
   ref?: HTMLDivElement | ((element: HTMLDivElement) => void) | undefined;
@@ -200,14 +160,6 @@ function CopyMarkIcon(): JSX.Element {
   );
 }
 
-/**
- * Read-only text field with a one-click copy-to-clipboard button.
- *
- * @example
- * ```tsx
- * <ClipboardText text="0c239dd2" />
- * ```
- */
 export function ClipboardText(props: ClipboardTextProps): JSX.Element {
   const merged = merge({ size: TOMUI_CLIPBOARD_TEXT_DEFAULT_VARIANTS.size }, props);
   const rest = omit(

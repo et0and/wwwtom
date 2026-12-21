@@ -11,7 +11,6 @@ export const logoutRoute = new Elysia().post(
     const env = getRequestEnv(request);
     const sessionToken = cookie.guestbook_session.value ?? "";
     if (sessionToken === "") {
-      // Nothing to revoke; clearing the cookies needs no database.
       cookie.guestbook_session.remove();
       cookie.guestbook_user.remove();
       return { success: true };
@@ -19,8 +18,6 @@ export const logoutRoute = new Elysia().post(
     return runGuestbook(
       env,
       Effect.gen(function* () {
-        // Revoke before clearing: a cookie-only logout would leave a stolen
-        // token usable until it expires.
         yield* session.endGuestbookSession(sessionToken);
         yield* Effect.sync(() => {
           cookie.guestbook_session.remove();

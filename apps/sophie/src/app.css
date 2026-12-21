@@ -9,8 +9,6 @@
   color-scheme: light dark;
 }
 
-/* Quattrocento, self-hosted (OFL, vendored from Fontsource, latin subset).
- * No Google Fonts requests leave the browser. Plain serif fallback. */
 @font-face {
   font-family: "Quattrocento";
   font-style: normal;
@@ -150,7 +148,6 @@
     text-decoration-line: underline;
   }
 
-  /* Post HTML mirrors the editor preview scale, so posts read as authored. */
   .sophie-body {
     display: grid;
     gap: calc(0.25rem * 4);
@@ -349,10 +346,6 @@
   }
 }
 
-/* View Transitions. The router swaps routes in place, and ViewTransitions
-   (@tom/ui) wraps those navigations in document.startViewTransition;
-   @view-transition covers hard document loads. Keep in sync with
-   apps/web/src/app.css. */
 @view-transition {
   navigation: auto;
 }
@@ -365,8 +358,6 @@
   animation: fade-in 250ms ease-in-out both;
 }
 
-/* The wordmark nav is persistent chrome: only the live header shows while
-   content fades. */
 .sophie-nav {
   view-transition-name: header;
 }

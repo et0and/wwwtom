@@ -12,20 +12,9 @@ import { toProblemResponse } from "@tom/utils/worker";
 import postFixtures from "../../fixtures/cms-posts.json" with { type: "json" };
 import workFixtures from "../../fixtures/cms-works.json" with { type: "json" };
 
-/**
- * Fixture data simulates API responses. The JSON stays dumb data; the
- * shapes come from the real CMS schemas via decode (a direct `as` cast
- * cannot bridge JSON literals to branded schema types) — never redeclared
- * here. A drifting fixture fails at boot instead of rendering nonsense.
- */
 export const posts = Schema.decodeUnknownSync(Schema.Array(CmsPostSchema))(postFixtures);
 export const works = Schema.decodeUnknownSync(Schema.Array(CmsWorkSchema))(workFixtures);
 
-/**
- * Slim list items, mirroring the real summary endpoints: the same fixtures
- * decoded through the summary schemas, so the body never leaves the
- * simulator and shape drift fails at boot.
- */
 export const postSummaries = Schema.decodeSync(Schema.Array(CmsPostSummarySchema))(posts);
 export const workSummaries = Schema.decodeSync(Schema.Array(CmsWorkSummarySchema))(works);
 
@@ -43,12 +32,6 @@ export const byPublishedDesc = (a: ListableDoc, b: ListableDoc): number =>
 export const byTitleAsc = (a: ListableDoc, b: ListableDoc): number =>
   a.title.localeCompare(b.title, undefined, { sensitivity: "base" });
 
-/**
- * Minimal CMS list shape ({ docs, totalDocs, ... }). Serves published docs
- * only — posts newest first, works alphabetical — the same contract as the
- * real API (apps/api). Filter params are accepted and ignored: the fixture
- * store holds published docs only, so there is nothing to scope.
- */
 export const listResponse = (
   docs: ReadonlyArray<ListableDoc>,
   page: number,
@@ -85,6 +68,5 @@ export const idParams = IdParamsSchema;
 
 export const single = (doc: CmsDoc | undefined) => doc ?? toProblemResponse(404, "Not found");
 
-/** 1x1 red PNG: media file bytes for e2e image assertions. */
 export const RedPixelPngBase64 =
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";

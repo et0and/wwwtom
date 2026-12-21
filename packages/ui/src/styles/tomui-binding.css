@@ -2,7 +2,6 @@
 @import "./theme-fedramp.css";
 
 :root {
-  /* Primitive color definitions for Tomui theme */
   --color-red-650: oklch(55% 0.238 27.4);
   --color-red-750: oklch(46% 0.195 27.2);
 
@@ -24,10 +23,7 @@
   --color-tomui-neutral-1000: oklch(10% 0 0);
 }
 
-/* Typography is now generated in theme-tomui.css via codegen:themes */
-
 :root {
-  /* Easings & transitions */
   --ease-bounce: cubic-bezier(0.2, 0, 0, 1.5);
   --default-transition-duration: 100ms;
 }
@@ -40,8 +36,6 @@
   color-scheme: dark;
 }
 
-/* Three-step bounce used by the Empty state check mark. StyleX generates only
-   from/to frames, so the midpoint frame has to live here. */
 @keyframes bounce-in {
   0% {
     transform: scale(0.6);
@@ -59,8 +53,6 @@
   }
 }
 
-/* Tab list scroll behavior. The scrollbar is hidden when scroll-driven
-   animations are supported; unsupported browsers keep the native scrollbar. */
 .tomui-tabs-list {
   overscroll-behavior-x: contain;
 }
@@ -76,9 +68,6 @@
   }
 }
 
-/* InputGroup styles its inner input from which child parts are present.
-   StyleX 0.19 supports no descendant selectors, so these rules stay here.
-   See the addon padding table in input-group.tsx for the per-size values. */
 [data-slot="input-group"]:has([data-slot="input-group-suffix"]) [data-slot="input-group-input"] {
   field-sizing: content;
   max-width: 100%;
@@ -126,16 +115,11 @@
   padding-inline-end: 0.625rem;
 }
 
-/* The addon ignores pointer events so clicks fall through to the input; the
-   icons and buttons it hosts must take them back. */
 [data-slot="input-group-addon-start"] > *,
 [data-slot="input-group-addon-end"] > * {
   pointer-events: auto;
 }
 
-/* A badge inside a link picks up a ring on hover, and its icon is pinned to
-   12px. StyleX 0.19 supports no ancestor or descendant selectors, so these two
-   rules stay here. See badge.tsx for the variant values. */
 a:hover [data-tomui-component="Badge"] {
   box-shadow: 0 0 0 1px currentColor;
 }
@@ -145,9 +129,6 @@ a:hover [data-tomui-component="Badge"] {
   height: 0.75rem;
 }
 
-/* The switch thumb slides to the far edge when checked. StyleX 0.19 supports no
-   sibling selector, so the three sizes stay here. The offset equals the thumb
-   width, so the thumb sits flush against the right edge. */
 [data-tomui-component="Switch"][data-size="sm"]:checked + [data-slot="switch-thumb"] {
   left: 1rem;
 }
@@ -160,9 +141,6 @@ a:hover [data-tomui-component="Badge"] {
   left: 1.25rem;
 }
 
-/* Radio indicator and hover ring. StyleX 0.19 supports no sibling selector, so
-   the checked indicator is toggled here. The hover ring only applies to a
-   non-error, enabled radio, which is what the old group-hover rule did. */
 [data-tomui-part="item"]:checked + [data-tomui-part="indicator"] {
   display: flex;
 }
@@ -172,15 +150,11 @@ a:hover [data-tomui-component="Badge"] {
   box-shadow: 0 0 0 1px var(--color-tomui-hairline);
 }
 
-/* Toolbar rounds only its outer corners and dividers its children. StyleX 0.19
-   supports no child or sibling combinator, so these stay here. */
 [data-tomui-component="Toolbar"] > *:first-child {
   border-top-left-radius: 0.5rem;
   border-bottom-left-radius: 0.5rem;
 }
 
-/* The last visible child gets the right corners, skipping trailing
-   aria-hidden and hidden inputs. */
 [data-tomui-component="Toolbar"]
   > *:not([aria-hidden="true"]):not([type="hidden"]):not(
     :has(~ :not([aria-hidden="true"]):not([type="hidden"]))
@@ -193,16 +167,10 @@ a:hover [data-tomui-component="Badge"] {
   border-left: 1px solid var(--color-tomui-line);
 }
 
-/* A compact Banner inlines its action's Link so it flows with the title text
-   instead of breaking onto its own line. */
 [data-slot="banner-action-inline"] [data-tomui-component="Link"] {
   display: inline;
 }
 
-/* Checkbox indicator show/hide, plus the ring the old [&:hover>span] and
-   [&:focus-within>span] rules painted onto the indicator overlay. StyleX 0.19
-   supports no sibling or descendant selector, so these stay here. The overlay
-   only paints when checked, so the ring usually matches the input's own. */
 [data-tomui-component="Checkbox"]:checked + [data-tomui-part="indicator"],
 [data-tomui-component="Checkbox"]:indeterminate + [data-tomui-part="indicator"] {
   display: flex;

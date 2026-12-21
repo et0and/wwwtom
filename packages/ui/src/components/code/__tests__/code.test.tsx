@@ -68,7 +68,6 @@ describe("CodeBlock", () => {
     const bare = render(() => <Code code="x" />).container.querySelector("pre")!;
     const blocked = renderCode(<CodeBlock code="x" />).container.querySelector("pre")!;
 
-    // The block adds its own inset padding, so the two differ.
     expect(blocked.getAttribute("class")).not.toBe(bare.getAttribute("class"));
   });
 });

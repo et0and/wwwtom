@@ -1,16 +1,3 @@
-/**
- * Trusted web origins for credentialed CORS and the CMS write gate.
- * Production and stage hosts follow `<stage-><service>.tom.so` (apex for
- * web in production; see infra/shared.run.ts stageHost). PR numbers make
- * static enumeration impossible, so stage hosts match a constrained
- * pattern over known service labels — never an open `.tom.so` suffix,
- * which would trust every current and future subdomain.
- *
- * Hosts parse via Effect Schema (`Schema.URLFromString`) and match by
- * exact label lists. No host regex lives here: regexes hide open suffixes
- * and invite ReDoS. Unknown shapes fail closed.
- */
-
 import { Option, Schema } from "effect";
 import { tenantFromValue } from "@tom/utils/config";
 
@@ -29,27 +16,17 @@ const SophieServiceSchema = Schema.Literals(["cms", "adapter", "api", "web", "so
 
 const StageSchema = Schema.Literals(["dev", "staging"]);
 
-/** Service-label checks over the schema allowlists. Lookup takes any label. */
 const isTomService = (value: string): boolean => Schema.is(TomServiceSchema)(value);
 
 const isSophieService = (value: string): boolean => Schema.is(SophieServiceSchema)(value);
 
 const isStage = (value: string): boolean => Schema.is(StageSchema)(value);
 
-/** Tenant tag selecting which hosts an adapter worker trusts. */
 export const TenantSchema = Schema.Literals(["tom", "sophie"]);
 export type Tenant = typeof TenantSchema.Type;
 
-/** Tenant tag from worker env. Unknown tags select nothing (shared). */
 export { tenantFromValue };
 
-/**
- * Whether localhost web origins are trusted: true only when the worker
- * itself serves plain http on a loopback host (local workerd, `alchemy
- * dev`, the e2e tsx harness). Deployed workers serve https on a public
- * host, so production never trusts localhost even though the e2e harness
- * runs NODE_ENV=production for cookie parity.
- */
 export const allowLocalOriginsForAdapter = (adapterUrl: string | undefined): boolean => {
   if (adapterUrl === undefined || adapterUrl === "") return false;
   const url = Schema.decodeOption(Schema.URLFromString)(adapterUrl);
@@ -75,18 +52,12 @@ const SOPHIE_EXACT_HOSTS: ReadonlySet<string> = new Set([
   "api.sophie.st",
 ]);
 
-/**
- * PR stage numbers arrive as strings (`pr-42`). Positive integers only:
- * `FiniteFromString` rejects Infinity and `Int` rejects fractions, neither
- * of which names a real stage.
- */
 const PrNumberSchema = Schema.decodeTo(Schema.Int.check(Schema.isGreaterThan(0)))(
   Schema.FiniteFromString,
 );
 const prNumber = (value: string): boolean =>
   Option.isSome(Schema.decodeOption(PrNumberSchema)(value));
 
-/** `dev-web` / `staging-api` / `pr-42-cms` against a service allowlist. */
 const isStagePrefix = (prefix: string, isService: (value: string) => boolean): boolean => {
   const parts = prefix.split("-");
   const head = parts[0];
@@ -96,7 +67,6 @@ const isStagePrefix = (prefix: string, isService: (value: string) => boolean): b
   return prNumber(parts[1] ?? "") && isService(parts[2] ?? "");
 };
 
-/** Hostname labels without regex: exact hosts plus stage prefixes. */
 const isTomHost = (hostname: string): boolean => {
   if (TOM_EXACT_HOSTS.has(hostname)) return true;
   const labels = hostname.split(".");
@@ -106,7 +76,6 @@ const isTomHost = (hostname: string): boolean => {
   return isTomService(prefix) || isStagePrefix(prefix, isTomService);
 };
 
-/** Hostname labels without regex: exact hosts plus stage prefixes. */
 const isSophieHost = (hostname: string): boolean => {
   if (SOPHIE_EXACT_HOSTS.has(hostname)) return true;
   const labels = hostname.split(".");
@@ -116,14 +85,6 @@ const isSophieHost = (hostname: string): boolean => {
   return isSophieService(prefix) || isStagePrefix(prefix, isSophieService);
 };
 
-/**
- * Exact-match origin check. Local dev origins pass only when the worker
- * itself runs on localhost (see allowLocalOriginsForAdapter): gating on
- * NODE_ENV breaks harnesses that run production-like locally, and gating
- * on the request hostname trusts client-controlled input. A tenant tag
- * scopes the check to that tenant's hosts; unset keeps the legacy shared
- * behavior (both tenants).
- */
 export const isTrustedWebOrigin = (
   origin: string,
   allowLocalOrigins: boolean,
@@ -139,12 +100,6 @@ export const isTrustedWebOrigin = (
   return isTomHost(hostname) || isSophieHost(hostname);
 };
 
-/**
- * Origins allowed to drive CMS/auth writes. The adapter itself always
- * passes; web origins must match the tenant-scoped allowlist (exact hosts,
- * so apex tom.so works and unknown subdomains do not). Local editors pass
- * only when the worker itself runs on localhost.
- */
 export const isTrustedWriteOrigin = (
   origin: string,
   adapterOrigin: string,

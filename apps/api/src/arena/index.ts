@@ -23,11 +23,6 @@ import { getUserFollowingRoute } from "./list-arena-user-following";
 import { listChannelsRoute } from "./list-arena-channels";
 import { searchRoute } from "./search-arena";
 
-/**
- * Internal are.na reads. The adapter is the only caller: every route is
- * mounted behind the internal token and the Tom tenant gate in the app entry,
- * so are.na is never reachable from the public internet through api.tom.so.
- */
 export const arenaRoutes = new Elysia({ name: "arena" })
   .use(listChannelsRoute)
   .use(getChannelRoute)
@@ -49,10 +44,6 @@ export const arenaRoutes = new Elysia({ name: "arena" })
   .use(contentWorkRoute)
   .use(contentFeedRoute);
 
-/**
- * The adapter-facing surface: are.na reads behind the shared internal token,
- * Tom only. Sophie keeps its D1 CMS and never sees these routes.
- */
 export const internalArenaRoutes = new Elysia({ name: "internal-arena" }).guard(
   { beforeHandle: requireInternalTokenBeforeHandle },
   (app) =>

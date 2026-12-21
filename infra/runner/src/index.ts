@@ -15,11 +15,6 @@ import {
   toProblemResponse,
 } from "@tom/utils/worker";
 
-/**
- * GitHub cancels a job after 6 hours by default. A runner older than that is
- * orphaned (the EXIT callback was lost, or the job never arrived), so the
- * durable object alarms and destroys itself at the cap.
- */
 export const RUNNER_MAX_LIFETIME_MS = 6 * 60 * 60 * 1000;
 const RUNNER_DEADLINE_KEY = "runnerDeadline";
 const REAPER_CALLBACK = "reapExpiredRunner";
@@ -28,24 +23,10 @@ export type RunnerEnv = CloudflareEnv & {
   readonly Sandbox: DurableObjectNamespace<Sandbox>;
   readonly GITHUB_REPOSITORY: string;
   readonly RUNNER_LABELS: string;
-  // GITHUB_TOKEN / CONTROL_TOKEN are merged in from the TOM_SECRETS bundle
-  // by readCloudflareEnv and validated at the boundary by RunnerSecrets.
   readonly GITHUB_TOKEN?: string;
   readonly CONTROL_TOKEN?: string;
 };
 
-/**
- * The container-backed DO class this Worker hosts. The stack binds it via
- * `Cloudflare.Container("Sandbox", …)`; className defaults to the binding
- * name, so the exported class must be named Sandbox.
- *
- * Extending the SDK class adds one thing: a Durable Object alarm that caps the
- * runner lifetime. The image's EXIT callback is the normal cleanup path, but a
- * callback that never arrives (container killed, network lost) would leave a
- * keepAlive sandbox running forever. `schedule` is the Container base's
- * SQLite-backed DO alarm API, so the deadline survives eviction and needs no
- * in-worker timer.
- */
 export class Sandbox extends SandboxBase<RunnerEnv> {
   override async onStart(): Promise<void> {
     await super.onStart();
@@ -54,7 +35,6 @@ export class Sandbox extends SandboxBase<RunnerEnv> {
     await this.schedule(new Date(deadline), REAPER_CALLBACK);
   }
 
-  /** DO alarm callback: destroy the sandbox once its hard deadline passes. */
   async reapExpiredRunner(): Promise<void> {
     const deadline = await this.runnerDeadline();
     if (Date.now() < deadline) {
@@ -66,7 +46,6 @@ export class Sandbox extends SandboxBase<RunnerEnv> {
     await this.destroy();
   }
 
-  /** Fixed per sandbox: a container restart must not extend the deadline. */
   private async runnerDeadline(): Promise<number> {
     const stored = Option.getOrUndefined(
       Schema.decodeUnknownOption(Schema.Finite)(await this.ctx.storage.get(RUNNER_DEADLINE_KEY)),
@@ -78,11 +57,6 @@ export class Sandbox extends SandboxBase<RunnerEnv> {
   }
 }
 
-/**
- * The runner's secret contract, parsed once per request at the env boundary.
- * CONTROL_TOKEN guards the control endpoints; GITHUB_TOKEN is the fine-grained
- * PAT used to mint runner registration tokens.
- */
 const RunnerSecrets = Schema.Struct({
   GITHUB_TOKEN: Schema.String.check(Schema.isMinLength(1)),
   CONTROL_TOKEN: Schema.String.check(Schema.isMinLength(32)),
@@ -108,10 +82,6 @@ const parseRunnerSecrets = (env: CloudflareEnv): Effect.Effect<RunnerSecrets, Ru
     catch: (cause) => new RunnerError({ message: "Runner secrets are invalid", cause }),
   });
 
-/**
- * Constant-time byte comparison of two same-length buffers (WebCrypto has no
- * timingSafeEqual on Workers).
- */
 const constantTimeEqual = (a: ArrayBuffer, b: ArrayBuffer): boolean => {
   const left = new Uint8Array(a);
   const right = new Uint8Array(b);
@@ -174,10 +144,6 @@ const createCleanupToken = (
     );
   });
 
-/**
- * HttpClient bound to the current global fetch. Built per call because the
- * Fetch reference default pins the first-seen implementation process-wide.
- */
 const liveHttpClient = (): Layer.Layer<HttpClient.HttpClient> =>
   Layer.provideMerge(FetchHttpClient.layer, Layer.succeed(FetchHttpClient.Fetch, globalThis.fetch));
 
@@ -260,9 +226,6 @@ const startRunner = (
       },
     });
 
-    // Start the runner process and wait for GitHub to accept it. On any
-    // failure the sandbox is destroyed so a half-started runner can't keep
-    // an instance alive.
     yield* Effect.tryPromise({
       try: async () => {
         const process = await sandbox.startProcess("/usr/local/bin/run-actions-runner", {
@@ -328,7 +291,6 @@ const handleRequest = (
 ): Effect.Effect<Response, RunnerError> =>
   Effect.gen(function* () {
     const url = yield* Effect.try({
-      // Effect.try is the Effect-idiomatic try/catch; request.url is platform-valid.
       // pi-lens-ignore: unchecked-throwing-call
       try: () => new URL(request.url),
       catch: (cause) => new RunnerError({ message: "Invalid request URL", cause }),
@@ -340,9 +302,6 @@ const handleRequest = (
     const isCleanupRequest =
       request.method === "DELETE" && RUNNER_ID_PATTERN.test(cleanupSandboxId);
 
-    // The image calls this back after the runner exits so the sandbox is
-    // destroyed. The bearer token is the HMAC of the sandbox id, so only the
-    // sandbox itself (and anyone holding CONTROL_TOKEN) can trigger cleanup.
     if (isCleanupRequest) {
       const cleanupToken = yield* createCleanupToken(cleanupSandboxId, secrets.CONTROL_TOKEN);
       const authorized = yield* authenticate(request, cleanupToken);
@@ -408,10 +367,6 @@ const handleRequestWithAlerts = (
 
 const worker = {
   fetch: async (request: Request, rawEnv: RunnerEnv): Promise<Response> => {
-    // Resolve the TOM_SECRETS bundle into plain env vars (GITHUB_TOKEN,
-    // CONTROL_TOKEN, telegram alert vars) and the AXIOM_TOKEN Secrets Store
-    // binding before anything else. The spread preserves the Sandbox
-    // binding and the plain vars.
     const resolvedEnv = await readCloudflareEnv(rawEnv);
     const env: RunnerEnv = {
       ...resolvedEnv,

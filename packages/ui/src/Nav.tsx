@@ -51,14 +51,12 @@ const styles = stylex.create({
   },
 });
 
-/** `view-transition-name` has no StyleX equivalent; the hook class lives in apps/web/src/app.css. */
 const generatedNavAttrs = stylex.attrs(styles.nav);
 const navAttrs = {
   ...generatedNavAttrs,
   class: ["view-transition-header", generatedNavAttrs.class].filter(Boolean).join(" "),
 };
 
-/** Positioning for the open mobile menu lives in apps/web/src/app.css (`.nav-dropdown`). */
 const generatedDropdownAttrs = stylex.attrs(styles.dropdown);
 const dropdownAttrs = {
   ...generatedDropdownAttrs,

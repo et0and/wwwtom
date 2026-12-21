@@ -9,10 +9,6 @@ import {
   storybookPreviewEnv,
 } from "../catalog/preview";
 
-/**
- * Storybook preview: build the static Storybook and upload it as Worker
- * assets on every push to a PR, tear the stage down when the PR closes.
- */
 export const previewStorybook = workflow("preview-storybook", {
   name: "Storybook preview",
   on: {
@@ -45,8 +41,6 @@ export const previewStorybook = workflow("preview-storybook", {
       "runs-on": "ubuntu-latest",
       env: storybookPreviewEnv(prStage),
       steps: [
-        // Teardown needs the infra code and secrets, not the PR head (which
-        // may already be deleted on close).
         checkout("Checkout", { ref: "dev" }),
         setupStep(),
         run("Destroy Storybook preview stage", "pnpm destroy:storybook --yes"),

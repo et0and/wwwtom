@@ -14,7 +14,6 @@ const isButtonLiteral = (attribute: ESTree.JSXAttribute): boolean => {
 	);
 };
 
-/** Disallow redundant type="button" on the TomUI Button. */
 export const noRedundantButtonTypeRule = defineRule({
 	meta: {
 		type: "problem",

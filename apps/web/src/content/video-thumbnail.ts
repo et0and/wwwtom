@@ -1,21 +1,5 @@
-/**
- * are.na stores no thumbnail for an uploaded video: an mp4 attachment comes
- * back with `image: null`, so the player has nothing to show until it plays.
- *
- * The browser can make one itself. It reads the file header
- * (`preload="metadata"`), seeks a fraction of the way in, and paints that frame
- * on a canvas. are.na's attachment CDN allows anonymous CORS, so the canvas is
- * not tainted and the frame can be used as an image. The reads are ranged, so
- * this costs a slice of the file rather than the whole download.
- *
- * Results are cached per URL because the same attachment can appear in a post
- * body and in a channel strip on the same page.
- */
-
-/** Wide enough for the post body at 2x, small enough to stay cheap to hold. */
 const CAPTURE_WIDTH = 640;
 
-/** A stalled request must not leave a player previewless forever. */
 const CAPTURE_TIMEOUT_MS = 10_000;
 
 const thumbnails = new Map<string, Promise<string | null>>();
@@ -32,7 +16,6 @@ const captureFrame = (video: HTMLVideoElement): string | null => {
   try {
     return canvas.toDataURL("image/jpeg", 0.82);
   } catch {
-    // A tainted canvas cannot be read; the caller falls back to the plain cover.
     return null;
   }
 };
@@ -59,8 +42,6 @@ const loadFrame = (url: string): Promise<string | null> =>
       "loadedmetadata",
       () => {
         const duration = Number.isFinite(video.duration) ? video.duration : 0;
-        // The opening frame is often a fade from black; 10% in is usually real
-        // content and still close enough to the start to identify the clip.
         video.currentTime = Math.max(Math.min(duration * 0.1, 2), 0.1);
       },
       { once: true },
@@ -70,7 +51,6 @@ const loadFrame = (url: string): Promise<string | null> =>
     video.src = url;
   });
 
-/** First frame of a video as an image, or null when the browser cannot read one. */
 export const videoThumbnail = (url: string): Promise<string | null> => {
   const cached = thumbnails.get(url);
   if (cached) return cached;

@@ -1,11 +1,6 @@
 import type { Editor } from "@tiptap/core";
 import { isSafeLinkHref } from "@tom/utils/tiptap-html";
 
-/**
- * Editor content insertions shared by the edit dialogs. Each command runs
- * against the editor's preserved selection, so dialogs work while the
- * editor itself is blurred. Returns false without an editor instance.
- */
 export const insertArena = (
   editor: Editor | undefined,
   slug: string,

@@ -142,8 +142,6 @@ export const detector = Effect.fn("detector")(function* (url: string) {
   }
 
   const version = link.rel === NODEINFO_VERSIONS["2.1"] ? "2.1" : "2.0";
-  // The link comes from the remote instance, so it can point anywhere. Keep
-  // the follow-up fetch on the instance we already chose and on https.
   const linkUrl = yield* Effect.try({
     try: () => new URL(link.href, url),
     catch: (cause) => new NodeinfoError({ message: "Invalid nodeinfo link", cause }),

@@ -11,9 +11,6 @@ import {
 } from "@tom/utils/logging";
 import { TelegramService } from "@tom/utils/telegram";
 
-// Structural subset of the queue event the runtime delivers; the Worker
-// entry needs no full @cloudflare/workers-types dependency. `ack`/`retry`
-// settle one message so a failure never re-runs its batch neighbours.
 type QueueMessage = {
   readonly id: string;
   readonly body: unknown;
@@ -22,10 +19,6 @@ type QueueMessage = {
 };
 export type MessageBatch = { readonly messages: readonly QueueMessage[] };
 
-/**
- * Markdown alert for the site owner, sent off the sign request path so the
- * response never waits on Telegram.
- */
 export const buildGuestbookSignAlert = (message: TomWorkMessage): string =>
   [
     "*New guestbook signature*",
@@ -41,10 +34,6 @@ const handleGuestbookSign = Effect.fn("api.queue.guestbook-sign")((message: TomW
   }),
 );
 
-/**
- * Dispatch one decoded queue message. Handler errors propagate to the batch
- * loop, which retries only that message; exhausted messages land in the DLQ.
- */
 export const processMessage = (
   message: TomWorkMessage,
 ): Effect.Effect<void, TelegramError, TelegramService> =>
@@ -56,15 +45,6 @@ export const processMessage = (
 const telegramLayer = (env: CloudflareEnv) =>
   Layer.provide(TelegramService.layer, makeAppConfigLayer(env));
 
-/**
- * The tom work queue consumer, hosted by the api worker (the script serves
- * HTTP and drains the queue; both handlers coexist). Each body arrives as
- * unknown JSON — decode at the boundary with TomWorkMessage. A message that
- * decodes and succeeds is acked; one that fails is retried on its own, so an
- * earlier message's Telegram alert never repeats because a later job in the
- * same batch failed. Exhausted messages land in the DLQ
- * (tom-work-queue-dlq).
- */
 export const queueHandler = async (batch: MessageBatch, env: CloudflareEnv): Promise<void> => {
   const resolved = await Effect.runPromise(Env.make(env));
   const otel = otelConfigFromResolvedEnv(resolved);

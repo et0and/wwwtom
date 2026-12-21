@@ -1,12 +1,3 @@
-/**
- * Disallow barrel files: files whose only content is re-export statements
- * (`export * from`, `export { x } from`, `export * as ns from`).
- *
- * Barrels force bundlers and Node's ESM loader to walk the whole re-export
- * subtree on every import (startup/bundle cost) and are the classic source
- * of extensionless-import resolution failures under Node type stripping.
- * Prefer direct imports from the source module.
- */
 const rule = {
   meta: {
     type: "problem",

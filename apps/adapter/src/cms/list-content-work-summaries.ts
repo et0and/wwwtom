@@ -9,7 +9,6 @@ import {
 import { sessionHeaders } from "../auth/forward";
 
 export const listWorkSummariesRoute = new Elysia().get(
-  // Static before dynamic: "/content/works/summary" must not read as a slug.
   "/content/works/summary",
   async ({ query, request, set }) => {
     rejectWorkCategory(query);

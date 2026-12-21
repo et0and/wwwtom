@@ -6,8 +6,6 @@ import { requestWithEnv, testEnv } from "../test/helpers";
 
 const authMocks = vi.hoisted(() => ({ completeAuth: vi.fn() }));
 
-// Only the provider exchange is stubbed: these tests cover the route's cookie
-// and redirect contract, not the OAuth client. `initiateAuth` stays real.
 vi.mock("../guestbook/auth", async (importOriginal) => {
   const original = await importOriginal<typeof import("../guestbook/auth")>();
   return { ...original, completeAuth: authMocks.completeAuth };
@@ -18,7 +16,6 @@ const env = testEnv({
   GUESTBOOK_RETURN_URL: "https://tom.so/guestbook",
 });
 
-/** A stale identity cookie the retired flow left in the browser. */
 const staleUserCookie = encodeURIComponent(
   JSON.stringify({ username: "tom", instance: "mastodon.social" }),
 );
@@ -62,8 +59,6 @@ describe("GET /guestbook/callback", () => {
     expect(clearedUser).toBeDefined();
     expect(clearedUser).toContain("Max-Age=0");
 
-    // The provider token never reaches the browser: the redirect has no body
-    // and no header or cookie carries an access token.
     expect(await response.text()).toBe("");
     const exposed = [...cookies, ...Array.from(response.headers.entries()).flat()].join("\n");
     expect(exposed).not.toContain("access_token");
@@ -88,7 +83,6 @@ describe("GET /guestbook/callback", () => {
     expect(response.headers.get("location")).toBe("https://tom.so/guestbook?error=auth_failed");
 
     const cookies = response.headers.getSetCookie();
-    // A stray callback link must not replace or clear a signed-in session.
     expect(cookies.some((cookie) => cookie.startsWith("guestbook_session="))).toBe(false);
     expect(cookies.join("\n")).not.toContain("fresh-session-token");
   });

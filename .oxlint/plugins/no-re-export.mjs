@@ -1,13 +1,3 @@
-/**
- * Disallow re-export statements (`export * from`, `export { x } from`,
- * `export * as ns from`, `export type { x } from`) mixed into files that
- * also contain other code.
- *
- * Scattered re-exports hide where a value actually lives: readers have to
- * follow every `from` clause back to the source module. Import directly
- * from the source module instead. (Pure barrel files are already banned by
- * `tom/no-barrel-file`.)
- */
 const rule = {
   meta: {
     type: "problem",

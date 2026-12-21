@@ -73,11 +73,6 @@ export const generateImageRoute = new Elysia().get(
     const summary = joinCommaList(query.summary) || "Design engineer from Aotearoa New Zealand";
     const template = query.template;
     const date = joinCommaList(query.date);
-    // Template auto-select reads the Referer header only: a ?requester=
-    // override would let any caller force another site's template, so the
-    // query param is not honored. An explicit template param stays
-    // authoritative and is validated below. No Referer (the common crawler
-    // case) resolves to the tenant's own brand card.
     const referer = request.headers.get("Referer") ?? "";
 
     const result = await runEffect(

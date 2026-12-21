@@ -5,15 +5,10 @@ import type { ESTree } from "@oxlint/plugins";
 
 const mechanismDirectories = new Set(["config", "integrations", "routes", "services"]);
 
-/** Backend apps, the only places the domain layout applies. */
 const backendRoot = /\/apps\/(?:adapter|api|simulator)\/src\//u;
 
 const normalize = (value: string) => value.split("\\").join("/");
 
-/**
- * Walk up to the owning package so the rule sees package-relative segments.
- * An absolute checkout path can itself contain `services` or `config`.
- */
 const packageRoot = (filename: string) => {
   let current = dirname(filename);
 
@@ -28,10 +23,6 @@ const packageRoot = (filename: string) => {
   return current;
 };
 
-/**
- * Backend domains live at `src/{domain}`, named for the area they serve, not
- * the mechanism they use.
- */
 export const domainLayout = defineRule({
   meta: {
     type: "problem",

@@ -358,7 +358,6 @@ describe("getEntry", () => {
     const result = await run(getEntry(client, INDEX_SLUG, "first-post"));
 
     expect(result?.slug).toBe("first-post");
-    // Page one plus the first batch of four; pages six onward stay unread.
     expect(requestedPages.sort((left, right) => left - right)).toEqual([1, 2, 3, 4, 5]);
   });
 

@@ -8,14 +8,11 @@ import {
 import { initiateAuth } from "../guestbook/auth";
 import { cryptoLayer } from "../runtime";
 
-// The provider app registration is external; the detector is too. Stub both
-// so the test exercises the state/token transition this module owns.
 vi.mock("megalodon", () => ({
   default: () => ({
     registerApp: async () => ({
       client_id: "client-id",
       client_secret: "client-secret",
-      // The provider client may put its own state in the URL; ours must win.
       url: "https://mastodon.social/oauth/authorize?client_id=client-id&state=provider-generated",
     }),
   }),
@@ -80,7 +77,6 @@ describe("Fediverse OAuth initiate", () => {
     const url = new URL(result.authUrl);
     expect(url.hostname).toBe("mastodon.social");
     expect(url.searchParams.get("state")).toBe(pending?.state);
-    // The provider's own state is replaced, not appended.
     expect(url.searchParams.getAll("state")).toEqual([pending?.state]);
     expect(url.searchParams.get("client_id")).toBe("client-id");
   });

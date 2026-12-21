@@ -2,24 +2,11 @@ import { describe, expect, it } from "vitest";
 import { Option } from "effect";
 import { previewCommentBody, previewPullRequestNumber } from "../preview-comment.ts";
 
-/**
- * The GitHub post itself runs inside Alchemy's plan/apply engine, which is
- * not reachable from a unit test: `GitHub.Comment` registers a resource, and
- * only the engine reconciles it. `alchemy/Test` exposes state and stage
- * helpers but not `deploy`, so the post cannot be observed here.
- *
- * These cover the decision the code makes before it registers the resource,
- * which is where the original bug lived: a mis-decoded PR number skipped the
- * post entirely and the deploy stayed green.
- */
-
 const number = (value: string | undefined) =>
   Option.getOrUndefined(previewPullRequestNumber(value));
 
 describe("previewPullRequestNumber", () => {
   it("reads the CI env string as a PR number", () => {
-    // `PULL_REQUEST` is a string in CI. Decoding it as a number rejected
-    // every value, so no preview comment was ever posted.
     expect(number("175")).toBe(175);
     expect(number("1")).toBe(1);
   });

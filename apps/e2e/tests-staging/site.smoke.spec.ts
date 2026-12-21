@@ -1,17 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { expectNoPageErrors } from "../src/helpers";
 
-/**
- * Content-agnostic smoke tests against the deployed staging site. These
- * assert structure and behavior only — no fixture titles or IDs, so they
- * pass against whatever real data the staging stage holds.
- *
- * CI runs the suite from GitHub-hosted runner IPs, which Cloudflare bot
- * protection intermittently challenges or fast-blocks. Retries come from the
- * staging Playwright config (`retries: 2` on CI); nothing in a spec re-issues
- * a request to work around it.
- */
-
 const expectNoErrors = async (page: Page): Promise<void> => {
   const noErrors = expectNoPageErrors(page);
   await noErrors();
@@ -54,10 +43,6 @@ test.describe("staging site chrome", () => {
 
 test.describe("staging writing index", () => {
   test("every post card shows a published date", async ({ page }) => {
-    // A post card with a missing date still looks fine — the title and
-    // summary are there, only the <time> is empty. This asserts one
-    // formatted date per card so a client that revives wire timestamps into
-    // Date objects fails here instead of shipping silently.
     await page.goto("/posts");
 
     const cards = page.locator("main a.page");
@@ -85,7 +70,6 @@ test.describe("staging public endpoints", () => {
     expect(response.headers()["content-type"]).toContain("application/rss+xml");
     const body = await response.text();
     expect(body).toContain("<channel>");
-    // Production/staging has real posts; zero items would mean an empty CMS.
     expect((body.match(/<item>/g) ?? []).length).toBeGreaterThan(0);
   });
 
@@ -106,11 +90,6 @@ test.describe("staging public endpoints", () => {
     const href = await page.locator('meta[property="og:image"]').getAttribute("content");
     expect(href).toMatch(/^https:\/\/adapter\.tom\.so\/og\?title=/);
 
-    // Exercise the stage's own og chain (adapter → API) with the home
-    // summary, which contains a comma — the exact regression the fix
-    // landed for. The meta itself points at the production proxy, so
-    // asserting the stage's direct endpoint keeps this check independent
-    // of the production deploy state.
     const adapter = process.env.E2E_STAGING_ADAPTER_URL ?? "https://staging-adapter.tom.so";
     const response = await request.get(
       `${adapter}/og?title=Home&summary=Tom%20Hackshaw%20is%20a%20design%20engineer%20from%20Aotearoa%2C%20New%20Zealand`,

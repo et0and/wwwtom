@@ -19,21 +19,12 @@ import {
 import { makeAppConfigLayer } from "@tom/utils/config";
 import type { Database } from "@tom/types/db";
 
-/**
- * Integration tests against a real Postgres engine: pglite-server exposes an
- * in-process PGlite instance over the Postgres wire protocol, so the service's
- * own postgres.js connection path (and the migrations) run against actual SQL
- * semantics with no external database.
- */
 describe("DatabaseService", () => {
   let pg: PGlite;
   let pgServer: ReturnType<typeof createServer>;
   let connectionString = "";
   let db: Kysely<Database>;
 
-  // Booting an in-process Postgres engine and running the migrations can take
-  // well over the default 10s hook timeout on a cold CI runner, so give the
-  // one-time bootstrap an explicit generous budget.
   beforeAll(async () => {
     pg = new PGlite();
     await pg.waitReady;
@@ -45,8 +36,6 @@ describe("DatabaseService", () => {
     if (!address) {
       throw new Error("pglite-server did not report a listening address");
     }
-    // A TCP server bound via listen(0) always reports an AddressInfo, never a
-    // unix-socket path string.
     const port = (address as AddressInfo).port;
     connectionString = `postgres://postgres@localhost:${port}/postgres`;
 
@@ -177,8 +166,6 @@ describe("DatabaseService", () => {
     it("rejects a second signature for the same identity with a conflict", async () => {
       await run(createEntry(entryParams("first")));
 
-      // The run helper rejects on a typed failure, so fold the conflict into
-      // a value before asserting on the tag.
       const outcome = await run((db) =>
         Effect.match(db.createGuestbookEntry(entryParams("second")), {
           onFailure: (error) => error,
@@ -277,8 +264,6 @@ describe("DatabaseService", () => {
     });
 
     it("sweeps expired pending sessions when a new attempt starts", async () => {
-      // No scheduled cleanup job: abandoned flows must not accumulate, so
-      // issuing a new pending row also removes the expired ones.
       await run(createSession(sessionParams("stale", new Date(Date.now() - 60_000))));
       await run(createSession(sessionParams("fresh", new Date(Date.now() + 60_000))));
 
@@ -288,8 +273,6 @@ describe("DatabaseService", () => {
 
     it("cleans up expired sessions only", async () => {
       await run(createSession(sessionParams("fresh", new Date(Date.now() + 60_000))));
-      // Write the expired row last: creating it sweeps anything already
-      // expired, so this is the row the explicit cleanup must find.
       await run(createSession(sessionParams("expired", new Date(Date.now() - 60_000))));
 
       expect(await run(cleanupSessions())).toBe(1);

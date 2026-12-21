@@ -36,7 +36,6 @@ import { decodeResponse, requestJson } from "../data/api";
 
 export type ContentKind = "posts" | "works";
 
-/** Rows per content list page, shared by the list view and the API query. */
 export const PAGE_SIZE = 10;
 
 const postListSchema = CmsListResponseSchema(CmsPostSchema);
@@ -46,13 +45,11 @@ const mediaListSchema = CmsListResponseSchema(CmsMediaSchema);
 const revisionMetaListSchema = Schema.Array(CmsRevisionMetaSchema);
 const deleteResultSchema = Schema.Struct({ id: Schema.String });
 
-/** String codecs: encode validates and serializes in one step, no JSON.stringify. */
 const postInputJson = Schema.fromJsonString(CmsPostInputSchema);
 const workInputJson = Schema.fromJsonString(CmsWorkInputSchema);
 const categoryInputJson = Schema.fromJsonString(CmsCategoryInputSchema);
 const restoreInputJson = Schema.fromJsonString(CmsRestoreInputSchema);
 
-/** Public file URL for a media id (used by previews and hero images). */
 export const mediaFileUrl = (adapterOrigin: string, mediaId: string): string =>
   `${adapterOrigin}/content/media/${encodeURIComponent(mediaId)}/file`;
 
@@ -72,7 +69,6 @@ const jsonBody = (body: string): RequestInit => ({
   body,
 });
 
-/** Encode a validated input to its JSON string body. */
 const encodeBody = <A, I>(
   schema: Schema.Codec<A, I>,
   input: A,
@@ -237,7 +233,6 @@ export const deleteCategory = (slug: string): Effect.Effect<{ readonly id: strin
     "delete_category",
   );
 
-/** Upload a file; the browser sets the multipart boundary itself. */
 export const uploadMedia = (file: File, alt: string | null): Effect.Effect<CmsMedia, CmsError> => {
   const form = new FormData();
   form.append("file", file);
@@ -273,7 +268,6 @@ export const deleteMedia = (id: string): Effect.Effect<{ readonly id: string }, 
     "delete_media",
   );
 
-/** Display filename from a storage key (`media/<id>/<name>`). */
 export const mediaFileName = (key: string): string => {
   const name = key.split("/").pop();
   return name === undefined || name === "" ? key : name;
@@ -287,21 +281,15 @@ export type ContentFields = {
   readonly publishedAt: string;
 };
 
-/**
- * Values the form does not expose but a save must not clobber. They come
- * from the loaded document (or a restored revision) and are sent back as-is.
- */
 export type ContentPreserved = {
   readonly heroMediaId: string | null;
   readonly meta: typeof CmsMetaSchema.Type;
 };
 
-/** Meta tags derive from the post itself for new content; edits preserve them. */
 const emptyMeta: ContentPreserved["meta"] = { title: null, description: null, image: null };
 
 export const blankPreserved: ContentPreserved = { heroMediaId: null, meta: emptyMeta };
 
-/** Every form field participates in dirty tracking against the last save. */
 export const sameContentFields = (a: ContentFields, b: ContentFields): boolean =>
   a.slug === b.slug &&
   a.title === b.title &&
@@ -309,13 +297,11 @@ export const sameContentFields = (a: ContentFields, b: ContentFields): boolean =
   a.status === b.status &&
   a.publishedAt === b.publishedAt;
 
-/** Category selection is an ordered list; any add, remove, or reorder is dirty. */
 export const sameCategoryIds = (a: ReadonlyArray<string>, b: ReadonlyArray<string>): boolean =>
   a.length === b.length && a.every((id, index) => id === b[index]);
 
 const nullIfEmpty = (value: string): string | null => (value === "" ? null : value);
 
-/** Build a validated post input from form fields; fails before any network call. */
 export const toPostInput = (
   fields: ContentFields,
   doc: TiptapDoc,
@@ -339,7 +325,6 @@ export const toPostInput = (
     "Invalid post data",
   );
 
-/** Build a validated work input from form fields; fails before any network call. */
 export const toWorkInput = (
   fields: ContentFields,
   doc: TiptapDoc,

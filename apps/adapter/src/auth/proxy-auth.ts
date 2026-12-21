@@ -22,11 +22,6 @@ type AuthProxyOptions = {
 
 const CallbackBodySchema = Schema.Struct({ callbackURL: Schema.optional(Schema.String) });
 
-/**
- * Origins a sign-in callbackURL may point at: the adapter itself or a
- * trusted tenant web origin. Relative URLs stay same-origin and pass;
- * unparseable bodies pass for the upstream to reject.
- */
 const isTrustedCallbackURL = (callbackURL: string, options: AuthProxyOptions): boolean => {
   const url = Schema.decodeOption(Schema.URLFromString)(callbackURL);
   if (Option.isNone(url)) return true;
@@ -38,11 +33,6 @@ const isTrustedCallbackURL = (callbackURL: string, options: AuthProxyOptions): b
   );
 };
 
-/**
- * Callback gate for sign-in POSTs. Better Auth redirects to callbackURL
- * after login, so an attacker-supplied https://evil.com must never reach
- * the API — reject it here per tenant, before proxying.
- */
 const requireTrustedCallbackURL = (
   request: Request,
   body: string | undefined,

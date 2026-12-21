@@ -18,12 +18,6 @@ const unavailable = () =>
     message: "Frame image unavailable",
   });
 
-/**
- * Raw proxy for the rendered frame. Eden consumes response bodies while
- * parsing JSON, so the binary read goes through fetch directly. Everything
- * the firmware needs (content type, cache policy, dimensions) is forwarded
- * from the api unchanged.
- */
 const fetchFrame = (
   request: Request,
   slug: string,

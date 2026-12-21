@@ -50,11 +50,9 @@ const styles = stylex.create({
     userSelect: select.none.userSelect,
     cursor: cursor.pointer.cursor,
     outlineWidth: 0,
-    // Colour changes are immediate, never transitioned.
     transitionProperty: "none",
   },
 
-  // Forms
   formBase: {},
   formSquare: { alignItems: "center", justifyContent: "center", padding: 0 },
   formCircle: {
@@ -64,7 +62,6 @@ const styles = stylex.create({
     borderRadius: radius.full,
   },
 
-  // Sizes
   sizeXs: {
     height: "1.25rem",
     gap: layout.gap1.gap,
@@ -94,14 +91,11 @@ const styles = stylex.create({
     fontSize: fontSizeBase.fontSize,
   },
 
-  // Square extents used when the form is square or circle.
   compactXs: { width: "0.875rem", height: "0.875rem" },
   compactSm: { width: "1.625rem", height: "1.625rem" },
   compactBase: { width: "2.25rem", height: "2.25rem" },
   compactLg: { width: "2.5rem", height: "2.5rem" },
 
-  // Emphasis variants. primary and destructive differ only in the inline accent
-  // vars, so they deliberately share one rule.
   emphasis: {
     position: "relative",
     overflow: "hidden",
@@ -141,7 +135,6 @@ const styles = stylex.create({
     },
   },
 
-  // Focus ring. Overrides the variant box shadow, so it is applied last.
   focusRing: {
     boxShadow: {
       default: "0 0 0 1px " + colors["--color-tomui-line"],
@@ -151,7 +144,6 @@ const styles = stylex.create({
     },
   },
 
-  // Gradient overlay for emphasis variants.
   overlay: {
     position: "absolute",
     inset: 0,
@@ -169,10 +161,6 @@ const styles = stylex.create({
   noUnderline: { textDecorationLine: "none" },
 });
 
-/**
- * Form, size, and variant maps. StyleX cannot index a nested namespace, so
- * each axis gets its own flat map keyed by variant name.
- */
 const formStyles = {
   base: styles.formBase,
   square: styles.formSquare,
@@ -194,8 +182,6 @@ const compactStyles = {
 } as const satisfies Record<TomuiButtonSize, stylex.StyleXStyles>;
 
 const variantStyles = {
-  // primary and destructive share one rule; the accent vars set inline are what
-  // actually differ between them.
   primary: styles.emphasis,
   secondary: styles.secondary,
   ghost: styles.ghost,
@@ -209,7 +195,6 @@ const isCompactForm = (form: TomuiButtonForm): boolean => form === "square" || f
 const hasEmphasis = (variant: TomuiButtonVariant): boolean =>
   variant === "primary" || variant === "destructive";
 
-/** Colour-mix vars for emphasis variants. Undefined for the others. */
 function emphasisStyle(variant: TomuiButtonVariant): Record<string, string> | undefined {
   const token =
     variant === "primary"
@@ -226,10 +211,6 @@ function emphasisStyle(variant: TomuiButtonVariant): Record<string, string> | un
   });
 }
 
-/**
- * Shared button styling, so primitives such as Dialog.Close and Popover.Trigger
- * can adopt button appearance without rendering a Button.
- */
 export function buttonVariants(props: {
   variant?: TomuiButtonVariant;
   size?: TomuiButtonSize;
@@ -238,8 +219,6 @@ export function buttonVariants(props: {
   const merged = merge(TOMUI_BUTTON_DEFAULT_VARIANTS, props);
   return [
     styles.base,
-    // Size before form: the form rules set border-radius for `circle`, and
-    // applying them after size would let the size radius win.
     sizeStyles[merged.size],
     formStyles[merged.form],
     variantStyles[merged.variant],
@@ -259,13 +238,7 @@ export type ButtonProps = Omit<
   loading?: boolean;
   title?: string | undefined;
   type?: "button" | "submit" | "reset" | undefined;
-  /** Caller styles, merged last so they win. */
   style?: stylex.StyleXStyles;
-  /**
-   * Extra custom properties set on the element. Callers that compose Button
-   * (such as Banner.Action) pass their own accent here rather than through
-   * `style`, which only carries compiled StyleX styles.
-   */
   cssVars?: Record<string, string>;
 };
 
@@ -286,7 +259,6 @@ export function Button(props: ButtonProps) {
     "type",
   );
   const isDisabled = (): boolean => Boolean(merged.disabled) || Boolean(merged.loading);
-  /** Emphasis vars for this variant, plus any the caller supplied. */
   const inlineVars = () => ({
     ...emphasisStyle(merged.variant),
     ...merged.cssVars,
@@ -343,9 +315,7 @@ export type LinkButtonProps = Omit<JSX.AnchorHTMLAttributes<HTMLAnchorElement>, 
   form?: TomuiButtonForm;
   size?: TomuiButtonSize;
   variant?: TomuiButtonVariant;
-  /** Caller styles, merged last so they win. */
   style?: stylex.StyleXStyles;
-  /** Extra custom properties set on the element. */
   cssVars?: Record<string, string>;
 };
 

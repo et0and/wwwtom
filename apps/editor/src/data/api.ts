@@ -3,11 +3,9 @@ import { CmsError } from "@tom/types/errors";
 import { HttpStatus } from "@tom/constants/http";
 import { LOCAL_SERVICE_URLS } from "@tom/constants/service-urls";
 
-/** Adapter origin, inlined at build time for production. */
 export const adapterUrl = (): string =>
   import.meta.env.VITE_ADAPTER_URL ?? LOCAL_SERVICE_URLS.adapter;
 
-/** Session requests never hang: abort slow fetches so the shell always settles. */
 const REQUEST_TIMEOUT_MS = 15000;
 
 const fetchWithTimeout = (url: string, init: RequestInit): Promise<Response> => {
@@ -16,7 +14,6 @@ const fetchWithTimeout = (url: string, init: RequestInit): Promise<Response> => 
   return fetch(url, { ...init, signal: controller.signal }).finally(() => clearTimeout(timer));
 };
 
-/** JSON GET/POST against the adapter with session cookies. */
 export const requestJson = (
   path: string,
   init: RequestInit,
@@ -54,7 +51,6 @@ export const requestJson = (
     ),
   );
 
-/** Void POST against the adapter with session cookies (sign-out). */
 export const requestVoid = (
   path: string,
   init: RequestInit,
@@ -84,7 +80,6 @@ export const requestVoid = (
     Effect.asVoid,
   );
 
-/** Decode unknown JSON into a domain type at the client boundary. */
 export const decodeResponse = <A, I, J>(
   schema: Schema.Codec<A, I>,
   json: J,

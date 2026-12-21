@@ -39,7 +39,6 @@ const styles = stylex.create({
   },
   controlDefault: { boxShadow: "0 0 0 1px " + hairline },
   controlError: { boxShadow: "0 0 0 1px " + danger },
-  /** Unconditional: a disabled, checked box still shows contrast, just dimmed. */
   controlChecked: {
     ":checked": { backgroundColor: contrast, boxShadow: "0 0 0 1px " + contrast },
   },
@@ -49,7 +48,6 @@ const styles = stylex.create({
     ":focus-visible": { boxShadow: "0 0 0 2px " + brand },
   },
   controlDisabled: { cursor: "not-allowed", opacity: 0.5 },
-  /** Display is toggled from tomui-binding.css, because StyleX has no sibling selector. */
   indicator: {
     position: "absolute",
     inset: 0,
@@ -108,7 +106,6 @@ export type CheckboxProps = Omit<
   required?: boolean | undefined;
   icon?: JSX.Element | undefined;
   ref?: ((element: HTMLInputElement) => void) | undefined;
-  /** Caller styles, merged last so they win. */
   style?: stylex.StyleXStyles;
 };
 
@@ -281,7 +278,6 @@ function CheckboxBase(props: CheckboxProps): JSX.Element {
 
 export interface CheckboxLegendProps {
   children?: JSX.Element | undefined;
-  /** Caller styles, merged last so they win. */
   style?: stylex.StyleXStyles;
 }
 
@@ -300,7 +296,6 @@ export interface CheckboxGroupProps {
   description?: JSX.Element | undefined;
   disabled?: boolean | undefined;
   controlFirst?: boolean | undefined;
-  /** Caller styles, merged last so they win. */
   style?: stylex.StyleXStyles;
 }
 

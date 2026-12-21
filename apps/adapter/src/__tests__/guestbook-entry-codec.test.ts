@@ -3,12 +3,6 @@ import { Schema } from "effect";
 import { GuestbookEntryRowSchema } from "../guestbook/shared";
 import { GuestbookEntrySchema } from "../schemas";
 
-/**
- * The codec is the storage↔wire contract: Postgres hands back `Date`s and the
- * route publishes ISO strings, so a stored row has to come out as a shape
- * `GuestbookEntrySchema` accepts. The DB path has no route-level test, so this
- * pins the conversion on its own.
- */
 describe("GuestbookEntryRowSchema", () => {
   const row = {
     id: 7,

@@ -31,7 +31,6 @@ const oidcSettings = {
   ACTIONS_ID_TOKEN_REQUEST_URL:
     "https://pipelines.actions.githubusercontent.com/oidc?api-version=2.0",
   ACTIONS_ID_TOKEN_REQUEST_TOKEN: "request-token",
-  // Present to prove OIDC wins when the Actions pair exists.
   INFISICAL_CLIENT_ID: "client-id",
   INFISICAL_CLIENT_SECRET: "client-secret",
 } as const;
@@ -78,10 +77,6 @@ const listResponse = (secrets: ReadonlyArray<ListSecret>) => jsonResponse({ secr
 
 const originalFetch = globalThis.fetch;
 
-/**
- * The Fetch reference memoizes its default, so tests swap this indirection.
- * Keep it in one mutable holder: `const` bindings, one place that changes.
- */
 const fetchState = {
   active: originalFetch,
   requestedUrls: [] as string[],
@@ -90,7 +85,6 @@ const fetchState = {
 const stubFetch = (handler: FetchHandler): void => {
   fetchState.requestedUrls = [];
   fetchState.active = ((input: string | URL | Request, init?: RequestInit) => {
-    // The client always passes the URL as a string.
     const url = String(input);
     fetchState.requestedUrls.push(url);
     return Promise.resolve(handler(url, init));
@@ -102,7 +96,6 @@ const fetchLayer = Layer.succeed(FetchHttpClient.Fetch, ((
   init?: RequestInit,
 ) => fetchState.active(input, init)) as typeof globalThis.fetch);
 
-/** Default handler: login succeeds, list returns the given secrets. */
 const stubSecrets = (secrets: ReadonlyArray<ListSecret>): void => {
   stubFetch((url) =>
     url.endsWith("/api/v1/auth/universal-auth/login") ? loginResponse() : listResponse(secrets),

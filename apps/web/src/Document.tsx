@@ -1,12 +1,6 @@
 import type { JSX } from "@solidjs/web";
 import { HydrationScript } from "@solidjs/web";
 
-/**
- * The full document shell, shared by the server render and the client
- * hydration so both allocate identical hydration keys. The client entry
- * script reference is rewritten to the hashed asset in production; in dev
- * it is served directly with HMR.
- */
 export function Document(props: { children: JSX.Element }) {
   return (
     <html lang="en">

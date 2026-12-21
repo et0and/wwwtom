@@ -1,17 +1,7 @@
 import { Schema, SchemaGetter } from "effect";
 
-/**
- * A GitHub Actions expression, including the `${{ ... }}` wrapper. The type
- * keeps expressions distinct from literal command text; at runtime they are
- * plain strings.
- */
 export type Expression = `\${{ ${string} }}`;
 
-/**
- * Multi-line script text for `run` steps. Definitions write one entry per
- * line; decoding joins the lines, so the YAML block scalar holds exactly the
- * written text and no indentation has to be stripped.
- */
 const Lines = Schema.Array(Schema.String).pipe(
   Schema.decodeTo(Schema.String, {
     decode: SchemaGetter.transform((lines: ReadonlyArray<string>) => lines.join("\n")),
@@ -21,9 +11,6 @@ const Lines = Schema.Array(Schema.String).pipe(
 
 export const Script = Schema.Union([Schema.String, Lines]);
 export type Script = typeof Script.Encoded;
-
-// Definition-facing types are the schemas' encoded side: a script is written
-// as a string or a list of lines, everything else decodes to its written shape.
 
 const Scalar = Schema.Union([Schema.String, Schema.Finite, Schema.Boolean]);
 const Value = Schema.Union([Scalar, Lines]);
@@ -101,10 +88,6 @@ export type UsesStep = typeof UsesStep.Encoded;
 
 const Step = Schema.Union([RunStep, UsesStep]);
 
-/**
- * Composite `run` steps must declare a shell, unlike workflow steps where it
- * is optional.
- */
 const CompositeRunStep = Schema.Struct({
   ...StepBase,
   run: Script,

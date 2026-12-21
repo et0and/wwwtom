@@ -3,11 +3,6 @@ import { checkout, setupStep } from "../catalog/actions";
 import { nodeHeapEnv } from "../catalog/node";
 import { secret } from "../catalog/secrets";
 
-/**
- * semantic-release owns versioning and the changelog on every push to dev.
- * The checkout keeps full history and credentials: the release step pushes
- * tags and commits back.
- */
 export const release = workflow("release", {
   name: "Release",
   on: { push: { branches: ["dev"] } },

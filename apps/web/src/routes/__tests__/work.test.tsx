@@ -64,7 +64,6 @@ describe("work page", () => {
   it("shows the error banner when the adapter request fails", async () => {
     fetchMock.mockRejectedValue(new Error("network down"));
     renderWorkHome();
-    // The query client retries once, so the error state takes >1s to surface.
     await waitFor(() => expect(screen.getByRole("alert")).toBeTruthy(), { timeout: 5000 });
     expect(screen.getByText("Error loading works")).toBeTruthy();
     expect(screen.getByText("Adapter request failed")).toBeTruthy();

@@ -30,7 +30,6 @@ export type SensitiveInputProps = Omit<
   labelTooltip?: JSX.Element | undefined;
   description?: JSX.Element | undefined;
   error?: string | { message: JSX.Element; match: FieldErrorMatch } | undefined;
-  /** Caller styles, merged last so they win. */
   style?: stylex.StyleXStyles;
   icon?: JSX.Element | undefined;
 };
@@ -45,8 +44,6 @@ const containerStyles = stylex.create({
     display: "flex",
     width: "100%",
     alignItems: "center",
-    // Mirrors the old focus-within:outline-2 outline; outline-style is set
-    // explicitly because it used to come from Tailwind's preflight.
     ":focus-within": {
       outlineStyle: "solid",
       outlineWidth: 2,
@@ -140,11 +137,6 @@ const styles = stylex.create({
   toggleOffsetLg: { right: "1rem", width: "1rem", height: "1rem" },
 });
 
-/**
- * The copy button revealed itself through a Tailwind named group. StyleX has no
- * group syntax, so the container states become ancestor states. This needs its
- * own `create`, because it reads a style from the one above.
- */
 const inputPad = {
   xs: styles.inputPadXs,
   sm: styles.inputPadSm,

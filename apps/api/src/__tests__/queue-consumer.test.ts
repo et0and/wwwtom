@@ -51,8 +51,6 @@ const queueMessage = <Body>(id: string, body: Body) => {
 };
 
 describe("queueHandler", () => {
-  // No Telegram credentials in the test env, so TelegramService.layer is a
-  // no-op and the handler's ack/retry bookkeeping is what the test observes.
   const env = (): CloudflareEnv => testEnv();
 
   it("acks each successful message", async () => {

@@ -23,12 +23,6 @@ export type ContentRow = {
   readonly updatedAt: string;
 };
 
-/**
- * Post/work list with kind toggle. Loads through the admin status filter
- * so drafts show alongside published rows. Page and kind live in the URL
- * so refresh and back navigation restore the same list. Sophie Camus
- * manages posts only, so the Works toggle stays hidden there.
- */
 export const PostList = (props: { onEdit: (kind: ContentKind, slug: string | null) => void }) => {
   const sophieMode = (): boolean => import.meta.env.VITE_SOPHIE === "true";
   const initialParams = () => {

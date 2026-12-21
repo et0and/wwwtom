@@ -15,14 +15,6 @@ import { tomSecretBundle } from "./secrets/tom-secrets.ts";
 
 export const secretsStore = Cloudflare.SecretsStore.Store("wwwtom-secrets");
 
-/**
- * Release version from the nearest tag. Deploy checkouts carry full history
- * (`fetch-depth: 0`), so the tag is present.
- *
- * The release commit only touches CHANGELOG.md, which the web build hash
- * cannot see. Stamping this into the web env puts the version into the Worker
- * props, so a release always rebuilds the bundle and refreshes the footer.
- */
 export const releaseVersion = (): Effect.Effect<string> =>
   Effect.sync(() => {
     const result = spawnSync("git", ["describe", "--tags", "--abbrev=0"], {
@@ -32,60 +24,24 @@ export const releaseVersion = (): Effect.Effect<string> =>
     return result.stdout.trim().replace(/^v/, "");
   });
 
-/** Observability settings shared by the stack's Workers. */
 export const workerObservability = {
   enabled: true,
   logs: { enabled: true, invocationLogs: true },
   traces: { enabled: true, headSamplingRate: 1 },
 } as const;
 
-/**
- * Deterministic hostname for a per-stage app subdomain.
- * Production uses the bare subdomain (adapter.tom.so); other stages are
- * prefixed with the stage name (dev-adapter.tom.so).
- */
 export const stageHost = (stage: string, sub: string): string =>
   stage === "production" ? `${sub}.tom.so` : `${stage}-${sub}.tom.so`;
 
-/**
- * Hostname for the web app, which is an apex domain in production.
- */
 export const stageWebHost = (stage: string): string =>
   stage === "production" ? "tom.so" : `${stage}-web.tom.so`;
 
-/**
- * Deterministic hostname for a per-stage Sophie subdomain.
- * Production uses sophie.st hosts; other stages prefix the stage name.
- */
 export const sophieStageHost = (stage: string, sub: string): string =>
   stage === "production" ? `${sub}.sophie.st` : `${stage}-${sub}.sophie.st`;
 
-/**
- * Hostname for the Sophie web app (apex in production).
- */
 export const sophieWebHost = (stage: string): string =>
   stage === "production" ? "sophie.st" : `${stage}-sophie.sophie.st`;
 
-/**
- * Axiom datasets and ingest token for OpenTelemetry shipping, owned by the
- * production stage (see the shared stack below).
- *
- * Datasets and API tokens are org-level (one Axiom org), not stage-scoped.
- * Fixed names match the runtime defaults (`tom-traces` / `tom-logs`).
- * Declared as `otel:*` kinds: the datasets were originally created as
- * `axiom:events:v1`, but `kind` is immutable and OTLP datasets should be
- * otel-kind for proper schema/trace UI, so production deploys deliberately
- * replace them — the legacy event-kind datasets and their events are
- * deleted once, then the datasets are alchemy-owned and no replacement is
- * planned. Do NOT add `retain()` to the datasets: the engine then skips
- * the delete and the kind change never happens (the replacement is
- * absorbed into a sync of the existing events-kind dataset). The ingest
- * token stays retained so teardown never orphans a live credential.
- *
- * `adopt(true)` takes over resources a previous run (manual or another
- * stage) already owns, so the first production deploy does not fail with
- * `OwnedBySomeoneElse`.
- */
 export const axiomResources = Effect.gen(function* () {
   const store = yield* secretsStore;
   const traces = yield* Axiom.Dataset("tom-traces", {
@@ -106,10 +62,6 @@ export const axiomResources = Effect.gen(function* () {
       "tom-logs": { ingest: ["create"] },
     },
   }).pipe(retain());
-  // Workers bind this same store key across stacks via
-  // Cloudflare.SecretsStore.Secret.ref("AXIOM_TOKEN", { stack: "wwwtom" });
-  // the runtime resolves the binding in readCloudflareEnv. AXIOM_TOKEN no
-  // longer lives in the TOM_SECRETS bundle.
   const axiomToken = yield* Cloudflare.SecretsStore.Secret("AXIOM_TOKEN", {
     store,
     value: ingestToken.token,
@@ -119,15 +71,6 @@ export const axiomResources = Effect.gen(function* () {
   return { traces, logs, ingestToken, axiomToken };
 }).pipe(adopt(true));
 
-/**
- * Seed the account-level TOM_SECRETS secret from the Infisical bundle.
- *
- * The Secrets Store is account-level (one per account) and shared by every
- * stage, so this bundle is NOT stage-scoped. Retain it on teardown so a
- * per-stage `alchemy destroy` (e.g. the PR-preview cleanup) never deletes the
- * production TOM_SECRETS secret. The Store itself is already never deleted by
- * its provider.
- */
 export const tomSecrets = (source: SecretBundle | Redacted.Redacted<string>) =>
   Effect.gen(function* () {
     const store = yield* secretsStore;
@@ -137,13 +80,7 @@ export const tomSecrets = (source: SecretBundle | Redacted.Redacted<string>) =>
       value: Redacted.isRedacted(source) ? source : source.json,
       comment: "wwwtom secret bundle as a JSON object",
     }).pipe(retain());
-  }).pipe(
-    // Store secrets carry no ownership tags, so the provider's `read` brands
-    // every name match `Unowned`. Every stage writes the same account-level
-    // bundle, so taking over a secret an earlier stage created is correct and
-    // keeps a fresh preview stage from failing on the shared name.
-    adopt(true),
-  );
+  }).pipe(adopt(true));
 
 export default Stack(
   "wwwtom",
@@ -160,10 +97,6 @@ export default Stack(
     const bundle = yield* tomSecretBundle;
     const secrets = yield* tomSecrets(bundle);
 
-    // The Axiom resources are org-level and can only have one owner, so only
-    // production registers them; other stages would fight over ownership on
-    // every deploy (and per-stage teardown could adopt-or-fail non-
-    // production runs). Production additionally adopts pre-existing datasets.
     const axiom = stage === "production" ? yield* axiomResources : undefined;
 
     return {

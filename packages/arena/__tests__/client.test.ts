@@ -6,7 +6,6 @@ import { ArenaClient, type Fetch, type DateProvider } from "../src/client";
 type MockFetch = ReturnType<typeof vi.fn<Fetch>>;
 
 const createMockFetch = (response: Partial<Response> = {}): MockFetch => {
-  // Covers every makeRequest envelope (channels, user/group channels, thumb).
   const validArenaResponse = {
     per: 50,
     page: 1,
@@ -221,7 +220,6 @@ describe("ArenaClient", () => {
       const httpError = result.cause.reasons.find(Cause.isFailReason)?.error;
       expect(httpError).toBeInstanceOf(HttpError);
       if (!(httpError instanceof HttpError)) throw new Error("Expected HttpError");
-      // A network failure has no upstream status; 502 is the truthful one.
       expect(httpError.status).toBe(502);
     });
 
@@ -231,8 +229,6 @@ describe("ArenaClient", () => {
         status: 404,
         statusText: "Not Found",
         headers: new Headers({ "content-type": "text/plain" }),
-        // The SDK normalizes non-ok bodies via response.text(); without it
-        // a TypeError would escape and land in the 500 catch-all.
         text: async () => "",
         json: async () => ({}),
       } as Response;
@@ -373,8 +369,6 @@ describe("ArenaClient", () => {
       expect(match).toHaveBeenCalledTimes(1);
       expect(fetchSpy).toHaveBeenCalledTimes(1);
       expect(put).toHaveBeenCalledTimes(1);
-      // are.na sends max-age=300; the stored copy is rewritten to the 24h
-      // TTL, or the entry would expire in five minutes.
       const stored = put.mock.calls[0]?.[1] as Response;
       expect(stored.headers.get("cache-control")).toBe("public, max-age=86400");
     });

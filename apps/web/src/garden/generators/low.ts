@@ -3,10 +3,6 @@ import type { Generator } from "../types";
 const NOISES = ["brown", "pink"] as const;
 const SUB_OSCILLATORS = ["sine", "triangle"] as const;
 
-/**
- * A deep, slow noise drone. Ambient: no beat, just a low mass that swells and
- * settles under a long reverb, with an occasional sub tone beneath it.
- */
 export const low: Generator = {
   id: "low",
   title: "Low",

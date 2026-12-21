@@ -48,7 +48,6 @@ export type MeterProps = Omit<JSX.HTMLAttributes<HTMLDivElement>, "style"> & {
   label: string;
   customValue?: string | undefined;
   showValue?: boolean | undefined;
-  /** Caller styles, merged last so they win. */
   style?: stylex.StyleXStyles;
 };
 
@@ -82,7 +81,6 @@ export function Meter(props: MeterProps): JSX.Element {
         </Show>
       </div>
       <div {...stylex.attrs(styles.track)}>
-        {/* The width is a runtime value, so it stays an inline style. */}
         <div {...stylex.attrs(styles.indicator)} style={{ width: `${percent()}%` }} />
       </div>
     </div>

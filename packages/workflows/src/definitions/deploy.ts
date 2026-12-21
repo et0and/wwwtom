@@ -11,11 +11,6 @@ import {
 } from "../catalog/alchemy";
 import { nodeHeapEnv } from "../catalog/node";
 
-/**
- * Pushes to dev deploy the staging stage. Production is a manual
- * workflow_dispatch with its own environment approval gate, so the `stage`
- * input drives the environment, stage, and concurrency group of the run.
- */
 export const deploy = workflow("deploy", {
   name: "Deploy",
   on: {
@@ -41,14 +36,9 @@ export const deploy = workflow("deploy", {
       environment: stageExpression,
       env: alchemyEnv(stageExpression),
       steps: [
-        // Full history so `git describe --tags` can stamp the release version
-        // into the web build.
         checkout("Checkout", { "fetch-depth": 0 }),
         setupStep(),
         run("Deploy infrastructure", deployChain(deployStacks)),
-        // Zone-level rules are shared by every stage, so exactly one stage may
-        // own them. Production only: a staging run would rewrite the same
-        // rulesets from a second Alchemy state and the two would drift.
         step({
           name: "Deploy zone edge rules",
           if: "github.event_name == 'workflow_dispatch' && inputs.stage == 'production'",

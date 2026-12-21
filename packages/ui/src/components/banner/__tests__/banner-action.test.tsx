@@ -7,7 +7,6 @@ import { bannerAccentVars } from "../banner-vars.stylex";
 import { BannerAction, BannerActionContext } from "../banner-action";
 import type { BannerActionContextValue } from "../banner-action";
 
-/** The generated accent custom property, without hardcoding its hashed name. */
 const ACCENT_PROPERTY = customPropertyName(bannerAccentVars.accent);
 
 const callerStyle = stylex.create({ override: { outlineWidth: "3px" } }).override;
@@ -22,7 +21,6 @@ const customProps = (element: Element): Record<string, string> => {
   );
 };
 
-/** Wraps children in the banner context, the way the Banner root does. */
 const withBanner = (value: BannerActionContextValue, children: () => JSX.Element) => (
   <BannerActionContext value={value}>{children()}</BannerActionContext>
 );
@@ -36,7 +34,6 @@ describe("BannerAction", () => {
 
     expect(button.textContent).toBe("Retry");
     expect(button.getAttribute("type")).toBe("button");
-    // The accent is read from context and set inline.
     expect(customProps(button)[ACCENT_PROPERTY]).toBeTruthy();
   });
 

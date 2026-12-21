@@ -22,7 +22,6 @@ const STRIP_ITEMS = 12;
 
 const SM = "@media (min-width: 640px)";
 
-/** Inset hairline, matching TomUI's `ring ring-tomui-line ring-inset`. */
 const ringLine = `inset 0 0 0 1px ${colors["--color-tomui-line"]}`;
 
 const styles = stylex.create({
@@ -39,7 +38,6 @@ const styles = stylex.create({
     width: "auto",
     objectFit: "cover",
   },
-  /** A player needs its own box: an audio element is not a 11rem-wide picture. */
   mediaCard: {
     width: "14rem",
     flexShrink: 0,
@@ -89,12 +87,6 @@ const itemText = (item: ArenaChannelContents): string | null => {
   return item.title ?? null;
 };
 
-/**
- * An mp3 or an mp4 carries no cover image, so it used to fall through to a card
- * holding nothing but its filename: the one kind of item in a channel that has
- * something to play was the one kind that could not be played. Media gets the
- * player the post body draws; everything else keeps the image-or-title card.
- */
 function StripItem(props: { item: ArenaChannelContents }) {
   const image = createMemo(() => itemImage(props.item));
   const text = createMemo(() => itemText(props.item));
@@ -179,11 +171,6 @@ interface ChannelEmbedProps {
   title?: string | undefined;
 }
 
-/**
- * A channel connected into a post body, drawn like are.na's own channel
- * embed: the channel title and owner on the left, a strip of its contents
- * on the right.
- */
 export function ChannelEmbed(props: ChannelEmbedProps) {
   const channelQuery = useQuery(() => ({
     queryKey: ["arena-channel", props.slug],
@@ -200,8 +187,6 @@ export function ChannelEmbed(props: ChannelEmbedProps) {
   return (
     <div data-slot="channel-embed" {...stylex.attrs(styles.root)}>
       <div {...stylex.attrs(styles.meta)}>
-        {/* Nested channels can belong to anyone: link through the channel's
-            owner once it is known, and through the site owner before that. */}
         <Show
           when={channelQuery.data}
           fallback={<ChannelLink href={`https://are.na/tom/${props.slug}`} title={heading()} />}

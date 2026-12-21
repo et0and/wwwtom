@@ -1,24 +1,15 @@
 import { Schema } from "effect";
 import { ListResponseSchema } from "./list";
 
-/**
- * Content served from are.na master channels. A post or work is a channel
- * connected to a master channel; its blocks, in position order, are the body.
- * These schemas mirror the are.na v3 wire names so decoding needs no renames,
- * and carry only the fields the site reads.
- */
-
 export const ArenaChannelId = Schema.Finite.pipe(Schema.brand("ArenaChannelId"));
 export type ArenaChannelId = typeof ArenaChannelId.Type;
 
 export const ArenaBlockId = Schema.Finite.pipe(Schema.brand("ArenaBlockId"));
 export type ArenaBlockId = typeof ArenaBlockId.Type;
 
-/** are.na channel slug; also the public URL slug for a post or work. */
 export const ArenaSlug = Schema.NonEmptyString.pipe(Schema.brand("ArenaSlug"));
 export type ArenaSlug = typeof ArenaSlug.Type;
 
-/** Markdown as are.na renders it: source, HTML, and plain text. */
 export const ArenaMarkdownSchema = Schema.Struct({
   markdown: Schema.String,
   html: Schema.String,
@@ -75,21 +66,11 @@ export const ArenaConnectionSchema = Schema.Struct({
 });
 export type ArenaConnection = typeof ArenaConnectionSchema.Type;
 
-/**
- * Channel metadata we set ourselves. `published_at` preserves the original
- * publish date when a post is migrated into are.na, because the connection
- * timestamp only records when the channel was connected.
- */
 export const ArenaChannelMetadataSchema = Schema.Struct({
   published_at: Schema.optional(Schema.String),
 });
 export type ArenaChannelMetadata = typeof ArenaChannelMetadataSchema.Type;
 
-/**
- * A channel resource as are.na v3 returns it, reduced to the fields this
- * project reads. `connection` is present only inside another channel's
- * contents, where it carries the connection time.
- */
 export const ArenaChannelResourceSchema = Schema.Struct({
   id: ArenaChannelId,
   type: Schema.Literal("Channel"),
@@ -112,18 +93,12 @@ export const ArenaPaginationSchema = Schema.Struct({
 });
 export type ArenaPagination = typeof ArenaPaginationSchema.Type;
 
-/**
- * The `{ meta, data }` envelope are.na returns for contents. Items stay
- * `unknown` so one malformed block cannot fail a whole page; callers decode
- * each item with `ArenaContentBlockSchema` or `ArenaChannelResourceSchema`.
- */
 export const ArenaContentsResponseSchema = Schema.Struct({
   meta: ArenaPaginationSchema,
   data: Schema.Array(Schema.Unknown),
 });
 export type ArenaContentsResponse = typeof ArenaContentsResponseSchema.Type;
 
-/** One block in a post or work body, discriminated by `type`. */
 export const ArenaContentBlockSchema = Schema.Union([
   Schema.Struct({
     ...arenaBlockBase,
@@ -167,12 +142,9 @@ export const ArenaContentBlockSchema = Schema.Union([
 ]);
 export type ArenaContentBlock = typeof ArenaContentBlockSchema.Type;
 
-/** List item: the child channel without its blocks. */
 export const ArenaEntrySummarySchema = Schema.Struct({
   id: ArenaChannelId,
-  /** Public URL slug, derived from the channel title. */
   slug: ArenaSlug,
-  /** The channel's own are.na slug, used to link back to are.na. */
   arenaSlug: ArenaSlug,
   title: Schema.String,
   summary: Schema.NullOr(Schema.String),
@@ -181,7 +153,6 @@ export const ArenaEntrySummarySchema = Schema.Struct({
 });
 export type ArenaEntrySummary = typeof ArenaEntrySummarySchema.Type;
 
-/** Detail: the child channel plus its blocks in display order. */
 export const ArenaEntrySchema = Schema.Struct({
   ...ArenaEntrySummarySchema.fields,
   blocks: Schema.Array(ArenaContentBlockSchema),

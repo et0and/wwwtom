@@ -12,7 +12,6 @@ import Italic from "@tiptap/extension-italic";
 import Link from "@tiptap/extension-link";
 import type { TiptapDoc } from "@tom/schemas/cms";
 
-/** Callout block mirroring the server TiptapDoc banner node. */
 export const BannerNode = Node.create({
   name: "banner",
   group: "block",
@@ -26,13 +25,9 @@ export const BannerNode = Node.create({
     },
   }),
   parseHTML: () => [{ tag: "div[data-banner]" }],
-  // The site styles served banners through .banner; the canvas carries the
-  // same class so editing matches reading. No badge child: it would parse
-  // back into content on load, so the canvas badge comes from CSS.
   renderHTML: ({ HTMLAttributes }) => ["div", { ...HTMLAttributes, class: "banner" }, 0],
 });
 
-/** Arena channel embed placeholder; the site renders the live carousel. */
 export const ArenaNode = Node.create({
   name: "arena",
   group: "block",
@@ -54,7 +49,6 @@ export const ArenaNode = Node.create({
   renderHTML: ({ HTMLAttributes }) => ["div", HTMLAttributes],
 });
 
-/** Media reference with a live image preview in the editor. */
 export const cmsMediaNode = (mediaUrl: (mediaId: string) => string) =>
   Node.create({
     name: "cmsMedia",
@@ -73,8 +67,6 @@ export const cmsMediaNode = (mediaUrl: (mediaId: string) => string) =>
       },
     }),
     parseHTML: () => [{ tag: "figure[data-media-id]" }],
-    // HTMLAttributes carries rendered keys ("data-media-id"), not raw
-    // node attrs, so the img src reads the rendered key back.
     renderHTML: ({ HTMLAttributes }) => [
       "figure",
       HTMLAttributes,
@@ -88,7 +80,6 @@ export const cmsMediaNode = (mediaUrl: (mediaId: string) => string) =>
     ],
   });
 
-/** Code block with the filename/line-number attrs the CMS schema carries. */
 export const CmsCodeBlock = CodeBlock.extend({
   addAttributes() {
     return {
@@ -109,7 +100,6 @@ export const CmsCodeBlock = CodeBlock.extend({
   },
 });
 
-/** Link without a null target default (the CMS schema takes string | undefined). */
 export const CmsLink = Link.extend({
   addAttributes() {
     return {
@@ -124,7 +114,6 @@ export const CmsLink = Link.extend({
   },
 }).configure({ openOnClick: false });
 
-/** Pull quote mirroring the server blockquote node. */
 export const QuoteNode = Node.create({
   name: "blockquote",
   group: "block",
@@ -134,7 +123,6 @@ export const QuoteNode = Node.create({
   renderHTML: ({ HTMLAttributes }) => ["blockquote", HTMLAttributes, 0],
 });
 
-/** Extension set matching the server TiptapDoc schema exactly. */
 export const editorExtensions = (mediaUrl: (mediaId: string) => string) => [
   Document,
   Paragraph,
@@ -153,7 +141,6 @@ export const editorExtensions = (mediaUrl: (mediaId: string) => string) => [
 
 export type TiptapHandle = {
   readonly editor: () => Editor | undefined;
-  /** Bumped on every transaction so toolbar states stay reactive. */
   readonly version: () => number;
   readonly doc: () => TiptapDoc | undefined;
   readonly dirty: () => boolean;
@@ -161,11 +148,6 @@ export type TiptapHandle = {
   readonly reset: (next: TiptapDoc) => void;
 };
 
-/**
- * Tiptap editor lifecycle as a Solid primitive. The editor owns its DOM
- * subtree; Solid owns everything around it. Output JSON mirrors the server
- * schema (limited extensions, undefined — never null — optionals).
- */
 export const createTiptap = (options: {
   readonly element: () => HTMLElement | undefined;
   readonly initialDoc: () => TiptapDoc | undefined;
@@ -187,7 +169,6 @@ export const createTiptap = (options: {
       onUpdate: ({ editor: current }) => {
         const next = current.getJSON() as TiptapDoc;
         setDoc(next);
-        // Read-then-set: the 2.0 beta drops notifications for updater fns.
         setVersion(version() + 1);
         setDirty(true);
       },

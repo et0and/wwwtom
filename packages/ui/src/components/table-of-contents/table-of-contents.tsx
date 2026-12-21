@@ -23,7 +23,6 @@ export type TableOfContentsProps = Omit<JSX.HTMLAttributes<HTMLElement>, "style"
   headings?: Array<TocHeading>;
   offset?: number;
   title?: string;
-  /** Caller styles, merged last so they win. */
   style?: stylex.StyleXStyles;
 };
 

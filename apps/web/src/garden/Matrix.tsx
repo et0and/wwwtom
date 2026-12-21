@@ -9,7 +9,6 @@ const styles = stylex.create({
 export interface GardenMatrixProps {
   rows: number;
   cols: number;
-  /** Per-column levels in [0, 1], read reactively. */
   levels: () => readonly number[];
   size?: number;
   gap?: number;
@@ -24,11 +23,6 @@ interface Cell {
   readonly row: number;
 }
 
-/**
- * A dot-matrix level meter, in the style of the ElevenLabs UI Matrix: circular
- * cells on an SVG grid, each column filled from the bottom by its level. Lit
- * cells use `currentColor`, so the caller sets the colour.
- */
 export function GardenMatrix(props: GardenMatrixProps) {
   const size = (): number => props.size ?? 10;
   const gap = (): number => props.gap ?? 2;

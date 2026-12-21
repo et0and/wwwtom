@@ -43,11 +43,6 @@ export type GuestbookSession = Selectable<Database["guestbook_sessions"]>;
 export type OAuthSession = Selectable<Database["oauth_sessions"]>;
 
 export interface DatabaseServiceContract {
-  /**
-   * Insert a signature. The unique constraint on `fediverse_username` is the
-   * authority: a second signature for the same identity fails with
-   * `GuestbookConflictError`, even when two requests race.
-   */
   readonly createGuestbookEntry: (
     params: GuestbookEntryParams,
   ) => Effect.Effect<GuestbookEntry, GuestbookValidationError | GuestbookConflictError>;
@@ -89,13 +84,10 @@ export interface DatabaseServiceContract {
 
 type DbFailure = GuestbookValidationError | OAuthSessionError;
 
-// Create Kysely connection from connection string
 const createConnection = (
   connectionString: string,
 ): Effect.Effect<Kysely<Database>, DatabaseConnectionError> =>
   Effect.gen(function* () {
-    // Load the Postgres driver stack lazily so it stays out of the adapter's
-    // cold-start module graph (only the guestbook integration uses the DB).
     const [{ default: postgres }, { Kysely }, { PostgresJSDialect }] = yield* Effect.tryPromise({
       try: () => Promise.all([import("postgres"), import("kysely"), import("kysely-postgres-js")]),
       catch: (error) =>
@@ -118,11 +110,6 @@ const createConnection = (
     });
   });
 
-/**
- * One Kysely instance (with its postgres.js pool) per connection string,
- * kept for the isolate's lifetime. Built lazily on the first query, so
- * building the service layer never touches the network.
- */
 const dbCache = new Map<string, Kysely<Database>>();
 
 const getDb = (
@@ -136,10 +123,6 @@ const getDb = (
     return db;
   });
 
-/**
- * Close the cached connection for a connection string and drop it from the
- * cache. Used by tests (and any shutdown path) to release the pool.
- */
 export const closeDb = (connectionString: string): Effect.Effect<void, DatabaseConnectionError> =>
   Effect.gen(function* () {
     const db = dbCache.get(connectionString);
@@ -155,12 +138,6 @@ export const closeDb = (connectionString: string): Effect.Effect<void, DatabaseC
     });
   });
 
-/**
- * Run one statement against the shared connection. Connection setup retries
- * transient failures (exponential backoff); statement failures map to the
- * contract error and retry only Postgres serialization/deadlock contention
- * (40001 / 40P01). Every other statement failure fails fast.
- */
 const query =
   (connectionString: string) =>
   <A, E extends DbFailure>(
@@ -232,9 +209,6 @@ export class DatabaseService extends Context.Service<DatabaseService, DatabaseSe
         createGuestbookEntry: Effect.fn("DatabaseService.createGuestbookEntry")(function* (
           params: GuestbookEntryParams,
         ) {
-          // Let the database arbitrate: ON CONFLICT makes a second signature
-          // for the same handle a no-op insert instead of a race between two
-          // readers that both saw no row. No driver error shape to parse.
           const entry = yield* run(
             "createGuestbookEntry",
             (db) =>
@@ -303,8 +277,6 @@ export class DatabaseService extends Context.Service<DatabaseService, DatabaseSe
         createGuestbookSession: Effect.fn("DatabaseService.createGuestbookSession")(function* (
           params: GuestbookSessionParams,
         ) {
-          // Sweep on login: the table stays bounded without a scheduled job,
-          // and the read path still filters on expiry for correctness.
           yield* run(
             "cleanupExpiredGuestbookSessions",
             (db) =>
@@ -369,8 +341,6 @@ export class DatabaseService extends Context.Service<DatabaseService, DatabaseSe
         createOAuthSession: Effect.fn("DatabaseService.createOAuthSession")(function* (
           params: OAuthSessionParams,
         ) {
-          // Same sweep as guestbook sessions: pending rows are short-lived and
-          // abandoned flows would otherwise accumulate with no scheduled job.
           yield* run(
             "cleanupExpiredOAuthSessions",
             (db) =>
@@ -433,8 +403,6 @@ export class DatabaseService extends Context.Service<DatabaseService, DatabaseSe
           return Number(result.numDeletedRows);
         }),
 
-        // Plain Effect value (not Effect.fn): the contract types this field
-        // as Effect rather than a callable, so the span attaches via pipe.
         cleanupExpiredSessions: Effect.gen(function* () {
           const [oauth, guestbook] = yield* Effect.all([
             run(

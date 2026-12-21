@@ -23,10 +23,6 @@
 #define FRAME_DEVICE_TOKEN ""
 #endif
 
-// useBuiltinCACertBundle() (the esp_crt_bundle maintained with the Arduino
-// core) is the 3.x API. On 2.x the only options are a hand-pinned root CA or
-// no validation at all, so refuse to build rather than ship an unverified TLS
-// client.
 #if ESP_ARDUINO_VERSION_MAJOR < 3
 #error "arena-frame requires arduino-esp32 3.x for the built-in CA bundle"
 #endif
@@ -55,7 +51,7 @@ constexpr uint32_t kWeatherRetryMs = 5UL * 60UL * 1000UL;
 constexpr size_t kStateBytes = 512;
 constexpr size_t kChannelBytes = 64;
 constexpr uint8_t kFaceCount = 4;
-constexpr int kButtonNext = 0;  // BOOT, press after boot
+constexpr int kButtonNext = 0;
 constexpr int kButtonPrev = 35;
 constexpr int kGavinSpriteX = 20;
 constexpr int kGavinSpriteY = 20;
@@ -88,10 +84,6 @@ TFT_eSPI display;
 TFT_eSprite gavinFace(&display);
 WiFiClientSecure secureClient;
 WiFiClient plainClient;
-// The state poll task gets its own clients so a poll can never borrow the
-// render loop's connection. The secure client is created after the FreeRTOS
-// scheduler is running: a second static WiFiClientSecure allocates mbedTLS
-// state during global construction and starves the timer task at boot.
 WiFiClientSecure *statePollSecureClient = nullptr;
 WiFiClient statePollPlainClient;
 
@@ -102,8 +94,6 @@ struct StatePayload {
 QueueHandle_t stateQueue = nullptr;
 TaskHandle_t statePollTaskHandle = nullptr;
 
-// All long-lived buffers are static. The pixel buffer is uint16_t so its
-// alignment is guaranteed by the type, not assumed from malloc.
 uint16_t framePixels[kPixelCount];
 char deckPayload[kDeckBytes];
 char deckUrl[kUrlBytes];
@@ -125,7 +115,6 @@ uint8_t face = 0;
 const char *const kFaceNames[kFaceCount] = {"bar", "minimal", "big", "line"};
 
 char stateChannel[kChannelBytes] = CHANNEL_SLUG;
-// The poll task reads mode to choose its interval; the render task writes it.
 volatile FrameMode mode = FrameMode::Deck;
 GavinMood gavinMood = GavinMood::Idle;
 uint32_t lastStatePoll = 0;
@@ -151,7 +140,6 @@ void setBacklight(bool isOn) {
 #endif
 }
 
-// A hung TLS read reboots instead of freezing the frame.
 void startWatchdog() {
 #if ESP_ARDUINO_VERSION_MAJOR >= 3
   esp_task_wdt_config_t config = {};
@@ -175,8 +163,6 @@ void waitMs(uint32_t durationMs) {
   }
 }
 
-// Four faces, all of them showing the clock. The picture is pushed first;
-// each face draws its own chrome on top.
 void drawBarFace(const char *clockText, const char *dateText) {
   display.fillRect(0, 0, kWidth, kOverlayHeight, TFT_BLACK);
   display.setTextColor(TFT_WHITE, TFT_BLACK);
@@ -257,9 +243,6 @@ void drawFace() {
   }
 }
 
-// The picture stays put between cycles, but the clock should not. Redrawing
-// only the face chrome leaves the image untouched (except on the big face,
-// which is clock-only) and costs one blocking SPI write per minute.
 void refreshOverlayIfNeeded() {
   const uint32_t now = millis();
   if (now - lastOverlayCheck < 1000) return;
@@ -293,13 +276,6 @@ bool connectWifi() {
   return true;
 }
 
-// The adapter serves HTTPS in production and plain HTTP on a laptop. One
-// client covers both, so local testing does not need a tunnel.
-//
-// HTTPS is verified against the CA bundle that ships with the Arduino core
-// (esp_crt_bundle), not a hand-pinned root: Cloudflare rotates the issuer in
-// front of adapter.tom.so, and a pinned intermediate would fail closed at the
-// next rotation. Updating the bundle is a PlatformIO/Arduino core update.
 void useVerifiedTls(WiFiClientSecure &client) {
   client.useBuiltinCACertBundle();
 }
@@ -321,8 +297,6 @@ WiFiClient &statePollClientFor(const char *url) {
       useVerifiedTls(*statePollSecureClient);
       return *statePollSecureClient;
     }
-    // Allocation failed; the shared client keeps the frame reachable. The
-    // next poll retries the dedicated client allocation.
     useVerifiedTls(secureClient);
     return secureClient;
   }
@@ -349,9 +323,6 @@ int httpGet(HTTPClient &http, const char *url) {
   return status;
 }
 
-// Unknown modes and moods reject the payload instead of silently falling back
-// to deck/idle: a typo in the control UI would otherwise look like a working
-// state change and quietly override what the frame is showing.
 bool modeFromString(const char *value, FrameMode &modeOut) {
   if (strcmp(value, "deck") == 0) {
     modeOut = FrameMode::Deck;
@@ -404,9 +375,6 @@ bool gavinMoodFromString(const char *value, GavinMood &moodOut) {
   return false;
 }
 
-// The network poll runs in its own task so a slow TLS request never blocks
-// the 30 fps Gavin render loop. The task only fills a one-slot queue; the
-// render task applies the snapshot without touching the network.
 bool fetchStatePayload(char *bodyOut, size_t capacity) {
   char url[kUrlBytes];
   const int written = snprintf(url, sizeof(url), "%s/frame/state", ADAPTER_BASE_URL);
@@ -441,11 +409,8 @@ bool applyStatePayload(const char *payload) {
     return false;
   }
 
-  // `mode` is required by the wire schema; a missing or unknown value is a
-  // rejected payload, not a silent switch to deck.
   const char *nextMode = doc["mode"] | "";
   const char *nextChannel = doc["channel"] | "";
-  // gavinMood is optional on the wire; absent still means idle.
   const char *nextGavin = doc["gavinMood"] | "idle";
   const bool hasChannel = nextChannel[0] != '\0';
   if (hasChannel && strlen(nextChannel) >= sizeof(stateChannel)) {
@@ -476,7 +441,6 @@ bool applyStatePayload(const char *payload) {
   mode = nextModeValue;
   if (modeChanged || channelChanged) stateDirty = true;
   if (enteredGavin && statePollTaskHandle != nullptr) {
-    // Wake the poll task now instead of waiting out the 15 s deck interval.
     (void)xTaskNotifyGive(statePollTaskHandle);
   }
   Serial.printf(
@@ -528,8 +492,6 @@ void startStatePollTask() {
 
 void pollState() {
   if (stateQueue == nullptr) {
-    // Fallback if the task could not start: keep the original blocking poll,
-    // but only at the slow interval so this is a last resort.
     const uint32_t interval =
         mode == FrameMode::Gavin ? kGavinStatePollMs : kStatePollMs;
     if (millis() - lastStatePoll < interval) return;
@@ -543,8 +505,6 @@ void pollState() {
   applyStatePayload(payload.body);
 }
 
-// The deck is small, but it is copied into a fixed buffer. A response larger
-// than the buffer fails the cycle instead of growing without bound.
 bool fetchDeck(const char *url, char *payload, size_t capacity, size_t &length) {
   HTTPClient http;
   const int status = httpGet(http, url);
@@ -565,7 +525,6 @@ bool fetchDeck(const char *url, char *payload, size_t capacity, size_t &length) 
   return true;
 }
 
-// Exactly kFrameBytes of big-endian RGB565 into a bounded, aligned buffer.
 bool fetchFrame(const char *url, uint16_t *pixels, size_t bytes) {
   HTTPClient http;
   const int status = httpGet(http, url);
@@ -607,8 +566,6 @@ bool fetchFrame(const char *url, uint16_t *pixels, size_t bytes) {
 }
 
 void syncClock() {
-  // configTzTime sets TZ and starts SNTP in one call; the POSIX rule in
-  // TIMEZONE carries the NZ DST transitions, so the clock follows NZST/NZDT.
   configTzTime(TIMEZONE, "time.cloudflare.com", "pool.ntp.org");
   const uint32_t start = millis();
   while (time(nullptr) < 1700000000 && millis() - start < 10000) {
@@ -635,8 +592,6 @@ void syncClockIfNeeded() {
   syncClock();
 }
 
-// Between 21:00 and 05:00 local time the panel should be dark. Only trust the
-// schedule once SNTP has produced a real time.
 bool isNightOff() {
   if (!clockSynced) return false;
   const time_t now = time(nullptr);
@@ -645,8 +600,6 @@ bool isNightOff() {
   return local.tm_hour >= kNightStartHour || local.tm_hour < kNightEndHour;
 }
 
-// Stay dark while the schedule says night. Keep draining state so the board
-// wakes on the current mode, then let the caller return to the main loop.
 void sleepUntilMorning() {
   setBacklight(false);
   display.fillScreen(TFT_BLACK);
@@ -657,8 +610,6 @@ void sleepUntilMorning() {
   }
 }
 
-// Percent-encode a path segment so a multi-word location ("New York") is a
-// valid URL. Unreserved characters pass through; everything else becomes %XX.
 void encodePathSegment(const char *value, char *output, size_t capacity) {
   static constexpr char kHex[] = "0123456789ABCDEF";
   size_t written = 0;
@@ -711,8 +662,6 @@ void fetchWeather() {
   Serial.printf("[frame] weather %s %s\n", weatherCondition, weatherTemperature);
 }
 
-// Clock and weather are not tied to the image cycle. Retry failed syncs and
-// refresh weather while the frame sits in clock mode, too.
 void maintainIfDue() {
   if (lastMaintenance != 0 && millis() - lastMaintenance < kMaintenanceMs) return;
   lastMaintenance = millis();
@@ -772,16 +721,11 @@ bool drawCurrent() {
   if (!fetchFrame(frameUrl, framePixels, kFrameBytes)) return false;
   Serial.printf("[frame] drew %s\n", imageUrl);
 
-  // pushPixels() writes the buffer bytes unchanged when swapping is off, which
-  // is exactly the MSB-first order the ST7789 expects. Turning swapping on
-  // would reverse every pixel.
   display.pushImage(0, 0, kWidth, kHeight, framePixels);
   drawFace();
   return true;
 }
 
-// Advance within the page; at the end, move to the next page, wrapping to
-// page 1 after the last one.
 void advanceFrame() {
   if (blockCount == 0) return;
   cursor++;
@@ -812,7 +756,6 @@ void changeFace(int delta) {
   }
 }
 
-// Clock mode keeps the face buttons live; hold-to-change-image is deck-only.
 void handleClockButtons() {
   if (digitalRead(kButtonNext) == LOW) {
     const uint32_t pressedAt = millis();
@@ -883,8 +826,6 @@ void waitForNext() {
   advanceFrame();
 }
 
-// Off and clock modes have no playlist to advance. Stay here until the
-// adapter reports another mode or channel.
 void waitForModeChange() {
   while (true) {
     esp_task_wdt_reset();
@@ -1060,7 +1001,6 @@ void updateGavinIdle(uint32_t now) {
   gavinLookY = gavinApproach(gavinLookY, gavinLookTargetY);
 }
 
-// Gavin is a face-only mode: no clock, weather, text, or image overlay.
 void runGavin() {
   gavinFace.setColorDepth(16);
   if (gavinFace.createSprite(kGavinSpriteW, kGavinSpriteH) == nullptr) {
@@ -1079,7 +1019,6 @@ void runGavin() {
 
   while (true) {
     esp_task_wdt_reset();
-    // Non-blocking: statePollTask owns the HTTP request.
     pollState();
     syncClockIfNeeded();
     if (mode != FrameMode::Gavin) break;
@@ -1105,7 +1044,7 @@ void runGavin() {
 }
 
 
-}  // namespace
+}
 
 void setup() {
   Serial.begin(115200);
@@ -1118,11 +1057,7 @@ void setup() {
   display.fillScreen(TFT_BLACK);
   setBacklight(true);
 
-  // Avoid an NVS write on every reconnect.
   WiFi.persistent(false);
-  // A per-boot token gives the deck a fresh edge-cache key, so new are.na
-  // blocks appear on the first page after a restart instead of waiting out
-  // the CDN TTL.
   deckToken = esp_random();
   startWatchdog();
   Serial.printf(
@@ -1132,7 +1067,6 @@ void setup() {
 }
 
 void loop() {
-  // Keep a previously synced clock useful even if WiFi has dropped.
   if (isNightOff()) {
     sleepUntilMorning();
     return;
@@ -1145,8 +1079,6 @@ void loop() {
   }
 
   if (lastStatePoll == 0) {
-    // One synchronous read at boot gives the first frame a mode. After that
-    // the background task owns polling and the render loop only drains it.
     fetchStateOnce();
     lastStatePoll = millis();
     startStatePollTask();

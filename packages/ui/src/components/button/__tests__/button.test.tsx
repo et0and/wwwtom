@@ -7,16 +7,6 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-/**
- * StyleX compiles to opaque hashed class names and jsdom loads no stylesheet,
- * so these assert on observable output: the class list, the `style` attribute,
- * and behaviour. They deliberately avoid asserting a specific hash, which
- * would break on any unrelated style change.
- */
-/**
- * A caller style. StyleX only accepts compiled styles from `stylex.create`, so
- * a caller cannot pass an inline object literal.
- */
 const callerStyles = stylex.create({ override: { outlineWidth: "3px" } });
 
 const classList = (element: Element): string[] =>
@@ -33,8 +23,6 @@ describe("Button", () => {
   });
 
   it("applies a distinct rule set per visual variant", () => {
-    // `primary` and `destructive` deliberately share one rule; they differ by
-    // the accent custom properties, not by class list.
     const distinct = ["primary", "secondary", "ghost", "secondary-destructive", "outline"] as const;
     const seen = new Set<string>();
 
@@ -57,7 +45,6 @@ describe("Button", () => {
 
     expect(primary).not.toBe("");
     expect(destructive).not.toBe("");
-    // Brand blue versus danger red.
     expect(primary).not.toBe(destructive);
     expect(primary).toContain("--color-tomui-brand");
     expect(destructive).toContain("--color-tomui-danger");
@@ -76,7 +63,6 @@ describe("Button", () => {
     const renderForm = (form: "base" | "square" | "circle") =>
       classList(render(() => <Button form={form}>x</Button>).container.querySelector("button")!);
 
-    // square centres its content and drops padding; circle adds a full radius.
     expect(renderForm("square")).not.toEqual(renderForm("base"));
     expect(renderForm("circle")).not.toEqual(renderForm("base"));
     expect(renderForm("circle")).not.toEqual(renderForm("square"));
@@ -134,13 +120,9 @@ describe("Button", () => {
     const plainClasses = classList(plain);
     const overriddenClasses = classList(overridden);
 
-    // The caller style adds its own class.
     const added = overriddenClasses.filter((token) => !plainClasses.includes(token));
     expect(added).toHaveLength(1);
 
-    // The base rule it conflicts with (outlineWidth: 0) is replaced, so exactly
-    // one class drops out. Every other rule survives, so variant colour and
-    // sizing still apply.
     const removed = plainClasses.filter((token) => !overriddenClasses.includes(token));
     expect(removed).toHaveLength(1);
   });

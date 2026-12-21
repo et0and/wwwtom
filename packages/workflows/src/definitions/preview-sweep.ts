@@ -5,25 +5,6 @@ import { nodeHeapEnv } from "../catalog/node";
 import { secret } from "../catalog/secrets";
 import { ex } from "../expressions";
 
-/**
- * Closed PRs do not reliably dispatch the preview workflow's destroy job
- * (merges do; plain closes often produce no run at all), so this nightly
- * sweep is the backstop: destroy the preview stages of recently closed PRs.
- * Destroying an already-gone stage is a no-op, and each stack runs even when
- * the previous one fails.
- *
- * The consolidated preview stack owns a comment-only state row, so its
- * destroy plan has nothing to tear down on GitHub; drop the row instead.
- * Stages created before the consolidated comment moved to `preview.run.ts`
- * still have a `GitHub.Comment` row in the web or sophie state. Those stacks
- * no longer register the provider, so their destroy plan aborts before
- * deleting the Worker, and the surviving Worker then blocks the shared queue
- * deletion. Drop the state rows first; the comments live on closed PRs, so
- * forgetting the state entry is enough.
- *
- * The lookback is wider than one night on purpose: a destroy that fails must
- * be retried, and a stage that falls out of the window is never swept again.
- */
 export const previewSweep = workflow("preview-sweep", {
   name: "Sweep orphan PR previews",
   on: {

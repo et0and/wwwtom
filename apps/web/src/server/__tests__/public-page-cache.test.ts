@@ -1,14 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { pageCacheKey, pageCacheTags, withPublicPageCache } from "~/server/public-page-cache";
 
-/** Minimal Cache API stand-in: one Map keyed by request URL. */
 const createCache = () => {
   const store = new Map<string, Response>();
   return {
     store,
     match: vi.fn(async (request: Request) => {
       const hit = store.get(request.url)?.clone();
-      // Cloudflare strips Cache-Tag from a matched response.
       hit?.headers.delete("cache-tag");
       return hit;
     }),

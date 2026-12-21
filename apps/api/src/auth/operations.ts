@@ -26,12 +26,6 @@ type CreateAuthOptions = {
   readonly adminEmails: ReadonlyArray<string>;
 };
 
-/**
- * Better Auth instance for the CMS. Built per request from the worker env
- * (Bindings are request-scoped in Workers, so no module-level instance).
- * Browsers reach it through the adapter `/auth/*` proxy; the public baseURL
- * is the adapter origin so OAuth redirects stay on one domain.
- */
 export const createAuth = (options: CreateAuthOptions) => {
   const adminEmails = toAdminEmailSet(options.adminEmails);
   return betterAuth({
@@ -48,9 +42,6 @@ export const createAuth = (options: CreateAuthOptions) => {
     rateLimit: {
       storage: "database",
     },
-    // The editor runs on a sibling origin (cms.tom.so), so session cookies
-    // must travel cross-site: SameSite=None requires Secure. Localhost is a
-    // trustworthy origin, so browsers still accept these over plain http.
     defaultCookieAttributes: {
       sameSite: "none",
       secure: true,
@@ -70,7 +61,6 @@ export const createAuth = (options: CreateAuthOptions) => {
 
 export type Auth = ReturnType<typeof createAuth>;
 
-/** Provider credentials from worker env. Empty values count as unset. */
 const oauthProvider = (
   clientId: string | undefined,
   clientSecret: string | undefined,
@@ -86,7 +76,6 @@ const CmsAuthProviderSchema = Schema.Literals(["github", "google"]);
 
 type CmsAuthProvider = typeof CmsAuthProviderSchema.Type;
 
-/** The allowlist itself: unset or blank means "not configured". */
 const ProviderAllowlist = Schema.Trim.pipe(
   Schema.check(Schema.isMinLength(1)),
   Schema.decodeTo(Schema.Array(NormalizedEntry), {
@@ -95,16 +84,6 @@ const ProviderAllowlist = Schema.Trim.pipe(
   }),
 );
 
-/**
- * Parse the comma-separated CMS_AUTH_PROVIDERS allowlist (infra sets it
- * per worker: Tom "github", Sophie "google"). Unset or blank preserves the
- * legacy enable-when-configured behavior; a set value filters providers,
- * and a value with no known provider fails closed downstream (no OAuth
- * provider configures, so createAuthFromEnv reports auth unconfigured).
- *
- * `Schema.is` is the filter, so a provider added to `CmsAuthProviderSchema`
- * is accepted here without touching this function.
- */
 export const parseAuthProviders = (
   value: string | undefined,
 ): ReadonlyArray<CmsAuthProvider> | undefined => {
@@ -115,21 +94,11 @@ export const parseAuthProviders = (
   return Array.filter(entries, Schema.is(CmsAuthProviderSchema));
 };
 
-/** Provider allowlist check. Unset allowlists keep legacy behavior. */
 const providerAllowed = (
   allowlist: ReadonlyArray<CmsAuthProvider> | undefined,
   provider: CmsAuthProvider,
 ): boolean => allowlist === undefined || allowlist.includes(provider);
 
-/**
- * Preview CMS editor origin patterns (pr-<n>-cms hosts). OAuth redirect
- * URIs are exact-match at Google/GitHub, so infinite preview hosts can
- * never be registered: preview editors authenticate through the dev
- * adapters, whose redirect URIs are registered. better-auth matches these
- * `*` patterns anchored on both ends, so pr-138-cms matches but
- * evil-pr-138-cms and pr-138-cms.evil.com do not. Only our DNS namespace
- * can mint matching hosts. Scoped per tenant; unset without one.
- */
 const previewEditorPatterns = (env: CloudflareEnv): ReadonlyArray<string> => {
   const tenant = tenantFromValue(env.TENANT);
   if (tenant === "sophie") return ["https://pr-*-cms.sophie.st"];
@@ -137,12 +106,9 @@ const previewEditorPatterns = (env: CloudflareEnv): ReadonlyArray<string> => {
   return [];
 };
 
-/** Build an auth instance from worker env. Fails closed when unset. */
 export const createAuthFromEnv = Effect.fn("Auth.fromEnv")(function* (env: CloudflareEnv) {
   const database = env.CMS_D1;
   const secret = normalizeOptionalSecret(env.BETTER_AUTH_SECRET);
-  // Belt-and-braces tenant isolation: even if the other tenant's OAuth
-  // keys leak into this worker's env, the allowlist keeps them disabled.
   const allowlist = parseAuthProviders(env.CMS_AUTH_PROVIDERS);
   const github = providerAllowed(allowlist, "github")
     ? oauthProvider(env.GITHUB_CLIENT_ID, env.GITHUB_CLIENT_SECRET)
@@ -187,7 +153,6 @@ export const createAuthFromEnv = Effect.fn("Auth.fromEnv")(function* (env: Cloud
   });
 });
 
-/** Load the Better Auth session for request headers; 401 when absent. */
 export const requireSession = Effect.fn("Auth.requireSession")(function* (
   auth: Auth,
   headers: Headers,

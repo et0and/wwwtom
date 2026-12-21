@@ -218,15 +218,6 @@ export const CmsMediaSchema = Schema.Struct({
 });
 export type CmsMedia = typeof CmsMediaSchema.Type;
 
-/**
- * Slim list item: every CmsPost field except the heavy body (content +
- * html). List views (indexes, sitemaps) never render the body; the summary
- * endpoints serve this shape so list payloads stay small over the
- * client → adapter → api hops. Single-item reads keep the full schema.
- *
- * The full schemas below spread these summary fields, so a new field cannot
- * miss one side; cms-summary-shape.test.ts pins the key parity.
- */
 export const CmsPostSummarySchema = Schema.Struct({
   id: CmsPostId,
   slug: CmsSlug,
@@ -242,7 +233,6 @@ export const CmsPostSummarySchema = Schema.Struct({
 });
 export type CmsPostSummary = typeof CmsPostSummarySchema.Type;
 
-/** Slim list item for works, same rationale as CmsPostSummary. */
 export const CmsWorkSummarySchema = Schema.Struct({
   id: CmsWorkId,
   slug: CmsSlug,
@@ -257,7 +247,6 @@ export const CmsWorkSummarySchema = Schema.Struct({
 });
 export type CmsWorkSummary = typeof CmsWorkSummarySchema.Type;
 
-/** Full post: the summary fields plus the heavy body. */
 export const CmsPostSchema = Schema.Struct({
   ...CmsPostSummarySchema.fields,
   content: TiptapDocSchema,
@@ -265,7 +254,6 @@ export const CmsPostSchema = Schema.Struct({
 });
 export type CmsPost = typeof CmsPostSchema.Type;
 
-/** Full work: the summary fields plus the heavy body. */
 export const CmsWorkSchema = Schema.Struct({
   ...CmsWorkSummarySchema.fields,
   content: TiptapDocSchema,
@@ -273,14 +261,6 @@ export const CmsWorkSchema = Schema.Struct({
 });
 export type CmsWork = typeof CmsWorkSchema.Type;
 
-/**
- * A write payload. `publishedAt` is a `NullableTimestamp` while the matching
- * response field is a plain string, because this is the one boundary that
- * receives an unvalidated timestamp: the editor's `datetime-local` input is a
- * zone-less wall-clock reading, which `Schema.Date` would silently interpret in
- * the host timezone. Decoding it here pins UTC and canonicalises it to a real
- * instant before storage, so the stored value is never ambiguous.
- */
 export const CmsPostInputSchema = Schema.Struct({
   slug: CmsSlug,
   title: Schema.String,
@@ -315,7 +295,6 @@ export type CmsCategoryInput = typeof CmsCategoryInputSchema.Type;
 export const CmsRevisionEntitySchema = Schema.Literals(["post", "work"]);
 export type CmsRevisionEntity = typeof CmsRevisionEntitySchema.Type;
 
-/** One history entry: when, by whom, and the title at that time. */
 export const CmsRevisionMetaSchema = Schema.Struct({
   id: Schema.String,
   createdAt: Schema.String,
@@ -324,7 +303,6 @@ export const CmsRevisionMetaSchema = Schema.Struct({
 });
 export type CmsRevisionMeta = typeof CmsRevisionMetaSchema.Type;
 
-/** A restorable snapshot is exactly the input a create/update accepts. */
 export const CmsRevisionSnapshotSchema = Schema.Union([CmsPostInputSchema, CmsWorkInputSchema]);
 export type CmsRevisionSnapshot = typeof CmsRevisionSnapshotSchema.Type;
 
@@ -335,7 +313,6 @@ export const CmsMediaUsageRefSchema = Schema.Struct({
   title: Schema.String,
 });
 
-/** Posts and works referencing a media asset, by content or hero image. */
 export const CmsMediaUsageSchema = Schema.Struct({
   posts: Schema.Array(CmsMediaUsageRefSchema),
   works: Schema.Array(CmsMediaUsageRefSchema),
@@ -344,47 +321,23 @@ export type CmsMediaUsage = typeof CmsMediaUsageSchema.Type;
 
 const PagingNumberInput = Schema.Union([Schema.Finite, Schema.FiniteFromString]);
 
-/** Largest page a list endpoint will serve. */
 export const MAX_PAGE_SIZE = 100;
 
-/** Page size a list endpoint serves when the caller names none. */
 export const DEFAULT_PAGE_SIZE = 10;
 
-/**
- * 1-based page. Accepts numbers and numeric strings; fractions, zero,
- * negatives, NaN and Infinity fail at decode time. The bounds live here rather
- * than in the service, so an out-of-range request is a 400 at the boundary
- * instead of a silent clamp downstream.
- */
 const Page = Schema.decodeTo(Schema.Int.check(Schema.isGreaterThanOrEqualTo(1)))(PagingNumberInput);
 
-/** Page size within [1, MAX_PAGE_SIZE], same reasoning as {@link Page}. */
 const PageSize = Schema.decodeTo(
   Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: MAX_PAGE_SIZE })),
 )(PagingNumberInput);
 
-/**
- * Positive integer page value for URL query parsing (web/editor/simulator).
- * Accepts numbers and numeric strings; fractions, zero, negatives and
- * Infinity fail at decode time.
- */
 export const PageNumberSchema = Page;
 
 export const CmsPagingSchema = Schema.Struct({
-  // The bounds live in Page/PageSize, so an out-of-range request is rejected at
-  // the boundary instead of being silently clamped in the service. The keys stay
-  // optional because a query string may simply omit them; `toPageWindow` in the
-  // CMS service applies the defaults once.
   page: Schema.optional(Page),
   pageSize: Schema.optional(PageSize),
   status: Schema.optional(CmsStatusFilterSchema),
   category: Schema.optional(CmsSlug),
-  /**
-   * Exclude one category server-side (Sophie hides its reserved "pages"
-   * category from the index without skewing totalDocs/totalPages, which a
-   * client-side filter would). Works routes reject paging carrying either
-   * category key — works have no categories.
-   */
   excludeCategory: Schema.optional(CmsSlug),
 });
 export type CmsPaging = typeof CmsPagingSchema.Type;

@@ -14,7 +14,6 @@ export const TOMUI_TOOLTIP_DEFAULT_VARIANTS = {
 export type TomuiTooltipSide = "top" | "bottom" | "left" | "right";
 export type TooltipAlign = "start" | "center" | "end";
 
-/** Open/close transition states, driven by the disclosure state utilities. */
 const STARTING = ":is([data-starting-style])";
 const ENDING = ":is([data-ending-style])";
 const INSTANT = ":is([data-instant])";
@@ -51,7 +50,6 @@ const styles = stylex.create({
     [INSTANT]: { transitionDuration: "0s" },
   },
 
-  // Placement, one entry per side.
   sideTop: { bottom: "100%", left: "50%", marginBottom: "0.625rem", translate: "-50% 0" },
   sideBottom: { top: "100%", left: "50%", marginTop: "0.625rem", translate: "-50% 0" },
   sideLeft: { top: "50%", right: "100%", marginRight: "0.625rem", translate: "0 -50%" },
@@ -80,7 +78,6 @@ export type TooltipProps = {
   closeDelay?: number;
   skipDelayDuration?: number;
   disabled?: boolean;
-  /** Caller styles, merged last so they win. */
   style?: stylex.StyleXStyles;
 };
 

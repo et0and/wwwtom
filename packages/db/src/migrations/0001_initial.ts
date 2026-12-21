@@ -1,12 +1,6 @@
 import type { Kysely } from "kysely";
 import { sql } from "kysely";
 
-/**
- * Baseline schema for the guestbook database. The tables were created
- * out-of-band before migrations were adopted, so every statement is
- * IF NOT EXISTS — applying this migration to an existing database is a no-op
- * that records it as applied.
- */
 export async function up(db: Kysely<unknown>): Promise<void> {
   await db.schema
     .createTable("guestbook_entries")
@@ -21,7 +15,6 @@ export async function up(db: Kysely<unknown>): Promise<void> {
     .addColumn("updated_at", "timestamptz", (col) => col.notNull().defaultTo(sql`now()`))
     .execute();
 
-  // The guestbook listing orders by created_at desc.
   await db.schema
     .createIndex("guestbook_entries_created_at_idx")
     .ifNotExists()
@@ -43,7 +36,6 @@ export async function up(db: Kysely<unknown>): Promise<void> {
     .addColumn("expires_at", "timestamptz", (col) => col.notNull())
     .execute();
 
-  // Session lookups go by token; tokens are random so uniqueness is safe.
   await db.schema
     .createIndex("oauth_sessions_session_token_idx")
     .ifNotExists()

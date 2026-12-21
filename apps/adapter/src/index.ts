@@ -24,12 +24,6 @@ import { weatherIntegration } from "./weather";
 
 const VISITOR_SESSION_MAX_AGE = 60 * 60 * 24 * 90;
 
-/**
- * The guestbook session cookie is a bearer token, so logs and alerts must not
- * carry it: anyone who can read Axiom, Workers Logs or the Telegram chat could
- * replay it. Annotate a stable hash instead, which still correlates requests
- * from one signed-in visitor without exposing the credential.
- */
 const sessionFingerprint = async (token: string): Promise<string> => {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(token));
   return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0"))
@@ -37,10 +31,6 @@ const sessionFingerprint = async (token: string): Promise<string> => {
     .slice(0, 16);
 };
 
-/**
- * Not-found error for a route that belongs to another tenant. Each app keeps
- * its own tagged error; the tenant logic is shared.
- */
 const tenantNotFound = () =>
   new AdapterError({ status: HttpStatus.NotFound, message: "Not found" });
 
@@ -53,10 +43,6 @@ export const app = new Elysia({
       origin: (request) => {
         const origin = request.headers.get("origin");
         if (!origin) return false;
-        // Local editors are trusted only when this worker itself runs on
-        // localhost — never on the request hostname, which a client
-        // controls, and never via NODE_ENV, which harnesses run as
-        // production. Each tenant trusts only its own hosts (TENANT).
         const env = getRequestEnv(request);
         return isTrustedWebOrigin(
           origin,
@@ -123,14 +109,9 @@ export const app = new Elysia({
   .use(imageIntegration)
   .use(ogIntegration)
   .use(weatherIntegration)
-  // are.na content, the guestbook and the desk frame are Tom-only: Sophie's
-  // blog reads its CMS and its adapter binds no database to hold guestbook
-  // entries.
   .guard({ transform: requireTomTenant(tenantNotFound) }, (app) =>
     app.use(arenaIntegration).use(guestbookIntegration).use(frameIntegration).use(gavinIntegration),
   )
-  // The CMS is Sophie-only. Tom's editor is retired and its site reads
-  // are.na, so no CMS read or write route exists on the Tom adapter.
   .guard({ transform: requireSophieTenant(tenantNotFound) }, (app) => app.use(cmsIntegration))
   .compile();
 

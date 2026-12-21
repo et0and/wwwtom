@@ -40,7 +40,6 @@ describe("Badge", () => {
         New
       </Badge>
     ));
-    // primary has no dot colour, so only the icon slot is absent and no dot renders.
     expect(primary.querySelector("[aria-hidden=true]")).toBeNull();
   });
 

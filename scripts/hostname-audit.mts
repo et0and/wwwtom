@@ -1,32 +1,3 @@
-/**
- * Hostname audit: work out which hostnames answer for a zone, and which of
- * them answer *only* because of a wildcard DNS record.
- *
- * A wildcard (`*.tom.so`) makes every guessed hostname resolve, so a scanner
- * sweeping `cars.tom.so`, `jira.tom.so`, `wiki.tom.so` gets a response from
- * the zone for all of them even though none of those hosts exists. That is
- * free reach for probing: each name looks like a live target.
- *
- * This prints the evidence needed to narrow the wildcard safely — every
- * hostname that still needs to answer, and what provides it (a Worker custom
- * domain or an explicit DNS record) — plus the hostnames that are answering
- * with nothing behind them.
- *
- * Dependency-free (node builtins only), like scripts/infra-scan.mts.
- *
- * Run:
- *   node scripts/hostname-audit.mts
- *   node scripts/hostname-audit.mts --since=7d --json
- *
- * Env:
- *   CLOUDFLARE_API_TOKEN     else the local wrangler OAuth token
- *   CLOUDFLARE_ACCOUNT_ID    else discovered from GET /accounts
- *
- * Needs `DNS: Read` to list records. Without it the audit still lists Worker
- * custom domains and observed hostnames, and says so, because the observation
- * half alone is enough to see what traffic the wildcard is catching.
- */
-
 import { readFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
@@ -35,7 +6,6 @@ const API = "https://api.cloudflare.com/client/v4";
 const GRAPHQL_URL = `${API}/graphql`;
 const USER_AGENT = "wwwtom-hostname-audit/1.0 (+https://github.com/et0and/wwwtom)";
 
-/** Zones this repo owns. */
 const ZONES = [
   { name: "tom.so", zoneId: "d431d14124866e4d3fff6cdd5b727926" },
   { name: "sophie.st", zoneId: "f9fdf74d0ac40a9cc01dc4c8cfa5af6a" },
@@ -46,10 +16,8 @@ type Args = { sinceMs: number; json: boolean };
 type ZoneReport = {
   zone: string;
   wildcardRecords: ReadonlyArray<string>;
-  /** Hostnames with a Worker custom domain: these must keep answering. */
   workerHosts: ReadonlyArray<{ hostname: string; service: string }>;
   explicitRecords: ReadonlyArray<string>;
-  /** Hostnames seen in traffic that nothing is explicitly serving. */
   wildcardOnlyHosts: ReadonlyArray<{ hostname: string; requests: number }>;
   dnsReadable: boolean;
 };
@@ -125,15 +93,11 @@ const resolveToken = async (): Promise<string> => {
 
 type ApiEnvelope<T> = { success: boolean; result?: T; errors?: ReadonlyArray<{ message: string }> };
 
-// A declaration rather than a generic arrow: `.mts` reserves `<T>` in arrow
-// position (it parses as JSX), so `<T,>` or a declaration are the fixes.
 async function api<T>(url: string, token: string): Promise<T | null> {
   const response = await fetch(url, {
     headers: { Authorization: `Bearer ${token}`, "User-Agent": USER_AGENT },
   });
   const body = (await response.json()) as ApiEnvelope<T>;
-  // A missing permission is an expected state here, not a failure: the audit
-  // is still useful without DNS records.
   if (!body.success) return null;
   return body.result ?? null;
 }
@@ -149,11 +113,6 @@ const resolveAccountId = async (token: string): Promise<string> => {
 
 type HostGroup = { count: number; dimensions: { clientRequestHTTPHost?: string } };
 
-/**
- * Hostnames seen in request analytics, aggregated per zone. This is the
- * observation half of the audit: whatever the DNS says, these are the names
- * that actually received traffic.
- */
 const observedHosts = async (
   zone: string,
   token: string,

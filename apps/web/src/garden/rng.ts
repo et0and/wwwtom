@@ -1,24 +1,11 @@
-/**
- * Seeded randomness for the generative pieces.
- *
- * A seed string hashes to a 32-bit integer, then mulberry32 turns that integer
- * into a fast, deterministic stream. The same seed always produces the same
- * music, so a piece is shareable: put the seed in the URL and it replays.
- */
 export interface Rng {
-  /** Float in [0, 1). */
   next(): number;
-  /** Float in [min, max). */
   range(min: number, max: number): number;
-  /** Integer in [min, max], inclusive. */
   int(min: number, max: number): number;
-  /** One item at random. Throws on an empty list. */
   pick<T>(items: readonly T[]): T;
-  /** True with the given probability. */
   chance(probability: number): boolean;
 }
 
-/** FNV-style mixing so nearby seed strings still diverge. */
 const hashSeed = (seed: string): number => {
   let hash = 1779033703 ^ seed.length;
   for (let index = 0; index < seed.length; index++) {
@@ -49,7 +36,6 @@ export const createRandom = (seed: string): Rng => {
   };
 };
 
-/** A short hex seed, drawn from the runtime's cryptographic RNG. */
 export const randomSeed = (): string => {
   const bytes = new Uint8Array(6);
   crypto.getRandomValues(bytes);

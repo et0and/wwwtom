@@ -6,12 +6,6 @@ import { requestWithEnv, testEnv } from "../test/helpers";
 
 const env = testEnv();
 
-/**
- * A non-empty session token is enough to reach message validation: the
- * profanity check runs before the session row is read, so these cases never
- * touch the database. A clean message still needs a real row and is covered
- * by the session tests.
- */
 const signedInRequest = (url: string, init: RequestInit = {}) =>
   requestWithEnv(url, env, {
     ...init,

@@ -6,11 +6,6 @@ import { createRequestQueryClient } from "~/data/query-client";
 import { withPublicPageCache } from "~/server/public-page-cache";
 import { handleFeed, handleRobots, handleSitemap } from "~/server/static-routes";
 
-/**
- * Per-request server middleware (start mode). Runs inside the request-event
- * scope for every dispatched request — pages and the non-HTML endpoints
- * below — so getRequestEvent() answers everywhere.
- */
 export default async function middleware(event: RequestEvent, next: () => Promise<Response>) {
   const request = event.request;
   const env: CloudflareEnv = {
@@ -36,8 +31,6 @@ export default async function middleware(event: RequestEvent, next: () => Promis
     ...(otel && { otel }),
   };
   event.locals.logContext = logContext;
-  // One fresh query cache per request so parallel SSR renders never share
-  // cache state (Solid 2 request scopes are async-local).
   event.locals.queryClient = createRequestQueryClient();
 
   const pathname = new URL(request.url).pathname;

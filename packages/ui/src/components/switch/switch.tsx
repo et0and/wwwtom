@@ -26,14 +26,8 @@ const blue800 = colors["--color-blue-800"];
 const base = colors["--color-tomui-base"];
 const hairline = colors["--color-tomui-hairline"];
 
-/** TomUI owns two blue steps, so the track and its ring share one colour. */
 const checkedBlue = blue800;
 
-/**
- * TomUI's neutral scale replaces Tailwind's. The mapping keeps the same
- * apparent lightness: 450 covers the old 200/300/400, 750 the old 500/600, and
- * 850 the old 700/850.
- */
 const styles = stylex.create({
   wrapper: { position: "relative", display: "inline-flex" },
   wrapperSm: { height: "1.375rem", width: "2.125rem" },
@@ -61,8 +55,6 @@ const styles = stylex.create({
       boxShadow: "0 0 0 2px " + colors["--color-tomui-brand"],
     },
     ":disabled": { cursor: "not-allowed", opacity: 0.5 },
-    // The old [corner-shape:squircle] class never matched, because nothing set
-    // the property. The wider radius still applied through @supports alone.
     "@supports (corner-shape: squircle)": { borderRadius: "10px" },
   },
   trackSm: { height: "1rem", width: "2rem" },
@@ -97,8 +89,6 @@ const styles = stylex.create({
     transitionDuration: "150ms",
     transitionTimingFunction: "ease-out",
     [REDUCED_MOTION]: { transitionProperty: "none" },
-    // The old [corner-shape:squircle] class never matched, because nothing set
-    // the property. The wider radius still applied through @supports alone.
     "@supports (corner-shape: squircle)": { borderRadius: "10px" },
   },
   thumbSm: { width: "1rem" },
@@ -160,7 +150,6 @@ const trackStateStyles = {
   neutral: { on: styles.trackOnNeutral, off: styles.trackOffNeutral },
 } as const satisfies Record<TomuiSwitchVariant, Record<string, stylex.StyleXStyles>>;
 
-/** Both states are returned; the caller picks with `state.isSelected()`. */
 export function switchVariants(props: TomuiSwitchVariantsProps = {}) {
   const merged = merge(TOMUI_SWITCH_DEFAULT_VARIANTS, props);
   return {
@@ -187,7 +176,6 @@ export type SwitchProps = Omit<
   readOnly?: boolean | undefined;
   onCheckedChange?: ((checked: boolean) => void) | undefined;
   transitioning?: boolean | undefined;
-  /** Caller styles, merged last so they win. */
   style?: stylex.StyleXStyles;
   ref?: ((element: HTMLInputElement) => void) | undefined;
 };
@@ -245,9 +233,6 @@ function SwitchControl(props: SwitchProps): JSX.Element {
     },
   );
 
-  // A visible label is associated through Field's `for`/id pairing, so the
-  // accessible name comes from there. Only a genuinely unlabelled switch
-  // needs this fallback.
   const ariaLabel = (): string | undefined => {
     const direct = merged["aria-label"];
     if (direct !== undefined && direct !== false) return direct;
@@ -304,8 +289,6 @@ function SwitchControl(props: SwitchProps): JSX.Element {
         )}
         {...rest}
       />
-      {/* The checked offset slides the thumb across the track. StyleX has no
-          sibling selector, so those three rules live in tomui-binding.css. */}
       <span
         aria-hidden="true"
         data-slot="switch-thumb"
@@ -346,7 +329,6 @@ function SwitchBase(props: SwitchProps): JSX.Element {
 
 export interface SwitchLegendProps {
   children?: JSX.Element | undefined;
-  /** Caller styles, merged last so they win. */
   style?: stylex.StyleXStyles;
 }
 
@@ -365,7 +347,6 @@ export interface SwitchGroupProps {
   description?: JSX.Element | undefined;
   disabled?: boolean | undefined;
   controlFirst?: boolean | undefined;
-  /** Caller styles, merged last so they win. */
   style?: stylex.StyleXStyles;
 }
 

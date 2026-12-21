@@ -8,7 +8,6 @@ import { createCategory, deleteCategory, listCategories } from "./content";
 import { runClient } from "@tom/utils/http";
 import { layoutStyles } from "../design/layout.stylex";
 
-/** Category manager: list, add, delete. Posts link by id from the edit view. */
 export const CategoriesView = () => {
   const [categories, setCategories] = createSignal<ReadonlyArray<CmsCategory>>([]);
   const [slug, setSlug] = createSignal("");

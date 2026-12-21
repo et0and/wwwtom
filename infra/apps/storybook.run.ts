@@ -11,14 +11,11 @@ const rootDir = `${import.meta.dirname}/../..`;
 export const storybook = Effect.gen(function* () {
   const stage = yield* Stage;
 
-  // Static Storybook build (no server runtime): Alchemy runs the
-  // storybook build and uploads the static output as Worker assets.
   return yield* Cloudflare.Website.StaticSite("wwwtom-storybook", {
     cwd: rootDir,
     command: "pnpm --filter @tom/storybook build",
     outdir: "packages/ui/src/storybook/storybook-static",
     compatibility: { flags: ["nodejs_compat"] },
-    // Only the custom domain: workers.dev would bypass the zone edge rules.
     workersDev: false,
     ...(stage === "production"
       ? { name: "wwwtom-storybook", domain: stageHost(stage, "storybook") }

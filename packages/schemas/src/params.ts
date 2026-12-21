@@ -1,10 +1,7 @@
 import { Schema } from "effect";
 
-/** Shared path and query schemas, so api, adapter and simulator agree. */
-
 export const SlugParamsSchema = Schema.toStandardSchemaV1(Schema.Struct({ slug: Schema.String }));
 
-/** are.na calls the slug-bearing resource a channel. */
 export const ChannelSlugParamsSchema = SlugParamsSchema;
 
 export const IdParamsSchema = Schema.toStandardSchemaV1(Schema.Struct({ id: Schema.String }));
@@ -50,7 +47,6 @@ export const SearchQuerySchema = Schema.Struct({
 
 export const searchQuerySchema = Schema.toStandardSchemaV1(SearchQuerySchema);
 
-/** Content index lists use `pageSize`, unlike the are.na proxy's `per`. */
 export const ArenaListQuerySchema = Schema.Struct({
   page: Schema.optional(Schema.FiniteFromString),
   pageSize: Schema.optional(Schema.FiniteFromString),

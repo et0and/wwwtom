@@ -10,9 +10,6 @@ export const listEntriesRoute = new Elysia().get(
   ({ request }) => {
     const env = getRequestEnv(request);
     const context = logContextFromRequest(request, "tom-adapter");
-    // The simulator path fetches the fixture store directly and needs no DB
-    // layer; runGuestbook always provisions DatabaseService, which is
-    // unconfigured here (no D1), so route around it.
     if (isSimulatorRequest(request) && env.SIMULATOR_URL) {
       return runAdapter(
         simulatorEntries(env.SIMULATOR_URL),

@@ -3,7 +3,6 @@ import { makeTestEnv } from "@tom/utils/testing";
 
 export type MemorySeedRow = Record<string, string | number | boolean | Date | null>;
 
-/** In-memory database for tests (same Better Auth behavior, no D1). */
 export const memoryDatabase = (
   seed: Record<string, Array<MemorySeedRow>> = {},
 ): ReturnType<typeof memoryAdapter> => memoryAdapter(seed);

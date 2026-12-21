@@ -8,7 +8,6 @@ describe("customPropertyName", () => {
   });
 
   it("throws on anything that is not a defineVars value", () => {
-    // A raw CSS value has no property name to unwrap.
     expect(() => customPropertyName("red")).toThrow(/var\(--x123\)/);
     expect(() => customPropertyName("--not-a-var")).toThrow();
     expect(() => customPropertyName("")).toThrow();

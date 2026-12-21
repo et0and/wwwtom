@@ -1,15 +1,6 @@
 @import "@tom/ui/tomui.css";
 @import "@tom/ui/tomui/theme-tomui.css";
 
-/* Layer order, pinned in one place because the preflight lives in another
-   file and the imports have to stay above this statement.
-
-   base < prose < priority1..N
-
-   base carries the reset, prose the markdown defaults, and StyleX its
-   generated rules last. Prose must outrank base or the reset's
-   `* { padding: 0 }` eats the paragraph spacing, but it must still lose to
-   StyleX, which has no `!important` for a bare `h1` rule to be beaten by. */
 @layer base, prose;
 
 @stylex;
@@ -55,14 +46,6 @@
   }
 }
 
-/* Page headings keep the scale the site has always shipped: a 36px h1 and a
-   28px h2, both at -0.05em. Tailwind delivered these through unlayered app
-   CSS beating the `text-*` utilities on the element; StyleX emits into
-   `priority1..N`, so these stay unlayered and win the same way.
-
-   Scoped to `main` on purpose. Bare `h1` would also catch the nav brand,
-   which Tailwind only spared through an `!important` utility that StyleX
-   cannot express. Inside `main` every h1 is a page heading. */
 main h1 {
   font-size: 2.25rem;
   line-height: 1.4;
@@ -245,10 +228,6 @@ a.page:hover {
   }
 }
 
-/* View Transitions. The router swaps routes in place, and ViewTransitions
-   (@tom/ui) wraps those navigations in document.startViewTransition;
-   @view-transition covers hard document loads. Keep in sync with
-   apps/sophie/src/app.css. */
 @view-transition {
   navigation: auto;
 }
@@ -261,8 +240,6 @@ a.page:hover {
   animation: fade-in 250ms ease-in-out both;
 }
 
-/* The nav is persistent chrome: only the live header shows while content
-   fades. */
 .view-transition-header {
   view-transition-name: header;
 }
@@ -297,7 +274,6 @@ a.page:hover {
   }
 }
 
-/* Respect reduced motion preference */
 @media (prefers-reduced-motion: reduce) {
   @view-transition {
     navigation: none;
@@ -315,7 +291,6 @@ a.page:hover {
   position: relative;
 }
 
-/* Bare pre blocks: contain long lines so code never breaks page layout. */
 pre {
   max-width: 100%;
   overflow-x: auto;
@@ -395,8 +370,6 @@ pre code {
   }
 }
 
-/* Are.na carousel embeds: force third-party embed iframes (fixed 640x360
-   attributes from are.na) to fill their aspect-ratio container. */
 .embed-container .embed-html,
 .embed-container .embed-html iframe {
   position: absolute;
@@ -406,7 +379,6 @@ pre code {
   border: 0;
 }
 
-/* iOS Safari auto-zooms focused controls under 16px. Hold 16px on touch. */
 @media (pointer: coarse) {
   input,
   select,

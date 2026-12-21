@@ -6,11 +6,6 @@ import {
   newestPostBlocks,
 } from "../src/fixture-stores";
 
-/**
- * are.na content blocks on a post detail page, driven by the enriched newest
- * fixture post (apps/simulator/fixtures/arena-content.json). Asserts the
- * block types the web renders: markdown text, image, and link.
- */
 test.describe("content blocks", () => {
   test.beforeEach(async ({ page }) => {
     await page.goto(`/posts/${newestPost.slug}`);
@@ -39,8 +34,6 @@ test.describe("content blocks", () => {
     await expect(link).toHaveAttribute("href", "https://example.com/unlimited-blade-works");
   });
 
-  // The trigger is a real link so phones fall through to the native viewer,
-  // and the panel renders an <embed>: Safari leaves a PDF iframe blank.
   test("pdf attachment opens inline in a dialog", async ({ page }) => {
     await page.getByRole("link", { name: /annotated\.pdf/ }).click();
 

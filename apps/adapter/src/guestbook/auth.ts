@@ -12,13 +12,10 @@ import {
 } from "@tom/types/errors";
 import { HttpStatus } from "@tom/constants/http";
 
-/** The pending OAuth row expires quickly; it only spans one provider redirect. */
 export const OAUTH_SESSION_TTL = Duration.minutes(15);
 
-/** A signed-in guestbook session: long-lived, server-revoked on logout. */
 export const GUESTBOOK_SESSION_TTL = Duration.days(30);
 
-/** Cryptographically secure hex token of `byteLength` random bytes. */
 const secureHex = (byteLength: number): Effect.Effect<string, never, SecureRandom.SecureRandom> =>
   Effect.gen(function* () {
     const random = yield* SecureRandom.SecureRandom;
@@ -26,7 +23,6 @@ const secureHex = (byteLength: number): Effect.Effect<string, never, SecureRando
     return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
   });
 
-/** A token plus the instant it stops being valid, read from one clock. */
 const issueToken = (
   ttl: Duration.Duration,
 ): Effect.Effect<
@@ -44,16 +40,6 @@ const issueToken = (
     };
   });
 
-/**
- * A bare DNS host, not a URL: no scheme, port, path, userinfo, or IP literal.
- * The instance string becomes `https://${instance}`, so anything that can
- * change the origin there turns the public initiate route into an SSRF.
- *
- * The WHATWG URL parser also accepts numeric spellings (`127.1`,
- * `0177.0.0.1`, `0xA9.254.169.254`) and normalises them to an IP, so a plain
- * dotted-quad check is not enough. Reject any host the parser rewrites as well
- * as canonical IPv4 literals.
- */
 const INSTANCE_HOST = /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+$/;
 const IPV4 = /^\d{1,3}(?:\.\d{1,3}){3}$/;
 const isInstanceHost = (instance: string): boolean =>
@@ -64,11 +50,6 @@ const isInstanceHost = (instance: string): boolean =>
     onSome: (url) => url.hostname === instance,
   });
 
-/**
- * A `user@instance.social` handle split into its two parts. Decoding keeps
- * the previous split/filter semantics: segments around a single `@` with
- * nothing empty.
- */
 const FediverseHandleSchema = Schema.String.pipe(
   Schema.decodeTo(Schema.Struct({ username: Schema.String, instance: Schema.String }), {
     decode: SchemaGetter.transformEffect((value: string, options) => {
@@ -92,8 +73,6 @@ const FediverseHandleSchema = Schema.String.pipe(
   }),
 );
 
-// Megalodon is only needed for Fediverse OAuth; load it lazily so the heavy
-// client stays out of the adapter's cold-start module graph.
 const loadGenerator = Effect.fn("loadMegalodon")(function* () {
   const mod = yield* Effect.tryPromise({
     try: () => import("megalodon"),
@@ -114,11 +93,6 @@ const readErrorCode = (cause: unknown): string | undefined =>
     () => undefined,
   );
 
-/**
- * Start the provider leg: resolve the instance, register the app, and store a
- * pending OAuth row. The row carries the `state` the callback must see again,
- * so a callback minted for another browser cannot sign this one in.
- */
 export const initiateAuth = Effect.fn("initiateAuth")(function* (
   fediverseHandle: string,
   redirectUri: string,
@@ -138,8 +112,6 @@ export const initiateAuth = Effect.fn("initiateAuth")(function* (
   const instance = handle.instance;
   const instanceUrl = `https://${instance}`;
 
-  // Nodeinfo detection, the client module, and the state token are
-  // independent: one round-trip instead of three.
   const [snsType, generator, state] = yield* Effect.all(
     [
       detector(instanceUrl).pipe(Effect.orElseSucceed(() => "mastodon" as const)),
@@ -233,9 +205,6 @@ export const initiateAuth = Effect.fn("initiateAuth")(function* (
     });
   }
 
-  // Megalodon builds the authorize URL without our state (some versions add
-  // their own random one), so set the stored value explicitly: the callback
-  // can only match a state this browser asked for.
   const authUrl = yield* Effect.try({
     try: () => {
       const url = new URL(providerUrl);
@@ -262,14 +231,6 @@ export type CompletedAuth = {
   readonly sessionToken: string;
 };
 
-/**
- * Finish the provider leg and open a server-side guestbook session.
- *
- * Both credentials must line up with the pending row: the cookie token names
- * the row, and the callback's `state` must equal the `state` stored when this
- * browser started the flow. A mismatch is a login-CSRF attempt, so the pending
- * row is deleted and the callback is rejected.
- */
 export const completeAuth = Effect.fn("completeAuth")(function* (params: {
   code: string;
   state: string;
@@ -327,7 +288,6 @@ export const completeAuth = Effect.fn("completeAuth")(function* (params: {
       }),
   });
 
-  // The pending provider row is single-use. Its token is never stored again.
   yield* db.deleteOAuthSession(params.session_token);
 
   const user: GuestbookUser = {

@@ -27,8 +27,6 @@ const styles = stylex.create({ paginationSpacing: { marginTop: "1rem" } });
 
 const SOPHIE_DESCRIPTION = "Sophie — writing";
 
-// Static per bundle: the adapter origin is inlined at build time on the
-// client and read from worker env on the server, never per request.
 const SOPHIE_BRAND = {
   suffix: "Sophie",
   ogBase: getAdapterBaseUrl(),
@@ -65,15 +63,8 @@ const About = () => {
             <Banner variant="error" description={errorMessage(error(), "Load failed")} />
           )}
         >
-          {/* keyed: a preloaded post replaces the data object without toggling
-              truthiness, which a non-keyed Show would not re-render. */}
           <Show when={aboutQuery.data} fallback={<p>Nothing here yet.</p>} keyed>
-            {(post) => (
-              // post.html is rendered at write time from a validated Tiptap
-              // doc via renderTiptapHtml (escaped, unsafe schemes dropped),
-              // so innerHTML is safe here. Pinned by html.test.ts.
-              <div class="sophie-body" innerHTML={post.html} />
-            )}
+            {(post) => <div class="sophie-body" innerHTML={post.html} />}
           </Show>
         </Errored>
       </Loading>
@@ -94,8 +85,6 @@ const Posts = () => {
     queryFn: fetchCategories,
   }));
 
-  // The category filter and the reserved-pages exclusion both run
-  // server-side, so the page window and totalPages already match.
   const visible = (): ReadonlyArray<CmsPostSummary> => postsQuery.data?.docs ?? [];
   const totalPages = (): number => postsQuery.data?.totalPages ?? 1;
 
@@ -154,19 +143,12 @@ const PostDetail = () => {
       if (!slug) return Promise.resolve(null);
       return fetchPost(slug);
     },
-    // Hold the SSR stream until the post resolves, so the <head> flushes
-    // with title/og meta instead of an empty head.
     deferStream: true,
-    // Absent slugs settle as null data: evict fast so a freshly published
-    // slug refetches instead of replaying Missing from the cache.
     gcTime: 1000 * 60,
   }));
 
   return (
     <main>
-      {/* No Loading wrapper: the query promise suspends to the outer boundary
-        so the SSR stream holds until data resolves and head takes the meta.
-        Absent posts settle as null and fall to the missing state. */}
       <Errored
         fallback={(error) => (
           <Banner variant="error" description={errorMessage(error(), "Load failed")} />
@@ -188,8 +170,6 @@ const PostDetail = () => {
               <Loader size="sm" /> Loading…
             </p>
           </Match>
-          {/* keyed: a preloaded post swap replaces the data object without
-            toggling truthiness, which a non-keyed Match would not re-render. */}
           <Match when={postQuery.data} keyed>
             {(found) => (
               <article>
@@ -206,9 +186,6 @@ const PostDetail = () => {
                     items={[{ label: "Posts", href: "/" }, { label: found.title }]}
                   />
                 </div>
-                {/* post.html is rendered at write time from a validated Tiptap
-                doc via renderTiptapHtml (escaped, unsafe schemes dropped),
-                so innerHTML is safe here. Pinned by html.test.ts. */}
                 <div class="sophie-body" innerHTML={found.html} />
               </article>
             )}
@@ -219,13 +196,6 @@ const PostDetail = () => {
   );
 };
 
-/**
- * Unknown paths must answer 404, not 200. The router reaches this component
- * for every unmatched path, and without an explicit status the SSR response
- * is a 200 with the Missing page — which tells a scanner probing
- * `/.env`, `/.git/config` or `/.ssh/id_rsa` that it found something. This is
- * the same contract as apps/web's `[...404].tsx`.
- */
 const NotFound = () => {
   if (isServer) void Effect.runFork(Effect.logInfo("Page not found", HttpStatus.NotFound));
   httpStatus(HttpStatus.NotFound);
@@ -246,11 +216,7 @@ const NotFound = () => {
   );
 };
 
-const ignoredPrefetchError = (): void => {
-  // A failed prefetch surfaces through the query's error state — don't let
-  // the rejection fail the SSR request.
-};
-/** Static paths sit before sibling dynamic paths so the matcher prefers them. */
+const ignoredPrefetchError = (): void => {};
 export const Router = createRouter({
   routes: [
     {
@@ -295,14 +261,10 @@ export const Router = createRouter({
     },
     { path: "*404", component: NotFound },
   ],
-  // Router 2 only preloads a link's route `preload` through a strategy;
-  // without one, `preload={true}` anchors do nothing.
   preloadLinks: intentPreload(),
 });
 
 export const App = () => {
-  // On the server each request owns its query cache (locals.queryClient);
-  // outside a request scope this is the shared fallback client.
   const client = getQueryClient();
 
   return (

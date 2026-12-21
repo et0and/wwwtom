@@ -5,11 +5,6 @@ import { createPianoVoice } from "../voices";
 const CHORD_NAMES = Object.keys(CHORD_QUALITIES) as ChordQuality[];
 const DELAY_TIMES = ["8n.", "4n", "4n.", "2n", "2n."] as const;
 
-/**
- * Sparse piano notes from one open chord. Each note repeats on its own long,
- * random interval, so the same notes keep landing in new relationships. The
- * sound is closer to a prepared piano than to a keyboard.
- */
 export const afterRain: Generator = {
   id: "after-rain",
   title: "After Rain",
@@ -38,7 +33,6 @@ export const afterRain: Generator = {
       bodyRelease: rng.range(1.5, 5),
     });
 
-    // Drop some chord tones so the density changes from seed to seed.
     const kept = chord.filter(() => rng.chance(0.8));
     const notes = kept.length > 0 ? kept : chord;
 

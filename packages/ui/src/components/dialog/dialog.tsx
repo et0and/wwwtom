@@ -22,19 +22,8 @@ export const TOMUI_DIALOG_DEFAULT_VARIANTS = {
 export type TomuiDialogSize = "sm" | "base" | "lg" | "xl";
 export type TomuiDialogRole = "dialog" | "alertdialog";
 
-/**
- * Which responsive layout the panel uses.
- * - `"panel"` — centred, capped width. The default.
- * - `"full"` — full-viewport, square corners. For embedded viewers such as a
- *   PDF that need the whole screen.
- *
- * StyleX emits media-query rules that a caller's plain style cannot outrank, so
- * a caller that needs to own the responsive layout picks `full` rather than
- * overriding `top` and friends with `!important`.
- */
 export type TomuiDialogSurface = "panel" | "full";
 
-/** Open/close transition states, driven by the dismissable layer utilities. */
 const OPEN = ":is([data-starting-style])";
 const CLOSING = ":is([data-ending-style])";
 
@@ -68,16 +57,11 @@ const styles = stylex.create({
     [CLOSING]: { transform: "translateX(-50%) scale(0.9)", opacity: 0 },
   },
 
-  // Widths apply from the small breakpoint up, matching the old sm: prefix.
-  // StyleX types a media-query key as its own variant, so the width lives on the
-  // same style object as the rest rather than in a separate size style.
   sizeSm: { width: "100%", "@media (min-width: 640px)": { width: "18rem" } },
   sizeBase: { width: "100%", "@media (min-width: 640px)": { width: "24rem" } },
   sizeLg: { width: "100%", "@media (min-width: 640px)": { width: "32rem" } },
   sizeXl: { width: "100%", "@media (min-width: 640px)": { width: "48rem" } },
 
-  // Full-viewport surface: owns every responsive rule itself, so nothing here
-  // needs overriding from the caller.
   full: {
     position: "fixed",
     top: 0,
@@ -97,8 +81,6 @@ const styles = stylex.create({
   },
 });
 
-// The media-query widths are not assignable to StyleXStyles, so this map keeps
-// its inferred type rather than widening to a StyleX one.
 const sizeStyles = {
   sm: styles.sizeSm,
   base: styles.sizeBase,
@@ -180,7 +162,6 @@ export type DialogTriggerProps = Omit<
 > & {
   children?: JSX.Element;
   onClick?: JSX.EventHandler<HTMLButtonElement, MouseEvent> | undefined;
-  /** Caller styles, merged last so they win. */
   style?: stylex.StyleXStyles;
 };
 
@@ -210,9 +191,7 @@ export function DialogTrigger(props: DialogTriggerProps): JSX.Element {
 export type DialogProps = {
   children?: JSX.Element;
   size?: TomuiDialogSize;
-  /** Responsive layout. Defaults to the centred panel. */
   surface?: TomuiDialogSurface;
-  /** Caller styles, merged last so they win. */
   style?: stylex.StyleXStyles;
 };
 
@@ -286,7 +265,6 @@ function DialogContent(props: DialogProps): JSX.Element {
 
 export type DialogTitleProps = Omit<JSX.HTMLAttributes<HTMLHeadingElement>, "style"> & {
   children?: JSX.Element;
-  /** Caller styles, merged last so they win. */
   style?: stylex.StyleXStyles;
 };
 
@@ -303,7 +281,6 @@ export function DialogTitle(props: DialogTitleProps): JSX.Element {
 
 export type DialogDescriptionProps = Omit<JSX.HTMLAttributes<HTMLParagraphElement>, "style"> & {
   children?: JSX.Element;
-  /** Caller styles, merged last so they win. */
   style?: stylex.StyleXStyles;
 };
 
@@ -324,7 +301,6 @@ export type DialogCloseProps = Omit<
 > & {
   children?: JSX.Element;
   onClick?: JSX.EventHandler<HTMLButtonElement, MouseEvent> | undefined;
-  /** Caller styles, merged last so they win. */
   style?: stylex.StyleXStyles;
 };
 

@@ -32,33 +32,12 @@ import {
   writeBatch,
 } from "./records";
 
-/**
- * CMS commands. Every command validates before it writes and then commits the
- * whole write set in one D1 batch, so a rejected category, a failed revision,
- * or a duplicate slug cannot leave a half-written document behind.
- */
-
-/** Revisions kept per document; older snapshots prune in the same batch. */
 const MAX_REVISIONS = 20;
 
-/** Current instant, read once per command rather than per statement. */
 const nowInstant: Effect.Effect<DateTime.Utc> = DateTime.now;
 
 const isoOf = (instant: DateTime.Utc): string => DateTime.toDateUtc(instant).toISOString();
 
-/**
- * Resolve the date a document will carry.
- *
- * - A draft may have no date, or a future date: that is a deliberate
- *   schedule and stays exactly as sent.
- * - A published document must carry a real, non-future instant. Publishing
- *   without a date stamps the transition; publishing with a future date is
- *   rejected because the document is already live on the public read path.
- * - Updating a published document without a date keeps its existing date
- *   instead of silently resetting it to now, unless that date is still in the
- *   future: publishing a scheduled draft stamps the transition, so a future
- *   date can never reach the public read path through a bare publish.
- */
 const publishableAt = (
   input: { readonly status: CmsPostInput["status"]; readonly publishedAt: DateTime.Utc | null },
   existingPublishedAt: string | null,
@@ -87,7 +66,6 @@ const publishableAt = (
   );
 };
 
-/** Slugs shadowed by static API routes; single reads for them are unreachable. */
 const RESERVED_SLUGS = ["summary"];
 
 const rejectReservedSlug = (slug: string, operation: string): Effect.Effect<void, CmsError> =>
@@ -101,11 +79,6 @@ const rejectReservedSlug = (slug: string, operation: string): Effect.Effect<void
       )
     : Effect.void;
 
-/**
- * Every category id must exist before anything is written. The old path
- * deleted the links first and only then checked the ids, so a bad id wiped a
- * post's categories and left it published with none.
- */
 const requireKnownCategories = (
   db: CmsD1Binding,
   categoryIds: ReadonlyArray<string>,
@@ -145,11 +118,6 @@ const categoryStatements = (
   ),
 ];
 
-/**
- * Snapshot a write input as a revision, then prune past the cap in the same
- * batch. The snapshot is exactly what create/update accepts, so a restore
- * replays it through the normal update path (and records its own revision).
- */
 const revisionStatements = (
   db: CmsD1Binding,
   entity: CmsRevisionEntity,
@@ -173,11 +141,6 @@ const revisionStatements = (
   ),
 ];
 
-/**
- * Build the stored row in decoded shape. `content` becomes a JSON string and
- * the timestamps ISO strings through `encodeSync`, so nothing here formats a
- * timestamp or serialises JSON by hand.
- */
 const toPostRow = (
   input: CmsPostInput | CmsWorkInput,
   html: string,
@@ -436,8 +399,6 @@ export const deletePost = Effect.fn("CmsService.deletePost")(function* (
     db,
     [
       statement(db, "DELETE FROM post_categories WHERE post_id = ?", [existing.id]),
-      // Revisions have no foreign key, so deleting the document must take them
-      // with it or the history outlives the post it describes.
       statement(db, "DELETE FROM revisions WHERE entity_type = 'post' AND entity_id = ?", [
         existing.id,
       ]),
@@ -506,8 +467,6 @@ export const deleteCategory = Effect.fn("CmsService.deleteCategory")(function* (
   yield* writeBatch(
     db,
     [
-      // Remove the links in the same transaction as the row; relying on the
-      // foreign-key cascade made the delete's atomicity implicit.
       statement(db, "DELETE FROM post_categories WHERE category_id = ?", [existing.id]),
       statement(db, "DELETE FROM categories WHERE id = ?", [existing.id]),
     ],
@@ -550,12 +509,6 @@ export type MediaUpload = {
   readonly caption: string | null;
 };
 
-/**
- * Best-effort object removal. Used to compensate a failed D1 write and to
- * finish a delete whose row is already gone; neither caller can undo the
- * other side, so a failure is logged and the orphan is left for a sweep
- * rather than turned into a second error the caller cannot act on.
- */
 const purgeMediaObject = (
   r2: CmsR2Binding,
   key: string,
@@ -586,8 +539,6 @@ export const createMedia = Effect.fn("CmsService.createMedia")(function* (
         cause,
       }),
   });
-  // R2 and D1 cannot join one transaction. If the row cannot be written, the
-  // object is unreachable garbage, so remove it instead of leaking bytes.
   yield* writeBatch(
     db,
     [
@@ -628,8 +579,6 @@ export const deleteMedia = Effect.fn("CmsService.deleteMedia")(function* (
   r2: CmsR2Binding,
   id: string,
 ) {
-  // Never orphan published content: the editor checks usage first, and
-  // the service enforces it so direct API calls cannot break posts/works.
   const [row, usage] = yield* Effect.all(
     [requireMediaRow(db, id, "delete_media"), mediaUsage(db, id, "delete_media")],
     { concurrency: "unbounded" },
@@ -641,9 +590,6 @@ export const deleteMedia = Effect.fn("CmsService.deleteMedia")(function* (
       operation: "delete_media",
     });
   }
-  // D1 first: a failed R2 delete then leaves orphaned bytes (cheap), never a
-  // published post pointing at a missing row. The object purge is best-effort
-  // because the row is already the authority and a retry would 404.
   yield* writeBatch(db, [statement(db, "DELETE FROM media WHERE id = ?", [id])], "delete_media");
   yield* purgeMediaObject(r2, row.key, "delete_media");
   return { id };

@@ -20,7 +20,6 @@ export const TOMUI_AUTOCOMPLETE_DEFAULT_VARIANTS = {
   size: "base",
 } as const;
 
-/** The input chrome is shared with Input, so the sizes match. */
 export type TomuiAutocompleteSize = TomuiInputSize;
 
 export interface TomuiAutocompleteVariantsProps {
@@ -123,7 +122,6 @@ export type AutocompleteProps = {
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
   children?: JSX.Element;
-  /** Caller styles, merged last so they win. */
   style?: stylex.StyleXStyles;
   label?: JSX.Element;
   required?: boolean;
@@ -194,7 +192,6 @@ export type AutocompleteInputGroupProps = Omit<
   onInput?: JSX.InputEventHandler<HTMLInputElement, InputEvent> | undefined;
   onFocus?: JSX.FocusEventHandler<HTMLInputElement, FocusEvent> | undefined;
   onKeyDown?: JSX.EventHandler<HTMLInputElement, KeyboardEvent> | undefined;
-  /** Caller styles, merged last so they win. */
   style?: stylex.StyleXStyles;
 };
 
@@ -273,7 +270,6 @@ function InputGroup(props: AutocompleteInputGroupProps): JSX.Element {
 
 export type AutocompleteContentProps = {
   children?: JSX.Element;
-  /** Caller styles, merged last so they win. */
   style?: stylex.StyleXStyles;
 };
 
@@ -309,7 +305,6 @@ function Content(props: AutocompleteContentProps): JSX.Element {
 export type AutocompleteListProps = {
   children?: (item: string, index: number) => JSX.Element;
   items?: Array<string>;
-  /** Caller styles, merged last so they win. */
   style?: stylex.StyleXStyles;
 };
 
@@ -334,7 +329,6 @@ export type AutocompleteItemProps = {
   children?: JSX.Element;
   value: string;
   disabled?: boolean;
-  /** Caller styles, merged last so they win. */
   style?: stylex.StyleXStyles;
 };
 
@@ -360,8 +354,6 @@ function Item(props: AutocompleteItemProps): JSX.Element {
       onMouseEnter={() => ctx.setActiveValue(merged.value)}
     >
       <div {...stylex.attrs(styles.itemLabel)}>{merged.children ?? String(merged.value)}</div>
-      {/* The old group-data-selected rule only had room to switch display, so
-          rendering the mark conditionally is equivalent. */}
       <Show when={ctx.query() === String(merged.value)}>
         <span {...stylex.attrs(styles.itemCheck)}>
           <CheckIcon size="sm" color="current" />
@@ -373,7 +365,6 @@ function Item(props: AutocompleteItemProps): JSX.Element {
 
 export type AutocompleteEmptyProps = {
   children?: JSX.Element;
-  /** Caller styles, merged last so they win. */
   style?: stylex.StyleXStyles;
 };
 

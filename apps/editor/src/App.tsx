@@ -62,10 +62,6 @@ export const App = (props: { navigate?: (url: string) => void }) => {
     document.title = documentTitle();
   });
 
-  // The list toolbar sticks below the header, so publish the header
-  // height for its sticky offset. The nav mounts only after sign-in
-  // resolves, so track the session: the effect re-runs post-commit once
-  // the nav exists. Layout never depends on the value.
   createEffect(
     () => session(),
     () => {

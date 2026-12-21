@@ -24,7 +24,6 @@ export const TOMUI_POPOVER_DEFAULT_VARIANTS = {
 export type TomuiPopoverSide = "top" | "bottom" | "left" | "right";
 export type TomuiPopoverAlign = "start" | "center" | "end";
 
-/** Open/close transition states, driven by the dismissable layer utilities. */
 const STARTING = ":is([data-starting-style])";
 const ENDING = ":is([data-ending-style])";
 const INSTANT = ":is([data-instant])";
@@ -53,7 +52,6 @@ const styles = stylex.create({
     [INSTANT]: { transitionDuration: "0s" },
   },
 
-  // Placement. The side prop drives which edge the panel sits against.
   sideTop: { bottom: "100%", marginBottom: "0.5rem" },
   sideBottom: { top: "100%", marginTop: "0.5rem" },
   sideLeft: { right: "100%", marginRight: "0.5rem" },
@@ -72,7 +70,6 @@ const styles = stylex.create({
     color: textColors["--text-color-tomui-subtle"],
   },
 
-  // In dark mode the offset goes inward, to line up with the inner arrow stroke.
   darkOutline: { "@media (prefers-color-scheme: dark)": { outlineOffset: "-1px" } },
 
   arrowFill: { fill: colors["--color-tomui-base"] },
@@ -148,7 +145,6 @@ export type PopoverTriggerProps = Omit<
 > & {
   children?: JSX.Element;
   onClick?: JSX.EventHandler<HTMLButtonElement, MouseEvent> | undefined;
-  /** Caller styles, merged last so they win. */
   style?: stylex.StyleXStyles;
 };
 
@@ -180,7 +176,6 @@ export type PopoverContentProps = {
   align?: TomuiPopoverAlign;
   sideOffset?: number;
   alignOffset?: number;
-  /** Caller styles, merged last so they win. */
   style?: stylex.StyleXStyles;
 };
 
@@ -245,7 +240,6 @@ export function PopoverContent(props: PopoverContentProps): JSX.Element {
 
 export type PopoverTitleProps = Omit<JSX.HTMLAttributes<HTMLHeadingElement>, "style"> & {
   children?: JSX.Element;
-  /** Caller styles, merged last so they win. */
   style?: stylex.StyleXStyles;
 };
 
@@ -266,7 +260,6 @@ export function PopoverTitle(props: PopoverTitleProps): JSX.Element {
 
 export type PopoverDescriptionProps = Omit<JSX.HTMLAttributes<HTMLParagraphElement>, "style"> & {
   children?: JSX.Element;
-  /** Caller styles, merged last so they win. */
   style?: stylex.StyleXStyles;
 };
 
@@ -291,7 +284,6 @@ export type PopoverCloseProps = Omit<
 > & {
   children?: JSX.Element;
   onClick?: JSX.EventHandler<HTMLButtonElement, MouseEvent> | undefined;
-  /** Caller styles, merged last so they win. */
   style?: stylex.StyleXStyles;
 };
 

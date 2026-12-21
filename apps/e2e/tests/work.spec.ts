@@ -1,11 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { fixtureWorks } from "../src/fixture-stores";
 
-/**
- * /work — the Work index and project pages, driven by the are.na fixture
- * store (fixtures/arena-content.json). Order is the manual connection order
- * in the master channel; a detail page renders the channel's blocks.
- */
 test.describe("work", () => {
   test("work index lists every fixture project", async ({ page }) => {
     await page.goto("/work");

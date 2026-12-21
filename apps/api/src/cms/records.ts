@@ -18,12 +18,6 @@ import { CmsError } from "@tom/types/errors";
 import { HttpStatus } from "@tom/constants/http";
 import type { CmsD1Binding, CmsD1Statement } from "@tom/utils/config";
 
-/**
- * Storage substrate shared by the CMS read and command modules. Row codecs,
- * decoders, and statement builders live here so a read and a write can never
- * disagree about a column or a shape.
- */
-
 export const POST_COLUMN_LIST = [
   "p.id",
   "p.slug",
@@ -43,19 +37,10 @@ export const POST_COLUMN_LIST = [
 
 export const POST_COLUMNS = POST_COLUMN_LIST.join(", ");
 
-/**
- * List columns: everything except the heavy body (content_json, html).
- * Derived from POST_COLUMNS so a new column cannot silently miss the
- * summary selects (a missing column 500s the summary decode instead).
- */
 export const POST_SUMMARY_COLUMNS = POST_COLUMN_LIST.filter(
   (column) => column !== "p.content_json" && column !== "p.html",
 ).join(", ");
 
-/**
- * D1 row codecs: camelCase decoded fields map to snake_case columns via
- * encodeKeys, and content_json/variants_json parse inside the same decode.
- */
 export const PostRowSchema = Schema.Struct({
   id: Schema.String,
   slug: Schema.String,
@@ -133,7 +118,6 @@ export const MediaRowSchema = Schema.Struct({
   }),
 );
 
-/** pc.post_id arrives aliased as postId, so no encodeKeys mapping. */
 const CategoryLinkRowSchema = Schema.Struct({
   postId: Schema.String,
   id: Schema.String,
@@ -148,8 +132,6 @@ export const RevisionRowSchema = Schema.Struct({
   createdAt: Schema.String,
 }).pipe(Schema.encodeKeys({ snapshotJson: "snapshot_json", createdAt: "created_at" }));
 
-// encodeKeys renames keys 1:1; it cannot fold meta_title/description/image
-// into one nested object, so meta stays a pure mapper.
 const withMeta = <T extends typeof PostSummaryRowSchema.Type>(
   row: T,
 ): Omit<T, "metaTitle" | "metaDescription" | "metaImage"> & {
@@ -208,30 +190,17 @@ export const queryFirst = <T>(
       }),
   });
 
-/** A bound statement, ready for a single `run()` or a transactional batch. */
 export const statement = (
   db: CmsD1Binding,
   sql: string,
   params: ReadonlyArray<string | number | null>,
 ): CmsD1Statement => db.prepare(sql).bind(...params);
 
-/**
- * D1 names the violated column, e.g. `UNIQUE constraint failed: posts.slug`.
- * The pre-write lookup catches a taken slug, but two concurrent creates can
- * both pass it; only this constraint recognises the loser of that race.
- */
 const DUPLICATE_SLUG_CONSTRAINT = /UNIQUE constraint failed: (?:posts|works|categories)\.slug\b/;
 
 const isDuplicateSlug = (cause: unknown): boolean =>
   DUPLICATE_SLUG_CONSTRAINT.test(cause instanceof Error ? cause.message : String(cause));
 
-/**
- * Run the write set in one D1 batch. D1 executes a batch as a transaction, so
- * a document, its category links, and its revision either all land or none
- * do — the previous sequential writes could leave a post with no revision or
- * a half-replaced category set. A unique slug violation is a 409 because the
- * request lost a race, not a server fault; every other D1 failure stays a 500.
- */
 export const writeBatch = (
   db: CmsD1Binding,
   statements: ReadonlyArray<CmsD1Statement>,
@@ -255,7 +224,6 @@ export const writeBatch = (
           }),
   }).pipe(Effect.asVoid);
 
-/** Decode an internal row against its owner schema; corrupt rows fail with 500. */
 export const decodeCms = <A, I, B>(
   schema: Schema.Codec<A, I>,
   value: B,
@@ -292,7 +260,6 @@ export const toWork = Effect.fn("CmsService.toWork")(function* (row: typeof Post
   return yield* decodeCms(CmsWorkSchema, withMeta(decoded), "Invalid CMS work row", "decode_work");
 });
 
-/** Slim post row: the body never leaves D1; categories attach after decode. */
 export const toPostSummary = Effect.fn("CmsService.toPostSummary")(function* (
   row: typeof PostSummaryRowSchema.Encoded,
   categories: ReadonlyArray<CmsCategory>,
@@ -311,7 +278,6 @@ export const toPostSummary = Effect.fn("CmsService.toPostSummary")(function* (
   );
 });
 
-/** Slim work row: no Tiptap parse, no HTML. */
 export const toWorkSummary = Effect.fn("CmsService.toWorkSummary")(function* (
   row: typeof PostSummaryRowSchema.Encoded,
 ) {
@@ -390,10 +356,6 @@ export const findRowBySlug = <T>(
     operation,
   );
 
-/**
- * The stored post/work row, decoded. The update path needs the real
- * `createdAt` instant, so it cannot read the raw D1 string.
- */
 export const requireDecodedRow = Effect.fn("CmsService.requireDecodedRow")(function* (
   db: CmsD1Binding,
   table: "posts" | "works",
@@ -455,7 +417,6 @@ export const readWorkById = Effect.fn("CmsService.readWorkById")(function* (
   return yield* toWork(row);
 });
 
-/** Load a media row by id, failing the operation with 404 when absent. */
 export const requireMediaRow = Effect.fn("CmsService.requireMediaRow")(function* (
   db: CmsD1Binding,
   id: string,
@@ -485,8 +446,6 @@ const usageRefs = Effect.fn("CmsService.usageRefs")(function* (
 ) {
   const rows = yield* queryAll<typeof CmsMediaUsageRefSchema.Encoded>(
     db,
-    // Match the bare id: stored JSON spacing varies (compact or spaced),
-    // and a UUID never appears in prose by accident.
     `SELECT slug, title FROM ${table} WHERE hero_media_id = ? OR instr(content_json, ?) > 0 ` +
       "ORDER BY title COLLATE NOCASE ASC",
     [id, id],

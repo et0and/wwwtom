@@ -95,10 +95,6 @@ const toInitial = (item: CmsPost | CmsWork, slug: string): InitialData => ({
   slug,
 });
 
-/**
- * Edit view shell: loads the post/work (or a blank form) then mounts the
- * editor body. Remounts per navigation, so body state never leaks between docs.
- */
 export const EditorView = (props: {
   kind: ContentKind;
   slug: string | null;
@@ -170,7 +166,6 @@ const EditorBody = (props: { kind: ContentKind; initial: InitialData; onExit: ()
   const [savedSlug, setSavedSlug] = createSignal<string | null>(props.initial.slug);
   const [saveState, setSaveState] = createSignal<SaveState>({ status: "idle" });
   const [showHistory, setShowHistory] = createSignal(false);
-  /** Current history reload; revoked to noop when the panel unmounts. */
   type HistoryReload = { current: () => void };
   const historyReload: HistoryReload = { current: () => undefined };
   const [panel, setPanel] = createSignal<Panel>("none");
@@ -216,11 +211,6 @@ const EditorBody = (props: { kind: ContentKind; initial: InitialData; onExit: ()
     setField("status", value === "published" ? "published" : "draft");
   };
 
-  /**
-   * Dirty includes every form field and the body. `handle.dirty()` only
-   * tracks Tiptap transactions, so a title or category edit would otherwise
-   * let Back discard it without a warning.
-   */
   const dirty = createMemo(
     () =>
       handle.dirty() ||
@@ -296,7 +286,6 @@ const EditorBody = (props: { kind: ContentKind; initial: InitialData; onExit: ()
     setPanel(next);
   };
 
-  /** Inline panels and dialogs close through one path so errors never leak. */
   const closePanel = (): void => {
     setPanel("none");
     setPanelError(undefined);

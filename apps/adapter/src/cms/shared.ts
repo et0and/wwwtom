@@ -19,11 +19,6 @@ type TreatyCall<T> = Promise<{
   readonly status: number;
 }>;
 
-/**
- * Forward a treaty call to the CMS API and unwrap the JSON body. Treaty
- * errors become AdapterErrors so the global onError hook maps them to RFC
- * 9457 problem responses (and alerts on 5xx).
- */
 const proxyCms = <T>(call: TreatyCall<T>, resource: string, context: LogContext): Promise<T> =>
   runAdapter(
     Effect.tryPromise({
@@ -65,17 +60,11 @@ const cmsApi = async (request: Request) => {
   };
 };
 
-/** List page sizes mirror the index pages that consume them. */
 export const POSTS_PAGE_SIZE = 5;
 export const WORKS_PAGE_SIZE = 10;
 
 export type CmsApi = Awaited<ReturnType<typeof cmsApi>>["api"];
 
-/**
- * Proxy a public CMS read, then mark it cacheable. The cache headers go on
- * after the upstream succeeds so 404/500 problem responses never store at
- * the edge (a fresh slug would 404 for the whole s-maxage otherwise).
- */
 export const proxyCachedCms = async <T>(
   request: Request,
   set: { headers: Record<string, string | number> },
@@ -90,11 +79,6 @@ export const proxyCachedCms = async <T>(
   return data;
 };
 
-/**
- * CSRF gate for CMS writes. Session cookies travel cross-site
- * (SameSite=None), and multipart POSTs are CORS-safelisted, so the proxy
- * itself verifies the request came from a trusted page.
- */
 const writeOriginOptions = (request: Request, adapterOrigin: string): WriteOriginGateOptions => {
   const env = getRequestEnv(request);
   return {
@@ -106,11 +90,6 @@ const writeOriginOptions = (request: Request, adapterOrigin: string): WriteOrigi
   };
 };
 
-/**
- * Transparent proxy for CMS writes (`/content/*` → API same path). Bodies
- * are buffered (editor payloads and uploads are small) so multipart uploads
- * survive the hop byte-for-byte; upstream statuses pass through as-is.
- */
 const proxyWrite = (
   request: Request,
   apiUrl: string,
@@ -129,11 +108,6 @@ const proxyWrite = (
     gate: requireTrustedWriteOrigin(request, writeOriginOptions(request, adapterOrigin)),
   });
 
-/**
- * Session-gated GET proxy for author-only reads (revision history). Same
- * gates as writes: trusted origin plus a live session, then a bodiless
- * forward so GET/HEAD never carry a body upstream.
- */
 const proxyAuthoredGet = (
   request: Request,
   apiUrl: string,
@@ -152,7 +126,6 @@ const proxyAuthoredGet = (
     gate: requireTrustedWriteOrigin(request, writeOriginOptions(request, adapterOrigin)),
   });
 
-/** Public byte proxy for media files (`<img>` tags carry no auth). */
 export const proxyFile = (
   request: Request,
   apiUrl: string,
@@ -186,12 +159,6 @@ export const mediaFileRoute = async ({ request }: { request: Request }) => {
 
 export type PostQuery = typeof CmsPagingSchema.Type;
 
-/**
- * Forward the session credential so the API can unlock drafts. Cookie and
- * bearer both ride the hop — the API's hasSessionCredential keys off the
- * same pair, so a bearer-authed admin never reads published-only data that
- * the edge then caches as public.
- */
 type UpstreamQuery = {
   status?: CmsStatusFilter;
   category?: CmsSlug;
@@ -207,10 +174,6 @@ export const toUpstreamQuery = (query: PostQuery): UpstreamQuery => {
   };
 };
 
-/**
- * Works have no categories: fail closed instead of 200ing an unfiltered
- * list the caller believes is filtered. The API enforces the same gate.
- */
 export const rejectWorkCategory = (query: PostQuery): void => {
   if (query.category !== undefined || query.excludeCategory !== undefined) {
     throw new AdapterError({

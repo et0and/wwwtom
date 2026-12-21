@@ -5,13 +5,6 @@ import { PostgresJSDialect } from "kysely-postgres-js";
 import postgres from "postgres";
 import type { Database } from "@tom/types/db";
 
-/**
- * Apply pending migrations to the guestbook database.
- *
- * Run with DATABASE_URL set:
- *
- *   pnpm --filter @tom/db migrate
- */
 const connectionString = process.env.DATABASE_URL;
 
 if (!connectionString) {

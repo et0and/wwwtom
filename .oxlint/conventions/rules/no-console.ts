@@ -1,11 +1,6 @@
 import { defineRule } from "@oxlint/plugins";
 import type { ESTree } from "@oxlint/plugins";
 
-/**
- * Request-handling code logs through `Effect.log*` so every line carries the
- * request context and lands in Workers Logs. CLI entrypoints (`packages/db`
- * migrations, the simulator, build scripts) write to stdout on purpose.
- */
 const loggedSurfaces = [
   /\/apps\/(?:api|adapter|editor|sophie|web|yufu)\/src\//u,
   /\/packages\/(?:arena|constants|icons|schemas|types|ui|utils)\/src\//u,

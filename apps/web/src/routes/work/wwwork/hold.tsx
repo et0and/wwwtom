@@ -101,7 +101,6 @@ export default function Hold() {
         }
       >
         <style>{`
-					/* Hide Nav and Footer specifically for this page */
 					body > div > div > nav,
 					body > div > div > footer {
 						display: none !important;

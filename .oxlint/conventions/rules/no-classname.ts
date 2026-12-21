@@ -1,7 +1,6 @@
 import { defineRule } from "@oxlint/plugins";
 import type { ESTree } from "@oxlint/plugins";
 
-/** Solid reads `class`; `className` compiles to a stray React-style attribute. */
 export const noClassName = defineRule({
   meta: {
     type: "problem",

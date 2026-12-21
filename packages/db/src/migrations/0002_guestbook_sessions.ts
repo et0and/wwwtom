@@ -3,18 +3,6 @@ import { sql } from "kysely";
 
 const UNIQUE_SIGNATURE = "guestbook_entries_fediverse_username_key";
 
-/**
- * Server-side guestbook sessions plus the one-signature-per-identity rule.
- *
- * Before this migration the adapter trusted a JSON cookie for identity, so the
- * client chose who it was. Sessions move identity server-side: the cookie is
- * an opaque token that is only useful while its row exists and has not
- * expired.
- *
- * The unique constraint is enforced by Postgres, not by a read-then-write
- * check, because two concurrent signs would both pass that check. Duplicate
- * rows written before the constraint keep the earliest signature.
- */
 export async function up(db: Kysely<unknown>): Promise<void> {
   await db.schema
     .createTable("guestbook_sessions")
@@ -37,7 +25,6 @@ export async function up(db: Kysely<unknown>): Promise<void> {
     .columns(["session_token"])
     .execute();
 
-  // Expired rows are swept on login and by cleanupExpiredSessions.
   await db.schema
     .createIndex("guestbook_sessions_expires_at_idx")
     .ifNotExists()
@@ -45,9 +32,6 @@ export async function up(db: Kysely<unknown>): Promise<void> {
     .columns(["expires_at"])
     .execute();
 
-  // Keep the oldest signature per handle before adding the constraint; the
-  // alternative is a failed deployment on databases that already have
-  // duplicates from the race the constraint now prevents.
   await sql`
     DELETE FROM guestbook_entries AS duplicate
     USING guestbook_entries AS keeper

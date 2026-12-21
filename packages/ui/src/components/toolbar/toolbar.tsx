@@ -15,7 +15,6 @@ const styles = stylex.create({
     boxShadow: "0 1px 2px 0 rgb(0 0 0 / 0.05), 0 0 0 1px " + colors["--color-tomui-line"],
     fontSize: fontSizeBase.fontSize,
   },
-  /** Shared chrome for every control hosted in the toolbar. */
   control: {
     position: "relative",
     minWidth: 0,
@@ -57,7 +56,6 @@ const styles = stylex.create({
 
 export type ToolbarProps = Omit<JSX.HTMLAttributes<HTMLDivElement>, "class" | "style"> & {
   children?: JSX.Element;
-  /** Caller styles, merged last so they win. */
   style?: stylex.StyleXStyles;
 };
 
@@ -68,7 +66,6 @@ export type ToolbarButtonProps = Omit<
   children?: JSX.Element;
   icon?: JSX.Element;
   loading?: boolean;
-  /** Caller styles, merged last so they win. */
   style?: stylex.StyleXStyles;
 };
 
@@ -78,7 +75,6 @@ export type ToolbarLinkProps = Omit<
 > & {
   children?: JSX.Element;
   icon?: JSX.Element;
-  /** Caller styles, merged last so they win. */
   style?: stylex.StyleXStyles;
 };
 
@@ -86,7 +82,6 @@ export type ToolbarInputProps = Omit<
   JSX.InputHTMLAttributes<HTMLInputElement>,
   "class" | "style"
 > & {
-  /** Caller styles, merged last so they win. */
   style?: stylex.StyleXStyles;
 };
 
@@ -153,7 +148,6 @@ function ToolbarInput(props: ToolbarInputProps): JSX.Element {
 
 export type ToolbarInputGroupProps = Omit<JSX.HTMLAttributes<HTMLDivElement>, "class" | "style"> & {
   children?: JSX.Element;
-  /** Caller styles, merged last so they win. */
   style?: stylex.StyleXStyles;
 };
 

@@ -52,13 +52,6 @@ const styles = stylex.create({
     transitionTimingFunction: "ease-out",
   },
   defaultTriggerIconOpen: { transform: "rotate(180deg)" },
-  /**
-   * `--collapsible-panel-height` is never set anywhere, so `height` always
-   * resolves to `auto`; `data-starting-style`/`data-ending-style` are also
-   * never set on this element (only the dismissable-layer components set
-   * them), so those two rules never match either. Kept so the transition
-   * intent stays visible.
-   */
   defaultPanelWrapper: {
     height: "var(--collapsible-panel-height)",
     overflow: "hidden",
@@ -67,13 +60,6 @@ const styles = stylex.create({
     transitionTimingFunction: "ease-out",
     ":is([data-ending-style])": { height: 0, opacity: 0 },
     ":is([data-starting-style])": { height: 0, opacity: 0 },
-    /**
-     * The original Tailwind rule carved out `[hidden="until-found"]` so the
-     * browser's native find-in-page expansion still works. StyleX has no
-     * confirmed-safe way to chain `:is():not()` here, and this div never
-     * receives a `hidden` attribute anyway (only `CollapsiblePanel` sets
-     * one), so the carve-out is dropped. See migration report.
-     */
     ":is([hidden])": { display: "none" },
   },
   defaultPanelInner: {
@@ -94,7 +80,6 @@ export type CollapsibleRootProps = {
   open?: boolean;
   defaultOpen?: boolean;
   onOpenChange?: (open: boolean) => void;
-  /** Caller styles, merged last so they win. */
   style?: stylex.StyleXStyles;
 };
 
@@ -124,7 +109,6 @@ export type CollapsibleTriggerProps = Omit<
 > & {
   children?: JSX.Element;
   onClick?: JSX.EventHandler<HTMLButtonElement, MouseEvent> | undefined;
-  /** Caller styles, merged last so they win. */
   style?: stylex.StyleXStyles;
 };
 
@@ -153,7 +137,6 @@ function CollapsibleTrigger(props: CollapsibleTriggerProps): JSX.Element {
 export type CollapsiblePanelProps = Omit<JSX.HTMLAttributes<HTMLDivElement>, "class" | "style"> & {
   children?: JSX.Element;
   keepMounted?: boolean;
-  /** Caller styles, merged last so they win. */
   style?: stylex.StyleXStyles;
 };
 
@@ -178,7 +161,6 @@ function CollapsiblePanel(props: CollapsiblePanelProps): JSX.Element {
 
 export type CollapsibleDefaultTriggerProps = {
   children?: JSX.Element;
-  /** Caller styles, merged last so they win. */
   style?: stylex.StyleXStyles;
 };
 

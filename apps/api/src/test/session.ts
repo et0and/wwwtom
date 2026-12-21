@@ -3,7 +3,6 @@ import { memoryDatabase, type MemorySeedRow } from "./helpers";
 
 type CreateAuth = typeof createAuth;
 
-/** CMS admin user and live session the route tests sign in with. */
 const adminUserRow: MemorySeedRow = {
   id: "user-1",
   email: "gh@tomhackshaw.com",
@@ -22,7 +21,6 @@ const liveSessionRow: MemorySeedRow = {
   updatedAt: new Date(),
 };
 
-/** Real Better Auth instance backed by the in-memory adapter. */
 export const cmsSessionAuth = (createAuthFn: CreateAuth, secret: string) =>
   createAuthFn({
     database: memoryDatabase({ user: [adminUserRow], session: [liveSessionRow] }),
@@ -33,7 +31,6 @@ export const cmsSessionAuth = (createAuthFn: CreateAuth, secret: string) =>
     adminEmails: ["gh@tomhackshaw.com"],
   });
 
-/** Sign a session token the way Better Auth signs cookies (HMAC-SHA256). */
 export const signedSessionCookie = async (
   secret: string,
   token = "live-token",

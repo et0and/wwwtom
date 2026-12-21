@@ -36,8 +36,6 @@ const withHello = (handle: TiptapHandle): void => {
 };
 
 describe("Toolbar", { timeout: 30_000 }, () => {
-  // Tiptap cold start plus chained async flushes take seconds on loaded
-  // CI runners — allow extra time for every test in this file.
   it("toggles bold on the selection", async () => {
     let handle!: TiptapHandle;
     const { getByRole, getByTestId } = render(() => (
@@ -54,8 +52,6 @@ describe("Toolbar", { timeout: 30_000 }, () => {
     await vi.waitFor(() =>
       expect(getByRole("button", { name: "B" }).getAttribute("aria-pressed")).toBe("true"),
     );
-    // The active style is a compiled StyleX class, so compare the class lists
-    // of the active and inactive states instead of a Tailwind class name.
     const activeClass = getByRole("button", { name: "B" }).getAttribute("class");
     const inactiveClass = getByRole("button", { name: "I" }).getAttribute("class");
     expect(activeClass).not.toEqual(inactiveClass);

@@ -22,7 +22,6 @@ import { sophieD1, sophieMediaBucket } from "../cms/sophie.storage.ts";
 
 const rootDir = `${import.meta.dirname}/../..`;
 
-/** Web origin for OAuth callbacks; local dev ports differ per tenant. */
 const stageWebUrl = (
   stage: string,
   isAlchemyDev: boolean,
@@ -44,44 +43,25 @@ export const api = Effect.gen(function* () {
   } = yield* resolveDeploySecrets(isAlchemyDev, source.secrets);
   const sharedSecrets = isAlchemyDev ? undefined : yield* tomSecrets(source.json);
 
-  // The Axiom ingest token is minted by the shared stack (production only);
-  // reference it there instead of re-registering, which would fight over
-  // dataset ownership. Secrets Store bindings are unsupported in local
-  // workerd mode, so skip the ref under `alchemy dev`.
   const axiomToken =
     stage === "production" && !isAlchemyDev
       ? yield* Cloudflare.SecretsStore.Secret.ref("AXIOM_TOKEN", { stack: "wwwtom" })
       : undefined;
 
-  // The shared stack owns the queue lifecycle; this copy stays retained so a
-  // preview destroy never deletes the queue while sibling workers still bind
-  // it (see infra/queues/tom.queue.ts).
   const queue = yield* tomQueue.pipe(retain());
   const dlq = yield* tomQueueDlq.pipe(retain());
 
-  // Tom's CMS is retired: the site reads are.na and the editor is gone. No CMS
-  // route is mounted on the Tom worker, and Tom R2 is dead, so no media bucket
-  // is declared. The D1 database stays bound because the frame control page
-  // authenticates through the shared Better Auth session store. Production
-  // retains the database and every stage, a PR preview included, gets its own
-  // (see cms.storage.ts); teardown deletes the preview database with the stage.
   const tomD1 = yield* stage === "production" ? cmsD1.pipe(retain()) : cmsD1;
 
   const worker = yield* Cloudflare.Worker("wwwtom-api", {
     main: `${rootDir}/apps/api/src/index.ts`,
     compatibility: { date: "2025-12-10" },
-    // Only the custom domain: workers.dev would bypass the zone edge rules.
     workersDev: false,
-    // OG fonts ship as static files (apps/api/public/fonts) served by the
-    // worker itself; the OG service fetches them from its own origin.
     assets: { directory: `${rootDir}/apps/api/public` },
     dev: {
-      // Local workerd dev server via `alchemy dev`; API_URL points back at it.
       port: 8787,
     },
     observability: workerObservability,
-    // Every stage gets a deterministic worker name and custom domain so other
-    // stacks can reference it (production adopts the existing worker).
     ...(stage === "production"
       ? { name: "apitom", domain: stageHost(stage, "api") }
       : { name: `wwwtom-api-${stage}`, domain: stageHost(stage, "api") }),
@@ -89,18 +69,12 @@ export const api = Effect.gen(function* () {
       NODE_ENV: "production",
       TOM_STAGE: stage,
       TENANT: "tom",
-      // GitHub-only OAuth for this worker (runtime-enforced allowlist).
       CMS_AUTH_PROVIDERS: "github",
       ...tomDevSecrets,
       ...(sharedSecrets && { TOM_SECRETS: sharedSecrets }),
       ...(axiomToken && { AXIOM_TOKEN: axiomToken }),
-      // Admin allowlist as explicit stage config (deploy-time env or
-      // bundle, never code): it wins over the opaque shared bundle value.
       CMS_ADMIN_EMAILS: tomAdminEmails,
-      // Better Auth's session store (the frame control page uses it).
       CMS_D1: tomD1,
-      // Better Auth builds OAuth redirect URLs from the adapter origin and
-      // only returns to trusted editor origins after sign-in.
       ADAPTER_URL: isAlchemyDev
         ? "http://localhost:8788"
         : `https://${stageHost(stage, "adapter")}`,
@@ -109,9 +83,6 @@ export const api = Effect.gen(function* () {
     },
   });
 
-  // The api worker hosts the single worker consumer (at most one per queue):
-  // it drains tom-work-queue via the `queue` handler in apps/api/src/index.ts;
-  // exhausted messages route to the DLQ.
   yield* Cloudflare.Queues.Consumer("tom-work-consumer", {
     queueId: queue.queueId,
     scriptName: worker.workerName,
@@ -119,12 +90,6 @@ export const api = Effect.gen(function* () {
     settings: { batchSize: 10, maxRetries: 3, maxWaitTimeMs: 5000 },
   });
 
-  // Sophie CMS reuses the same API code with isolated storage (D1 + media).
-  // Production retains Sophie data; preview stages stay ephemeral. Google is
-  // the only OAuth provider: the dev split strips GITHUB_* keys and
-  // CMS_AUTH_PROVIDERS enforces google-only at runtime. The allowlist
-  // resolves from deploy-time env or the SOPHIE_CMS_ADMIN_EMAILS bundle
-  // key; /works/* writes are rejected for this tenant (cms-writes).
   const sophieDb = yield* stage === "production" ? sophieD1.pipe(retain()) : sophieD1;
   const sophieMedia = yield* stage === "production"
     ? sophieMediaBucket.pipe(retain())
@@ -133,7 +98,6 @@ export const api = Effect.gen(function* () {
   const sophieWorker = yield* Cloudflare.Worker("sophie-api", {
     main: `${rootDir}/apps/api/src/index.ts`,
     compatibility: { date: "2025-12-10" },
-    // Only the custom domain: workers.dev would bypass the zone edge rules.
     workersDev: false,
     assets: { directory: `${rootDir}/apps/api/public` },
     dev: {
@@ -147,17 +111,13 @@ export const api = Effect.gen(function* () {
       NODE_ENV: "production",
       TOM_STAGE: stage,
       TENANT: "sophie",
-      // Google-only OAuth for this worker (runtime-enforced allowlist).
       CMS_AUTH_PROVIDERS: "google",
       ...sophieDevSecrets,
       ...(sharedSecrets && { TOM_SECRETS: sharedSecrets }),
       ...(axiomToken && { AXIOM_TOKEN: axiomToken }),
       CMS_D1: sophieDb,
       CMS_MEDIA: sophieMedia,
-      // Admin allowlist as explicit stage config (deploy-time env or
-      // bundle, never code): it wins over the opaque shared bundle value.
       CMS_ADMIN_EMAILS: sophieAdminEmails,
-      // Google OAuth keys, explicit for the same reason (see above).
       GOOGLE_CLIENT_ID: sophieGoogleClientId,
       GOOGLE_CLIENT_SECRET: sophieGoogleClientSecret,
       ADAPTER_URL: isAlchemyDev

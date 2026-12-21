@@ -24,8 +24,6 @@ const TestRouter = createRouter({
 });
 
 const renderPostPage = () => {
-  // Fresh client per test: no shared cache between cases, and no retries so
-  // error states settle within the default waitFor timeout.
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(() => (
     <QueryClientProvider client={client}>
@@ -80,9 +78,6 @@ describe("post page meta tags", () => {
   });
 
   it("does not require the post content before resolving", async () => {
-    // The meta tags must be present once the query settles, regardless of the
-    // innerHTML body content — this guards against the head flushing before
-    // the async post fetch resolves.
     const bare = { ...postData, blocks: [] };
     fetchMock.mockResolvedValue(jsonResponse(bare));
     renderPostPage();

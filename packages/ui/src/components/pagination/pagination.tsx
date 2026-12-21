@@ -51,7 +51,6 @@ export type PaginationProps = Omit<JSX.HTMLAttributes<HTMLElement>, "onChange" |
   page?: number;
   pageCount?: number;
   onChange?: (page: number) => void;
-  /** Caller styles, merged last so they win. */
   style?: stylex.StyleXStyles;
 };
 

@@ -27,7 +27,6 @@ export const readFrameEnv = (
     ),
   );
 
-/** Bearer token the desk frame presents; fail closed when unset. */
 export const requireDeviceToken = (
   request: Request,
   env: ResolvedCloudflareEnv,
@@ -44,11 +43,6 @@ export const requireDeviceToken = (
   return Effect.void;
 };
 
-/**
- * Validate the browser session through the API's Better Auth instance. The
- * adapter has no database binding, so the API stays the single session
- * authority; the browser cookie rides the internal-token hop.
- */
 export const requireAdminSession = (
   request: Request,
   env: ResolvedCloudflareEnv,

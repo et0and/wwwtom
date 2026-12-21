@@ -26,8 +26,6 @@ export const customerBodySchema = Schema.toStandardSchemaV1(CustomerBodySchema);
 export const guestbookSessionCookieSchema = Schema.toStandardSchemaV1(
   Schema.Struct({
     guestbook_session: Schema.optional(Schema.String),
-    // Elysia JSON-parses object-shaped cookie values, so the user cookie can
-    // arrive as either the raw JSON string or the parsed object.
     guestbook_user: Schema.optional(Schema.Json),
   }),
 );
@@ -52,13 +50,6 @@ export const successResponseSchema = Schema.toStandardSchemaV1(
   Schema.Struct({ success: Schema.Boolean }),
 );
 
-/**
- * One guestbook entry on the wire. `created_at`/`updated_at` are ISO strings,
- * not the `Date` objects Postgres returns: Kysely types the column as
- * `Date | string`, and that union leaked all the way into the web client
- * through Eden, where the value is a string at runtime. Declaring the response
- * keeps the type honest.
- */
 export const GuestbookEntrySchema = Schema.Struct({
   id: Schema.Finite,
   fediverse_username: Schema.String,

@@ -23,13 +23,6 @@ type Selected = {
 
 const noop = (): void => undefined;
 
-/**
- * Revision history for a saved post/work: newest-first entries with a
- * snapshot preview and restore. Restoring replays the snapshot through the
- * normal save path, so the pre-restore state stays in history too.
- * `onReload` hands the list reload to the parent so saves refresh an open
- * panel; the cleanup revokes it on unmount.
- */
 export const HistoryPanel = (props: {
   kind: ContentKind;
   slug: string;

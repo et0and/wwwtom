@@ -13,13 +13,11 @@ import { Effect } from "effect";
 import { setPublicContentCache } from "@tom/utils/cache";
 import { ChannelSlugParamsSchema, runArena } from "./shared";
 
-/** One are.na page of images per deck; the firmware asks for the next page. */
 const FRAME_BLOCK_LIMIT = 20;
 
 const FrameQuerySchema = Schema.toStandardSchemaV1(
   Schema.Struct({
     page: Schema.optional(Schema.FiniteFromString),
-    /** Per-boot token: a new value forces a fresh are.na read. */
     t: Schema.optional(Schema.FiniteFromString),
   }),
 );
@@ -41,9 +39,6 @@ export const getArenaFrameRoute = new Elysia().get(
       "public",
     );
     setPublicContentCache(request, set);
-    // The device talks to the adapter, not this worker: its public frame
-    // routes proxy back here. Build image URLs on the adapter origin so the
-    // firmware never receives an internal-only host.
     const env = await Effect.runPromise(Env.make(getRequestEnv(request)));
     const origin = env.ADAPTER_URL ?? new URL(request.url).origin;
     const channel = encodeURIComponent(params.slug);

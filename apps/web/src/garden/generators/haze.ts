@@ -2,10 +2,6 @@ import type { Generator } from "../types";
 
 const NOISES = ["pink", "brown"] as const;
 
-/**
- * A soft, wide noise wash: noise through a slowly sweeping lowpass and a
- * chorus, drowned in a long reverb.
- */
 export const haze: Generator = {
   id: "haze",
   title: "Haze",

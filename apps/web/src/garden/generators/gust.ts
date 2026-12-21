@@ -2,10 +2,6 @@ import type { Generator } from "../types";
 
 const NOISES = ["pink", "white"] as const;
 
-/**
- * Turbulent wind: noise through a high-Q bandpass whose centre whips around,
- * with a tremolo for gusts.
- */
 export const gust: Generator = {
   id: "gust",
   title: "Gust",

@@ -1,13 +1,11 @@
 import type { JSX } from "@solidjs/web";
 
-/** Icon stroke style. Matches the six Phosphor weights. */
 export const ICON_WEIGHTS = ["thin", "light", "regular", "bold", "fill", "duotone"] as const;
 
 export type IconWeight = (typeof ICON_WEIGHTS)[number];
 
 export const DEFAULT_ICON_WEIGHT: IconWeight = "regular";
 
-/** Icon size tokens in pixels. */
 export const ICON_SIZES = {
   xs: 12,
   sm: 16,
@@ -21,7 +19,6 @@ export type IconSize = keyof typeof ICON_SIZES;
 
 export const DEFAULT_ICON_SIZE: IconSize = "md";
 
-/** Icon color tokens. Tomui tokens adapt to light and dark mode. */
 export const ICON_COLORS = {
   current: "currentColor",
   default: "var(--text-color-tomui-default)",
@@ -43,21 +40,13 @@ export type IconColor = keyof typeof ICON_COLORS;
 export const DEFAULT_ICON_COLOR: IconColor = "current";
 
 export function iconSizePx(size: IconSize): number {
-  // Fall back to the default so plain-JS callers passing an unknown
-  // token still get a rendered icon instead of width={undefined}.
   return ICON_SIZES[size] ?? ICON_SIZES[DEFAULT_ICON_SIZE];
 }
 
 export function iconColorValue(color: IconColor): string {
-  // Same fallback contract as iconSizePx for unknown color tokens.
   return ICON_COLORS[color] ?? ICON_COLORS[DEFAULT_ICON_COLOR];
 }
 
-/**
- * Props for every icon. Size and color accept tokens only, so arbitrary
- * values fail typecheck. Width, height, fill, and transform stay under
- * token control and are absent here.
- */
 export type IconProps = Omit<
   JSX.SvgSVGAttributes<SVGSVGElement>,
   "width" | "height" | "color" | "fill" | "transform" | "children" | "ref"
@@ -72,16 +61,11 @@ export type IconProps = Omit<
   readonly ref?: SVGSVGElement | ((element: SVGSVGElement) => void) | undefined;
 };
 
-/**
- * One SVG path. Plain data, safe to share across icon instances. IconBase
- * creates live elements from these on each render.
- */
 export type IconPath = {
   readonly d: string;
   readonly opacity?: string;
 };
 
-/** Path data for each weight. Every icon defines all six. */
 export type IconPathData = Record<IconWeight, ReadonlyArray<IconPath>>;
 
 export type IconBaseProps = IconProps & {

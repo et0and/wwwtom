@@ -1,15 +1,3 @@
-/**
- * Generate stories/icons/iconRegistry.ts: a static name-to-component map
- * for every @tom/icons icon, backing the Storybook icon select control
- * and the full gallery.
- *
- * Run: pnpm --filter @tom/storybook generate:icons
- *
- * Static imports keep every entry analyzable for Vite code-splitting, and
- * Storybook loads the registry only when an icons story opens. Re-run
- * after an @tom/icons regeneration adds or removes icons.
- */
-
 import { readdirSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
@@ -30,7 +18,6 @@ if (names.length < 1500) {
   throw new Error(`Expected at least 1500 icons, found ${names.length} in ${iconsSrcDir}`);
 }
 
-/** Names whose generated module has no bare alias (shadows a browser/JS global). */
 const GLOBAL_ALIAS_BLOCKLIST: ReadonlyArray<string> = [
   "File",
   "Function",

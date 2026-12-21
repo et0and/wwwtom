@@ -4,7 +4,6 @@ export interface OgTemplateParams {
   date: string;
 }
 
-/** Escape the free-text slots at the template boundary (titles carry quotes, ampersands). */
 const escapeHtml = (value: string): string =>
   value
     .replace(/&/g, "&amp;")
@@ -36,8 +35,6 @@ export const OgTemplates = {
     const words = params.summary.split(" ").filter((word) => word !== "");
     const last = words.pop() ?? "";
     const rest = words.join(" ");
-    // No pill for empty last words, no leading space for single-word
-    // summaries — otherwise an empty bordered pill (or stray nbsp) renders.
     const restHtml = rest === "" ? "" : `<span>${escapeHtml(rest)}&nbsp;</span>`;
     const pillHtml =
       last === ""

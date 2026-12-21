@@ -2,13 +2,6 @@ import * as stylex from "@stylexjs/stylex";
 import { colors } from "./colors.stylex";
 import { textColors } from "./tokens.stylex";
 
-/**
- * Layout primitives shared across TomUI components.
- *
- * StyleX cannot merge a runtime class string, so the recurring utility
- * combinations that Tailwind components used to repeat inline live here as
- * named styles instead. Components compose these rather than restating values.
- */
 export const layout = stylex.create({
   flexRow: { display: "flex", flexDirection: "row" },
   flexRowCentered: { display: "flex", flexDirection: "row", alignItems: "center" },
@@ -49,14 +42,12 @@ export const layout = stylex.create({
   block: { display: "block" },
   inlineBlock: { display: "inline-block" },
   contents: { display: "contents" },
-  /** Grid/flex self placement. */
   justifySelfStart: { justifySelf: "start" },
   marginLeftAuto: { marginInlineStart: "auto" },
   flexWrap: { flexWrap: "wrap" },
   fullHeight: { height: "100%" },
 });
 
-/** Text alignment. */
 export const textAlign = stylex.create({
   center: { textAlign: "center" },
   left: { textAlign: "left" },
@@ -64,7 +55,6 @@ export const textAlign = stylex.create({
   balance: { textWrap: "balance" },
 });
 
-/** Single-direction spacing used by form controls and buttons. */
 export const spacing = stylex.create({
   p0: { padding: 0 },
   px1: { paddingInline: "0.25rem" },
@@ -85,7 +75,6 @@ export const spacing = stylex.create({
   py6: { paddingBlock: "1.5rem" },
 });
 
-/** Square sizing for icon-sized controls. */
 export const sizing = stylex.create({
   size3_5: { width: "0.875rem", height: "0.875rem" },
   size4: { width: "1rem", height: "1rem" },
@@ -99,12 +88,6 @@ export const sizing = stylex.create({
   h10: { height: "2.5rem" },
 });
 
-/**
- * Border radius steps. Concentric shapes use outer = inner + padding.
- * Components use `radius.full` directly inside StyleX declarations. These are
- * variables, not classes, so a declaration like `borderRadius: radius.full`
- * resolves to a real value.
- */
 export const radius = stylex.defineVars({
   none: "0",
   sm: "0.25rem",
@@ -114,24 +97,20 @@ export const radius = stylex.defineVars({
   full: "9999px",
 });
 
-/** Overflow, truncation, and scroll helpers. */
 export const overflow = stylex.create({
   hidden: { overflow: "hidden" },
   auto: { overflow: "auto" },
   truncate: { overflow: "hidden", textOverflow: "ellipsis" },
   noWrap: { whiteSpace: "nowrap" },
-  /** Prevents an icon from wrapping onto its own line beside text. */
   noShrink: { flexShrink: 0 },
   shrink: { flexShrink: 1 },
 });
 
-/** Cursor intents. */
 export const cursor = stylex.create({
   pointer: { cursor: "pointer" },
   notAllowed: { cursor: "not-allowed" },
 });
 
-/** User-select intents. */
 export const select = stylex.create({
   none: { userSelect: "none" },
   text: { userSelect: "text" },
@@ -142,16 +121,10 @@ const tintColor = colors["--color-tomui-tint"];
 const hairlineColor = colors["--color-tomui-hairline"];
 const dangerText = textColors["--text-color-tomui-danger"];
 
-/** Monospace stack, matching the old Tailwind `font-mono`. */
 export const monoFont = stylex.defineConsts({
   fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace",
 });
 
-/**
- * Menu item chrome, shared by DropdownMenu, Combobox, Autocomplete, and
- * CommandPalette. All four render the same selectable-row pattern, and each
- * drives its highlighted state from a data attribute.
- */
 export const menuItem = stylex.create({
   base: {
     position: "relative",
@@ -166,7 +139,6 @@ export const menuItem = stylex.create({
     ":is([data-highlighted])": { backgroundColor: tintColor },
     ":is([data-disabled])": { pointerEvents: "none", opacity: 0.5 },
   },
-  /** Indented to clear the check column. */
   checkable: { paddingLeft: "2rem" },
   plain: { paddingInline: "0.5rem" },
   vertical: { paddingBlock: "0.375rem" },
@@ -178,7 +150,6 @@ export const menuItem = stylex.create({
       color: dangerText,
     },
   },
-  /** Check mark column, pinned to the leading edge. */
   checkColumn: {
     position: "absolute",
     left: "0.5rem",

@@ -48,7 +48,6 @@ const styles = stylex.create({
     fontWeight: 500,
     whiteSpace: "nowrap",
   },
-  /** An icon needs a little more room than a text-only badge. */
   withIcon: { paddingInlineStart: "0.375rem" },
   primary: {
     backgroundColor: colors["--color-tomui-badge-inverted"],
@@ -142,10 +141,6 @@ const variantStyles = {
   blue: styles.blue,
 } as const satisfies Record<TomuiBadgeVariant, stylex.StyleXStyles>;
 
-/**
- * The dot colour is keyed by variant, so only these variants show a dot. This
- * matches the old lookup, which passed the variant straight into the dot map.
- */
 const dotStyles = {
   success: styles.dotSuccess,
   warning: styles.dotWarning,
@@ -163,7 +158,6 @@ export function badgeVariants(props: {
   const isDot = merged.appearance === "dot";
   return [
     styles.base,
-    // The dot appearance replaces the variant colours.
     isDot ? undefined : variantStyles[merged.variant],
     isDot ? styles.dot : undefined,
   ].filter((style) => style !== undefined);
@@ -174,7 +168,6 @@ export type BadgeProps = {
   appearance?: TomuiBadgeAppearance;
   icon?: JSX.Element;
   children: JSX.Element;
-  /** Caller styles, merged last so they win. */
   style?: stylex.StyleXStyles;
 };
 

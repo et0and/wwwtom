@@ -3,10 +3,6 @@ import { merge, omit } from "solid-js";
 import type { JSX } from "@solidjs/web";
 import { colors } from "../../styles/colors.stylex";
 
-/**
- * Tailwind's default breakpoints. The grid variants below carry the same
- * `md:`/`lg:`/`xl:` steps the old classes did.
- */
 const MD = "@media (min-width: 768px)";
 const LG = "@media (min-width: 1024px)";
 const XL = "@media (min-width: 1280px)";
@@ -60,7 +56,6 @@ const styles = stylex.create({
     [LG]: { gap: "2rem" },
   },
   gapLg: { gap: "2rem" },
-  /** Stacks items with a divider on narrow screens; the 4up grid alone collapses to one column. */
   mobileDivider: {
     borderBottomWidth: "1px",
     borderBottomColor: colors["--color-tomui-hairline"],
@@ -127,7 +122,6 @@ export type GridProps = Omit<JSX.HTMLAttributes<HTMLDivElement>, "class" | "styl
   columns?: number;
   gap?: TomuiGridGap;
   variant?: TomuiGridVariant;
-  /** Caller styles, merged last so they win. */
   style?: stylex.StyleXStyles;
 };
 
@@ -135,15 +129,12 @@ export type GridItemProps = Omit<JSX.HTMLAttributes<HTMLDivElement>, "class" | "
   children?: JSX.Element;
   mobileDivider?: boolean;
   variant?: TomuiGridVariant;
-  /** Caller styles, merged last so they win. */
   style?: stylex.StyleXStyles;
 };
 
 export function Grid(props: GridProps) {
   const merged = merge({ gap: TOMUI_GRID_DEFAULT_VARIANTS.gap }, props);
   const rest = omit(merged, "children", "columns", "gap", "style", "variant");
-  // The column count is an arbitrary runtime number, so it cannot compile to a
-  // static StyleX rule; it stays a native inline style, like `columns` always was.
   const columnsStyle = (): JSX.CSSProperties | undefined =>
     merged.columns === undefined
       ? undefined

@@ -7,13 +7,6 @@ import {
 } from "@tom/schemas/cms";
 import { fixtureCmsPosts, fixtureCmsWorks } from "../src/fixture-stores";
 
-/**
- * Camus editor e2e. GitHub OAuth cannot run headless, so every adapter call
- * is intercepted: the session route yields a fixture session (or null) and
- * /content/* yields fixture posts/works. Write bodies are captured and
- * asserted, pinning the exact API contract the editor speaks.
- */
-
 const ADAPTER = "http://localhost:8788";
 
 const sessionBody = {
@@ -40,7 +33,6 @@ const stubSession = (page: Page, body: typeof sessionBody | null) =>
 const json = (route: Route, body: Schema.Json, status = 200) =>
   route.fulfill({ status, json: body });
 
-/** The editor's sign-in POST body, pinned at the adapter boundary. */
 const SignInRequestSchema = Schema.Struct({
   provider: Schema.Literals(["github", "google"]),
   callbackURL: Schema.String,
@@ -65,9 +57,6 @@ test.describe("editor sign-in", () => {
         redirect: true,
       });
     });
-    // The editor refuses to navigate anywhere but the provider host, so the
-    // fixture must hand back a real github.com authorize URL. Fulfil that
-    // navigation here rather than letting the test reach the network.
     await page.route("https://github.com/**", (route: Route) =>
       route.fulfill({ status: 200, contentType: "text/html", body: "authorize" }),
     );
@@ -184,12 +173,6 @@ test.describe("editor content", () => {
 });
 
 test.describe("editor CMS integration", () => {
-  /**
-   * The only stub is the session. Everything else crosses the adapter into
-   * the simulator CMS, so this proves the editor speaks the real read API
-   * (list + detail) rather than a mocked client. The same open also loads
-   * categories and media, but the assertions below stay on the document.
-   */
   test("lists and opens a fixture post through the adapter", async ({ page }) => {
     await stubSession(page, sessionBody);
     const target = fixtureCmsPosts[0];
@@ -368,7 +351,6 @@ test.describe("editor mobile", () => {
     await page.route(`${ADAPTER}/content/categories`, (route: Route) => json(route, []));
   });
 
-  /** Horizontal page overflow: anything above zero breaks the x axis. */
   const xOverflow = (page: Page) =>
     page.evaluate(
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
@@ -402,7 +384,6 @@ test.describe("editor mobile", () => {
     await page.getByRole("button", { name: "Cancel" }).click();
     await expect(page.getByRole("dialog")).toHaveCount(0);
 
-    // Long enough to scroll past the toolbar, so the sticky top can engage.
     await page.locator(".tiptap-editor").click();
     await page.keyboard.type("Filler paragraph.\n".repeat(40));
 
@@ -420,7 +401,6 @@ test.describe("editor mobile", () => {
   });
 
   test("insert dialogs fit a narrow viewport", async ({ page }) => {
-    // iPhone SE width: the tightest case anyone still uses.
     await page.setViewportSize({ width: 320, height: 640 });
     const target = fixtureCmsPosts[0];
     const mediaItem = {
@@ -453,7 +433,6 @@ test.describe("editor mobile", () => {
       expect(box, `${name} dialog has no box`).not.toBeNull();
       expect(box?.x ?? -1).toBeGreaterThanOrEqual(0);
       expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(320.5);
-      // Nothing inside may scroll sideways or spill past the dialog.
       const inner = await dialog.evaluate((element) => ({
         overflow: element.scrollWidth - element.clientWidth,
         spill: [...element.querySelectorAll("*")].filter(

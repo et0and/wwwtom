@@ -163,8 +163,6 @@ describe("GET /frame/state", () => {
 
     expect(missing.status).toBe(401);
     expect(wrong.status).toBe(401);
-    // A missing Authorization header is indistinguishable from the web UI,
-    // so it checks the admin session; an invalid bearer is rejected locally.
     expect(callsAfterMissing).toBe(1);
     expect(fetchMock.mock.calls.length).toBe(callsAfterMissing);
   });
@@ -328,7 +326,6 @@ describe("PUT /frame/state", () => {
     };
     fetchMock.mockImplementation(async () => session("admin@example.com"));
 
-    // The mood request has read Gavin mode and is now writing its own key.
     const moodRequest = app.fetch(
       requestWithEnv("https://adapter.tom.so/frame/gavin", envFor(kv), {
         method: "PUT",
@@ -351,7 +348,6 @@ describe("PUT /frame/state", () => {
     const moodResponse = await moodRequest;
     expect(moodResponse.status).toBe(200);
 
-    // The mood write only touches its own key, so the later mode survives.
     expect(JSON.parse(store.get("state") ?? "{}")).toMatchObject({ mode: "clock" });
     expect(JSON.parse(store.get("gavin-mood") ?? "{}")).toMatchObject({ mood: "listening" });
 

@@ -14,7 +14,6 @@ const focusColor = colors["--color-tomui-focus"];
 const dangerColor = textColors["--text-color-tomui-danger"];
 const subtleColor = textColors["--text-color-tomui-subtle"];
 
-/** Matches Tailwind's `ring-<color>/50` alpha modifier. StyleX needs literals. */
 const focusRing = "0 0 0 1.5px color-mix(in srgb, " + focusColor + " 50%, transparent)";
 
 const styles = stylex.create({
@@ -33,7 +32,6 @@ const styles = stylex.create({
     ":is([data-disabled])": { pointerEvents: "none", opacity: 0.5 },
   },
   rootFocus: { ":focus-within": { boxShadow: focusRing } },
-  // More specific than :focus-within, so an invalid group stays danger-ringed.
   rootInvalid: {
     ':has(input[aria-invalid="true"])': { boxShadow: "0 0 0 1.5px " + dangerColor },
   },
@@ -94,10 +92,6 @@ const styles = stylex.create({
   truncate: { overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" },
 });
 
-/**
- * Every size-dependent value. Keys are flat because StyleX only accepts
- * top-level `create` members where a StyleX value is expected.
- */
 const sizeStyles = stylex.create({
   inputXs: { paddingInline: "0.375rem", fontSize: "0.75rem" },
   inputSm: { paddingInline: "0.5rem", fontSize: "0.75rem" },
@@ -183,7 +177,6 @@ export type InputGroupRootProps = Omit<JSX.HTMLAttributes<HTMLDivElement>, "styl
   error?: string | { message: JSX.Element; match: FieldErrorMatch } | undefined;
   required?: boolean | undefined;
   labelTooltip?: JSX.Element | undefined;
-  /** Caller styles, merged last so they win. */
   style?: stylex.StyleXStyles;
 };
 
@@ -191,7 +184,6 @@ export type InputGroupInputProps = Omit<
   JSX.InputHTMLAttributes<HTMLInputElement>,
   "size" | "disabled" | "style"
 > & {
-  /** Caller styles, merged last so they win. */
   style?: stylex.StyleXStyles;
 };
 
@@ -215,7 +207,6 @@ export function InputGroupInput(props: InputGroupInputProps): JSX.Element {
 export type InputGroupAddonProps = {
   align?: "start" | "end" | undefined;
   children?: JSX.Element | undefined;
-  /** Caller styles, merged last so they win. */
   style?: stylex.StyleXStyles;
 };
 
@@ -243,7 +234,6 @@ export type InputGroupButtonProps = Omit<JSX.ButtonHTMLAttributes<HTMLButtonElem
   children?: JSX.Element | undefined;
   tooltip?: JSX.Element | undefined;
   icon?: JSX.Element | undefined;
-  /** Caller styles, merged last so they win. */
   style?: stylex.StyleXStyles;
 };
 
@@ -290,7 +280,6 @@ export function InputGroupButton(props: InputGroupButtonProps): JSX.Element {
 
 export type InputGroupSuffixProps = {
   children?: JSX.Element | undefined;
-  /** Caller styles, merged last so they win. */
   style?: stylex.StyleXStyles;
 };
 

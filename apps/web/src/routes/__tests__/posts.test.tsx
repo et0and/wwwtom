@@ -9,8 +9,6 @@ import { jsonResponse, stubAdapterFetch } from "~/test/adapter-fetch";
 
 const fetchMock = stubAdapterFetch();
 
-// The fixtures are intentionally minimal; the adapter's CMS list shape is
-// not what this UI test cares about.
 const postsData = {
   docs: [
     {
@@ -69,7 +67,6 @@ describe("posts page", () => {
   it("shows the error banner when the adapter request fails", async () => {
     fetchMock.mockRejectedValue(new Error("network down"));
     renderPosts();
-    // The query client retries once, so the error state takes >1s to surface.
     await waitFor(() => expect(screen.getByRole("alert")).toBeTruthy(), { timeout: 5000 });
     expect(screen.getByText("Error loading posts")).toBeTruthy();
     expect(screen.getByText("Adapter request failed")).toBeTruthy();
@@ -92,8 +89,6 @@ describe("posts page", () => {
   });
 
   it("re-renders the list when cached data is replaced", async () => {
-    // A preloaded page arrives as a new data object under a new key. The
-    // list must follow the identity change, not just the truthiness toggle.
     const oldest = {
       id: 9,
       title: "Oldest post",
@@ -116,8 +111,6 @@ describe("posts page", () => {
   });
 
   it("swaps to page 2 on client navigation", async () => {
-    // Placeholder data wedged this flow (the new page never replaced the
-    // old one), so pin the swap: click Next, page 2 renders, page 1 clears.
     const oldest = {
       id: 9,
       title: "Oldest post",

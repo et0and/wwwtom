@@ -47,7 +47,6 @@ describe("Dialog", () => {
 
     expect(titleId).toBeTruthy();
     expect(descriptionId).toBeTruthy();
-    // The title and description carry the ids the panel points at.
     expect(container.querySelector("[data-tomui-part=title]")!.id).toBe(titleId);
     expect(container.querySelector("[data-tomui-part=description]")!.id).toBe(descriptionId);
   });
@@ -76,7 +75,6 @@ describe("Dialog", () => {
 
     fireEvent.click(trigger);
 
-    // Solid 2.0 writes flush asynchronously.
     await vi.waitFor(() => {
       expect(container.querySelector("[role=dialog]")).not.toBeNull();
     });

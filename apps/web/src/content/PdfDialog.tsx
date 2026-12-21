@@ -39,26 +39,11 @@ interface PdfDialogProps {
   children: JSX.Element;
 }
 
-/** From this width up the dialog replaces the browser's PDF viewer. */
 const isDialogViewport = (): boolean => window.matchMedia("(min-width: 640px)").matches;
 
 const isPlainClick = (event: MouseEvent): boolean =>
   event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey;
 
-/**
- * A PDF attachment opens inline, in a square-cornered dialog. Full-screen on
- * phones; a centred 80vh panel from the sm breakpoint up.
- *
- * The trigger is a real link: phones and tablets hand the file to the native
- * viewer, because iOS and Android cannot render a PDF inside a page. Only a
- * plain click from sm up opens the dialog, so modified clicks still open a tab.
- *
- * The panel is portalled to the body: the body sections animate with a
- * transform, which would otherwise become the containing block for the
- * fixed-position dialog and break its sizing and backdrop. Safari synthesises
- * a wrapper document around a PDF-serving iframe and leaves it blank, so the
- * file renders in an embed instead.
- */
 export function PdfDialog(props: PdfDialogProps) {
   const [isOpen, setIsOpen] = createSignal(false);
 

@@ -9,9 +9,6 @@ import type { CmsAssetsBinding } from "@tom/utils/config";
 import { tenantFromValue } from "@tom/utils/config";
 import { toErrorMessage, toProblemResponse } from "@tom/utils/worker";
 
-// Fonts ship as static files beside the worker (apps/api/public/fonts,
-// served by Workers Static Assets) and load from the worker's own origin:
-// no third-party fetch, no cold-start dependency on an external CDN.
 const LIBRE_CASLON_PATH = "/fonts/libre-caslon-condensed-regular.ttf";
 const SOLWAY_PATH = "/fonts/solway-400-normal.woff2";
 const FONT_FETCH_TIMEOUT_MS = 3000;
@@ -53,25 +50,11 @@ const fontFetchEffect = Effect.fn("og.fetchFont")(function* (source: OgFontSourc
   return data;
 });
 
-/**
- * Requester hostname for template auto-select. Substring matching would let
- * attacker domains like evil-sophie.st or sophie.st.evil.com steal another
- * site's template, so match exact hosts with a label boundary (the same
- * rule as the adapter origin allowlists).
- */
 const requesterHostname = (requester: string): string => {
   const url = Schema.decodeOption(Schema.URLFromString)(requester);
   return Option.isSome(url) ? url.value.hostname.toLowerCase() : "";
 };
 
-/**
- * Template for a request. An explicit template param wins. A missing
- * Referer — crawlers and direct opens send none — falls back to the
- * tenant's own brand card, never a neutral one: the fallback is what
- * social previews render. Recognized hosts still pick by host, and
- * everything else (lookalikes, foreign sites) gets the neutral card so a
- * stray Referer cannot borrow our brand.
- */
 export const getTemplate = (
   requester: string,
   templateParam?: OgTemplate,
@@ -100,10 +83,6 @@ export const generateOgImageEffect = Effect.fn("og.generate")(function* (
 ) {
   yield* Effect.logInfo("Generating OG image");
   const template = getTemplate(requester, templateParam, tenant);
-  // Libre Caslon Condensed only serves the default template (minimal is
-  // system-ui); Solway only serves sophie. Fonts load lazily from the
-  // worker's own origin so templates that never use them never pay the
-  // fetch.
   const source = fontSource ?? { origin: LOCAL_SERVICE_URLS.api };
   const fontData =
     template === OgTemplates.default ? yield* fontFetchEffect(source, LIBRE_CASLON_PATH) : null;
