@@ -1,9 +1,5 @@
 import * as stylex from "@stylexjs/stylex";
 
-/**
- * Story-only styles. Stories are demos rather than app code, so they keep their
- * own small set here instead of pulling layout primitives into TomUI.
- */
 export const storyStyles = stylex.create({
   trigger: { width: "20rem" },
   panel: { width: "20rem", padding: "1.5rem" },

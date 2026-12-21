@@ -1,11 +1,6 @@
 import { ex } from "../expressions";
 import type { Expression } from "../model";
 
-/**
- * Repository, organisation, and app secrets referenced by workflows. The list
- * is closed on purpose: a misspelled name in a generated workflow would
- * otherwise fail only at run time.
- */
 const secretNames = [
   "ARENA_TOKEN",
   "AXIOM_TOKEN",

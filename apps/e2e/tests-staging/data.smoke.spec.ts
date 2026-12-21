@@ -1,13 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { expectNoPageErrors } from "../src/helpers";
 
-/**
- * Real-data flows against the staging stage: list pages hydrate live CMS /
- * arena content through the adapter, and read-only navigation into the first
- * detail page works. Nothing submits — the guestbook flow mutates real data,
- * so it is only rendered, never signed/submitted.
- */
-
 const expectNoErrors = async (page: Page): Promise<void> => {
   await expectNoPageErrors(page)();
 };
@@ -19,7 +12,6 @@ test.describe("staging real data", () => {
     await page.goto("/posts");
     await expect(page.getByRole("heading", { name: "Writing", level: 1 })).toBeVisible();
 
-    // Content arrives on hydration; require at least one real post link.
     const postLink = page.locator(`a[href^="/posts/"]`).first();
     await expect(postLink).toBeVisible();
 
@@ -47,7 +39,6 @@ test.describe("staging real data", () => {
     await page.goto("/guestbook");
     await expect(page.getByRole("heading", { name: "Guestbook", level: 1 })).toBeVisible();
 
-    // Either the sign-in form (anonymous) or the signed-in composer renders.
     const handleInput = page.locator('[name="handle"]');
     if (await handleInput.count()) {
       await expect(handleInput).toBeVisible();
@@ -60,11 +51,6 @@ test.describe("staging real data", () => {
   test("guestbook entries API returns an entry list from the stage database", async ({
     request,
   }) => {
-    // Regression cover for the missing-table outage: the bundle pointed at
-    // a database without guestbook tables, so this answered 5xx (then 4xx
-    // under problem details) instead of an entry list on every stage. The
-    // read path flaps transiently through Hyperdrive, so poll for a healthy
-    // answer: a persistent outage fails every attempt and goes red.
     test.setTimeout(180_000);
     const adapter = process.env.E2E_STAGING_ADAPTER_URL ?? "https://staging-adapter.tom.so";
     await expect

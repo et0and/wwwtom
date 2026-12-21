@@ -56,7 +56,6 @@ export type DateRangePickerProps = Omit<
   JSX.HTMLAttributes<HTMLDivElement>,
   "onChange" | "style"
 > & {
-  /** Caller styles, merged last so they win. */
   style?: stylex.StyleXStyles;
   size?: TomuiDatePickerSize;
   variant?: TomuiDateRangePickerVariant;

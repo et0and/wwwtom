@@ -13,7 +13,6 @@ const unstubFetch = (): void => {
   vi.unstubAllGlobals();
 };
 
-/** Internal are.na reads: the token header is the adapter's, not the browser's. */
 const arenaRequest = (url: string, env: CloudflareEnv, init: RequestInit = {}): Request =>
   requestWithEnv(url, env, {
     ...init,
@@ -69,10 +68,6 @@ const textBlock = (id: number, text: string) => ({ id, type: "Text", content: ma
 
 type StubRoute = readonly [path: string, body: unknown];
 
-/**
- * Match are.na calls by pathname. Image requests hit a different host, so the
- * frame endpoint can be exercised with a real two-hop fetch.
- */
 const stubArena = (
   routes: ReadonlyArray<StubRoute>,
   imageBytes?: Uint8Array<ArrayBuffer>,
@@ -194,7 +189,6 @@ describe("are.na frame integration", () => {
 
       const frame = new Uint8Array(await response.arrayBuffer());
       expect(frame).toHaveLength(240 * 135 * 2);
-      // The stub decodes every image to solid red: 0xF800, high byte first.
       expect(Array.from(frame.slice(0, 2))).toEqual([0xf8, 0x00]);
       expect(Array.from(frame.slice(-2))).toEqual([0xf8, 0x00]);
     });

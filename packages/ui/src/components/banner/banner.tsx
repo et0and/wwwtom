@@ -71,7 +71,6 @@ const styles = stylex.create({
     alignItems: "baseline",
     columnGap: "0.375rem",
   },
-  /** The display:inline override for a nested Link lives in tomui-binding.css; see the report. */
   inlineActionGap: { marginInlineStart: "0.375rem" },
   trailingAction: { display: "flex", flexShrink: 0, alignItems: "center", gap: "0.5rem" },
 });
@@ -113,31 +112,13 @@ const rowGapStyles = {
   sm: styles.rowSm,
 } as const satisfies Record<TomuiBannerSize, stylex.StyleXStyles>;
 
-/** The action size a `Banner.Action` child inherits, one step down from the banner size. */
 const actionSizeBySize = {
   base: "sm",
   sm: "xs",
 } as const satisfies Record<TomuiBannerSize, BannerActionSize>;
 
-// The `Banner.Action` CTA compound lives in ./banner-action
-// and is attached to `Banner` via Object.assign at the bottom of this file.
-
 export interface TomuiBannerVariantsProps {
-  /**
-   * Visual style of the banner.
-   * - `"default"` — Informational banner for general messages
-   * - `"alert"` — Warning banner for cautionary messages
-   * - `"error"` — Error banner for critical issues
-   * - `"secondary"` — Neutral banner for secondary messages
-   * @default "default"
-   */
   variant?: TomuiBannerVariant;
-  /**
-   * Size of the banner.
-   * - `"base"` — Default full-size banner
-   * - `"sm"` — Compact banner for dialogs and other tight spaces
-   * @default "base"
-   */
   size?: TomuiBannerSize;
 }
 
@@ -146,69 +127,20 @@ export function bannerVariants(props: TomuiBannerVariantsProps = {}): stylex.Sty
   return [styles.base, variantStyles[merged.variant], sizeStyles[merged.size]];
 }
 
-/**
- * Banner component props.
- *
- * @example
- * ```tsx
- * <Banner title="Update available" description="A new version is ready to install." />
- * <Banner variant="alert" title="Session expiring" description="Your session will expire soon." />
- * <Banner variant="error" title="Save failed" description="We couldn't save your changes." />
- * ```
- */
 export interface BannerProps extends Omit<
   JSX.HTMLAttributes<HTMLDivElement>,
   "children" | "title" | "ref" | "class" | "style"
 > {
-  /** Icon element rendered before the banner content. */
   icon?: JSX.Element;
-  /** Primary heading text for the banner. Use for i18n string injection. */
   title?: string;
-  /** Secondary description text displayed below the title. Use for i18n string injection. */
   description?: JSX.Element;
-  /**
-   * Action slot for a CTA button or link. Compact (`size="sm"`) banners render
-   * the action inline with the description; base banners render it at the
-   * trailing end. Use `Banner.Action` for accent-aware CTAs that self-style
-   * to the banner variant; other nodes are rendered as-is. Only used in
-   * structured mode (with `title` or `description`).
-   */
   action?: JSX.Element;
-  /**
-   * Visual style of the banner.
-   * - `"default"` — Informational blue banner for general messages
-   * - `"alert"` — Warning yellow banner for cautionary messages
-   * - `"error"` — Error red banner for critical issues
-   * - `"secondary"` — Neutral banner for secondary messages
-   * @default "default"
-   */
   variant?: TomuiBannerVariant;
-  /**
-   * Size of the banner. A `"sm"` banner uses tighter spacing and `text-sm`,
-   * renders the action inline with the description, and sets its
-   * `Banner.Action` children to the `"xs"` size — suited to dialogs and other
-   * tight spaces.
-   * @default "base"
-   */
   size?: TomuiBannerSize;
-  /** Caller styles, merged last so they win. */
   style?: stylex.StyleXStyles;
   ref?: HTMLDivElement | ((element: HTMLDivElement) => void) | undefined;
 }
 
-/**
- * Full-width message bar for informational, warning, or error notices.
- *
- * @example
- * ```tsx
- * <Banner
- *   variant="alert"
- *   icon={<WarningCircleIcon />}
- *   title="Review required"
- *   description="Please review your billing information."
- * />
- * ```
- */
 function BannerRoot(props: BannerProps): JSX.Element {
   const merged = merge(
     { variant: TOMUI_BANNER_DEFAULT_VARIANTS.variant, size: TOMUI_BANNER_DEFAULT_VARIANTS.size },
@@ -225,8 +157,6 @@ function BannerRoot(props: BannerProps): JSX.Element {
     "title",
     "variant",
   );
-  // Compact banners keep the title and description on one line (inline spans)
-  // rather than stacking them, to stay short in dialogs and other tight spaces.
   const isCompact = (): boolean => merged.size === "sm";
   const alertRole = (): "alert" | undefined => (merged.variant === "error" ? "alert" : undefined);
 
@@ -310,12 +240,6 @@ function BannerRoot(props: BannerProps): JSX.Element {
   );
 }
 
-/**
- * Full-width message bar with an optional trailing CTA slot.
- *
- * `Banner.Action` is an accent-aware CTA button
- * (`variant="primary" | "secondary" | "ghost"`).
- */
 export const Banner = Object.assign(BannerRoot, {
   Action: BannerAction,
 });

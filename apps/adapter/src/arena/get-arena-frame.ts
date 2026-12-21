@@ -5,7 +5,6 @@ import { arenaApi, ChannelSlugParamsSchema, proxyArena } from "./shared";
 const FrameQuerySchema = Schema.toStandardSchemaV1(
   Schema.Struct({
     page: Schema.optional(Schema.FiniteFromString),
-    /** Per-boot token: a new value forces a fresh are.na read. */
     t: Schema.optional(Schema.FiniteFromString),
   }),
 );

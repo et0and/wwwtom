@@ -39,12 +39,6 @@ const styles = stylex.create({
   },
 });
 
-/**
- * Sanitized third-party HTML. Sanitizing needs DOMParser, which only exists
- * in the browser, so the server renders the fallback and the client swaps in
- * the sanitized markup after mount. Both render the same fallback first, so
- * hydration never mismatches.
- */
 function ClientHtml(props: {
   html: string;
   sanitize: (dirty: string) => string;
@@ -211,7 +205,6 @@ function AttachmentBlock(props: { block: Extract<ArenaContentBlock, { type: "Att
   );
 }
 
-/** An embed shows its thumbnail first; the third-party frame loads on click. */
 function EmbedBlock(props: { block: Extract<ArenaContentBlock, { type: "Embed" }> }) {
   const embed = () => props.block.embed;
   const cover = () => props.block.image ?? null;
@@ -273,18 +266,15 @@ function EmbedBlock(props: { block: Extract<ArenaContentBlock, { type: "Embed" }
   );
 }
 
-/** A channel connected into the body renders as an are.na channel embed. */
 function ChannelBlock(props: { block: Extract<ArenaContentBlock, { type: "Channel" }> }) {
   return (
     <ChannelEmbed
       slug={props.block.slug}
-      // exactOptionalPropertyTypes: omit the prop instead of passing undefined.
       {...(props.block.title ? { title: props.block.title } : {})}
     />
   );
 }
 
-/** A post or work body: are.na blocks stacked in channel order. */
 export function ContentBlocks(props: { blocks: ReadonlyArray<ArenaContentBlock> }) {
   return (
     <div class="content-blocks">

@@ -8,12 +8,6 @@ import { Metadata } from "./Meta";
 const resolveProp = (value: string | Accessor<string> | undefined): string | undefined =>
   value instanceof Function ? value() : value;
 
-/**
- * A script's `innerHTML` is emitted raw by the SSR renderer (the browser does
- * not decode entities inside a script), so a `</script>` anywhere in a JSON-LD
- * string closes the tag and starts new markup. Escape the characters that end
- * or confuse a script body.
- */
 const serializeJsonLd = (value: JsonLd): string =>
   JSON.stringify(value)
     .replace(/</g, "\\u003c")
@@ -41,7 +35,6 @@ interface PageLayoutProps {
     publishedAt: string;
   };
   jsonLd?: JsonLd;
-  /** Caller styles, merged last so they win. */
   style?: stylex.StyleXStyles;
 }
 
@@ -51,7 +44,6 @@ export const PageLayout: Component<PageLayoutProps> = (props) => {
     () => props.frontmatter?.summary ?? resolveProp(props.description) ?? "",
   );
   const canonical = createMemo(() => resolveProp(props.canonical));
-  // canonical is static per mount (a prop), so a one-time read is honest.
   const canonicalUrl = untrack(() => canonical());
 
   return (

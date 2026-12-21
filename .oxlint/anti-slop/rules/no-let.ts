@@ -1,10 +1,6 @@
 import { defineRule } from "@oxlint/plugins";
 import type { ESTree } from "@oxlint/plugins";
 
-/**
- * Ban `let` declarations. A mutable binding is a deliberate exception: write
- * the `const` transform, or disable this rule with a reason at the site.
- */
 export const noLetRule = defineRule({
   meta: {
     type: "suggestion",

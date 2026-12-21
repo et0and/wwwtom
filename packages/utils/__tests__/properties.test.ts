@@ -7,10 +7,8 @@ import { toProblemResponse } from "../src/worker";
 
 const mediaUrl = (mediaId: string): string => `https://cdn.tom.so/content/media/${mediaId}/file`;
 
-/** Navigable targets, pinned as literals so the test defines the contract. */
 const ALLOWED_PREFIXES: ReadonlyArray<string> = ["https://", "http://", "mailto:", "/", "#"];
 
-/** Runs a property and fails with the shrunk counterexample when it falsifies. */
 const checkProperty = <A>(
   arbitrary: Arbitrary.Arbitrary<A>,
   property: (value: A) => boolean | Promise<boolean>,

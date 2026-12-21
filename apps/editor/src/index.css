@@ -162,8 +162,6 @@
     border-color: oklch(89% 0 0);
   }
 
-  /* Divider between rows. `:where()` keeps this selector at zero
-     specificity, matching Tailwind's own `divide-y` output. */
   :where(.content-rows > :not(:last-child)) {
     border-bottom-style: solid;
     border-bottom-width: 1px;
@@ -260,8 +258,6 @@
     align-content: flex-start;
   }
 
-  /* Mobile: the toolbar sticks under the nav and wraps instead of scrolling
-     sideways, so every control stays a full touch target. */
   @media (max-width: 1023px) {
     .editor-toolbar {
       position: sticky;
@@ -296,7 +292,6 @@
       min-height: 2.5rem;
     }
 
-    /* Row separators only read in a single row. */
     .editor-toolbar
       [data-tomui-component="Toolbar"]
       > *:not([aria-hidden="true"]):not(:first-child) {
@@ -385,8 +380,6 @@
     }
   }
 
-  /* File inputs keep a wide intrinsic width ("Choose File No file chosen"),
-     which would push the media dialog past narrow viewports. */
   .field input[type="file"] {
     width: 100%;
     min-width: 0;
@@ -430,7 +423,6 @@
     }
   }
 
-  /* Canvas typography matches the site scale so the editor reads as the page. */
   .tiptap-editor p {
     padding-bottom: 1rem;
     letter-spacing: -0.025em;
@@ -481,7 +473,6 @@
     text-decoration-line: underline;
   }
 
-  /* Pull quotes mirror the site scale so they read as quotes while editing. */
   .tiptap-editor blockquote,
   .preview blockquote {
     margin-top: 2rem;
@@ -507,9 +498,6 @@
     padding-bottom: 0;
   }
 
-  /* CMS banners mirror the site's banner idiom (hairline + badge).
-     The canvas carries no badge element (it would parse back into content),
-     so its label renders through ::before; history preview has the real badge. */
   .tiptap-editor .banner {
     position: relative;
     line-height: 1.5;
@@ -585,7 +573,6 @@
     }
   }
 
-  /* Media figures match the site: rounded image, centered caption. */
   .tiptap-editor figure {
     margin-top: 1rem;
     margin-bottom: 1rem;
@@ -609,8 +596,6 @@
     }
   }
 
-  /* Arena embeds render as carousels on the site; the canvas shows a
-     labeled placeholder at the same position in the flow. */
   .tiptap-editor [data-arena]::after {
     content: "Arena / " attr(data-arena);
     display: block;
@@ -636,9 +621,6 @@
     }
   }
 
-  /* Code in the canvas matches the site code-block treatment. Shiki
-     highlighting runs at save time; the canvas shows plain mono text with
-     the same spacing, filename bar, and dark treatment. */
   .tiptap-editor pre {
     margin: 1.5rem 0;
     padding: 1rem;
@@ -701,7 +683,6 @@
     }
   }
 
-  /* Shiki output in previews mirrors the site's code treatment. */
   .preview .code-block {
     margin: 1.5rem 0;
     position: relative;
@@ -1059,7 +1040,6 @@
     margin-top: 0;
   }
 
-  /* Post preview renders the exact HTML the site serves. */
   .preview {
     margin-top: 0.75rem;
     border-radius: 0.5rem;
@@ -1169,7 +1149,6 @@
   }
 }
 
-/* iOS Safari auto-zooms focused controls under 16px. Hold 16px on touch. */
 @media (pointer: coarse) {
   .field input[type="text"],
   .field input[type="datetime-local"],

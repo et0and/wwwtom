@@ -1,11 +1,6 @@
 import * as stylex from "@stylexjs/stylex";
 import { colors } from "@tom/ui/colors.stylex";
 
-/**
- * Styles for the attachment players. The post body and the are.na channel
- * strip both draw them, so the way a video or an audio file previews is
- * defined in one place.
- */
 export const attachmentMediaStyles = stylex.create({
   playOverlay: {
     display: "flex",

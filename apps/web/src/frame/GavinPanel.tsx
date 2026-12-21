@@ -160,8 +160,6 @@ export function GavinPanel(props: GavinPanelProps) {
 
   onSettled(() => {
     setSupportsSpeech(speechConstructor() !== null);
-    // A page opened after a closed tab can inherit a transient mood. No
-    // speech is running in this tab, so settle it back to idle.
     const initialMood = untrack(() => status());
     if (initialMood !== settledGavinMood(initialMood)) syncMood("idle");
     return () => {

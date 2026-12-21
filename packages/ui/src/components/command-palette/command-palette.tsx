@@ -86,7 +86,6 @@ export type CommandPaletteItem = {
 };
 
 export type CommandPaletteProps = Omit<JSX.HTMLAttributes<HTMLDivElement>, "onSelect" | "style"> & {
-  /** Caller styles, merged last so they win. */
   style?: stylex.StyleXStyles;
   open?: boolean;
   items?: ReadonlyArray<CommandPaletteItem>;

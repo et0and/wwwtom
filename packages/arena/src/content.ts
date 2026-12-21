@@ -17,10 +17,6 @@ import {
   type ArenaBlockId,
 } from "@tom/schemas/arena-content";
 
-/**
- * The slice of the are.na client this service reads. Responses stay `unknown`
- * so the service owns decoding; `ArenaApi` satisfies this shape.
- */
 export interface ArenaContentClient {
   readonly channel: (slug: string) => {
     readonly contents: (options?: PaginationAttributes) => Effect.Effect<unknown, HttpError>;
@@ -30,19 +26,8 @@ export interface ArenaContentClient {
 const DEFAULT_PER_PAGE = 10;
 const MAX_PER_PAGE = 100;
 
-/**
- * are.na lists the highest connection position first: `position_desc` is the
- * API default and matches the order shown in the are.na UI. Pinned
- * connections carry the highest positions, so they stay on top.
- */
 const CONTENT_SORT: PaginationAttributes = { sort: "position", direction: "desc" };
 
-/**
- * Public URL slugs come from the channel title, not the are.na slug: are.na
- * appends a random suffix when a slug is taken, which makes for ugly URLs.
- * Diacritics fold, so "Pōneke" becomes "poneke". Titles that slugify to
- * nothing (emoji-only) fall back to the channel id so decoding never throws.
- */
 const slugify = (title: string, fallback: string): ArenaSlug =>
   Schema.decodeSync(ArenaSlug)(toSlug(title) || fallback);
 
@@ -87,22 +72,9 @@ const decodeEach = <A>(
     return valid;
   });
 
-/**
- * The date a post went out. Our own `published_at` metadata wins, because the
- * connection timestamp only records when the channel joined the master
- * channel. `created_at` is required on every channel, so this never returns
- * nothing.
- *
- * Exported because the publish date is part of the site's contract, not an
- * internal detail: the e2e suite asserts the rendered date against it.
- */
 export const entryPublishedAt = (channel: ArenaChannelResource): string =>
   channel.metadata?.published_at ?? channel.connection?.connected_at ?? channel.created_at;
 
-/**
- * The index listing is the source of truth for titles and summaries: the
- * channel title becomes the entry title, the channel description the summary.
- */
 const readIndexEntries = (
   contents: ArenaContentsResponse,
 ): Effect.Effect<ArenaEntrySummary[], never> =>
@@ -141,10 +113,6 @@ export interface ArenaContentPaging {
   readonly per?: number | undefined;
 }
 
-/**
- * One page of the master channel. Every block is a child channel: one post
- * or work. Order follows the connection position you set in are.na.
- */
 export const listEntries = (
   client: ArenaContentClient,
   indexSlug: string,
@@ -201,14 +169,8 @@ const blockPage = (
     };
   });
 
-/** Bounded page fan-out: parallel reads without tripping are.na's rate limit. */
 const ARENA_PAGE_CONCURRENCY = 4;
 
-/**
- * Every block in a channel, in page order. The first page reports the total,
- * so the remaining pages are independent reads: fetch them together instead
- * of one round-trip at a time.
- */
 const allBlocks = (
   client: ArenaContentClient,
   channelSlug: string,
@@ -229,7 +191,6 @@ const allBlocks = (
     return [...first.blocks, ...rest.flatMap((result) => result.blocks)];
   });
 
-/** One image-bearing block, ready for a surface that draws are.na itself. */
 export interface ArenaFrameImage {
   readonly id: ArenaBlockId;
   readonly title: string | null;
@@ -242,11 +203,6 @@ export interface ArenaFramePage {
   readonly hasMore: boolean;
 }
 
-/**
- * The image blocks in a channel, in display order. Text, channel and
- * image-less link blocks are dropped: the frame has nothing to draw for them,
- * and keeping the list pure means the device never handles a dead entry.
- */
 export const listFrameImages = (
   client: ArenaContentClient,
   channelSlug: string,
@@ -281,12 +237,6 @@ export const listFrameImages = (
     };
   });
 
-/**
- * Search the remaining index pages in bounded batches, stopping at the first
- * batch that contains the entry. A full fan-out would fetch pages after the
- * match and let an unrelated page failure sink an already-found lookup; a
- * single-page walk would serialise every round-trip.
- */
 const findIndexBatches = (
   client: ArenaContentClient,
   indexSlug: string,
@@ -313,7 +263,6 @@ const findIndexBatches = (
     );
   });
 
-/** A channel missing from the master channel is a draft, so it never renders. */
 const findIndexEntry = (
   client: ArenaContentClient,
   indexSlug: string,
@@ -332,11 +281,6 @@ const findIndexEntry = (
     return yield* findIndexBatches(client, indexSlug, entrySlug, remainingPages);
   });
 
-/**
- * A published entry with its blocks, or null when it is not in the index.
- * The index listing already carries the channel itself, so only the blocks
- * need a second are.na read.
- */
 export const getEntry = (
   client: ArenaContentClient,
   indexSlug: string,

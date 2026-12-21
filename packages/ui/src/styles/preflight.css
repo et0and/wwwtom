@@ -1,24 +1,3 @@
-/*
- * Baseline reset.
- *
- * This replaces the Tailwind preflight that `@import "tailwindcss"` used to
- * supply. Removing Tailwind took the whole reset layer with it, which left the
- * site on browser defaults: Times for body text, and blue underlined links.
- *
- * Scoped deliberately to what the three apps actually render. Anything the
- * apps do not use — progress bars, multi-select optgroups, ::file-selector-button,
- * abbr, summary, sub/sup, Firefox focus rings — is left out rather than
- * reproduced for its own sake. Add a rule here when a real page needs it.
- *
- * Order matters: this must stay ahead of the token and component layers so
- * component styles win.
-  *
- * Everything lives in `@layer base` on purpose. App CSS is unlayered and StyleX
- * emits into `priority1..N`, so an unlayered reset would outrank every
- * generated rule — that is how `img { height: auto }` beat a component's
- * `height: 4rem` and stretched the signature across the viewport. Tailwind put
- * preflight in its `base` layer for the same reason.
- */
 @layer base {
   :root {
     --font-sans:
@@ -50,7 +29,6 @@
     font-family: inherit;
   }
 
-  /* Links take the surrounding text colour instead of the UA blue. */
   a {
     color: inherit;
     text-decoration: inherit;

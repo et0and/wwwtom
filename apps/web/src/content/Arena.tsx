@@ -92,11 +92,6 @@ export function ArenaCarousel(props: ArenaCarouselProps) {
   );
 }
 
-/**
- * The SDK returns the same wire blocks the content schema describes, so the
- * carousel renders them through the site's block renderers. Channel items and
- * blocks with no renderer decode to nothing and are skipped.
- */
 function ArenaItem(props: { item: ArenaChannelContents }) {
   const block = createMemo(() =>
     Option.getOrNull(Schema.decodeOption(ArenaContentBlockSchema)(props.item)),

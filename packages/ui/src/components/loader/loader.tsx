@@ -5,7 +5,6 @@ export const TOMUI_LOADER_DEFAULT_VARIANTS = { size: "base" } as const;
 
 export type TomuiLoaderSize = "sm" | "base" | "lg";
 
-/** Pixel extents per size. Loader accepts a raw number for one-off sizing. */
 const SIZES = {
   sm: 16,
   base: 24,
@@ -22,14 +21,12 @@ export function loaderVariants(
 }
 
 const styles = stylex.create({
-  /** Dynamic square size, since callers may pass an arbitrary pixel value. */
   extent: (size: number) => ({ width: `${size}px`, height: `${size}px` }),
 });
 
 export type LoaderProps = {
   size?: TomuiLoaderSize | number;
   "aria-label"?: string;
-  /** Caller styles, merged last so they win. */
   style?: stylex.StyleXStyles;
 };
 

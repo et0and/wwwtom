@@ -2,8 +2,6 @@ import { render, screen } from "@solidjs/testing-library";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { App } from "../App";
 
-// The shell's own fetchers are stubbed so routing an unknown path never
-// touches the network; this test is about the response status, not the data.
 vi.mock("../posts/posts", async (importOriginal) => {
   const original = await importOriginal<typeof import("../posts/posts")>();
   return {
@@ -23,12 +21,6 @@ vi.mock("../posts/posts", async (importOriginal) => {
   };
 });
 
-/**
- * `httpStatus` from @solidjs/web is a no-op outside a server request, so the
- * status contract is asserted by spying on it: the 404 route must ask for 404
- * on every unmatched path, or a scanner probing `/.env` reads the Missing
- * page as a 200 and believes it found something.
- */
 const statusSpy = vi.hoisted(() => vi.fn());
 
 vi.mock("@solidjs/web", async (importOriginal) => {

@@ -14,7 +14,6 @@ const DRONE_PARTIALS: readonly (readonly number[])[] = [
   [1, 0.1],
 ];
 
-/** Glass bells over a low, slowly turning drone. */
 export const halo: Generator = {
   id: "halo",
   title: "Halo",

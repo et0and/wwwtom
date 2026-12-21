@@ -4,12 +4,6 @@ import type { JSX } from "@solidjs/web";
 import { textColors } from "../../styles/tokens.stylex";
 import { radius } from "../../styles/primitives.stylex";
 
-/**
- * OS dark-mode query. Matches initColorMode() in ../../utils/color-mode.ts,
- * which follows the OS setting and offers no user override. The old rules keyed
- * off the data-mode attribute, so this is equivalent and also applies before
- * hydration, when the attribute is not set yet.
- */
 const DARK = "@media (prefers-color-scheme: dark)";
 
 const linkColor = textColors["--text-color-tomui-link"];
@@ -19,10 +13,8 @@ const styles = stylex.create({
     display: "inline-flex",
     alignItems: "center",
     gap: "0.1875em",
-    // A link wrapping a badge rounds to the badge's pill shape.
     ":has(> [data-tomui-component=Badge])": { borderRadius: radius.full },
   },
-  /** Defence against global `a` rules overriding the link colour. */
   inline: { color: linkColor },
   current: { color: "current" },
   plain: {
@@ -39,7 +31,6 @@ const styles = stylex.create({
     [DARK]: { textDecorationColor: "color-mix(in oklch, currentColor 65%, transparent)" },
     ":hover": { textDecorationColor: "currentColor" },
   },
-  /** A thicker stroke keeps the external-link icon visible on dark backgrounds. */
   externalIcon: {
     strokeWidth: 1.75,
     [DARK]: { strokeWidth: 2 },
@@ -53,13 +44,6 @@ export const TOMUI_LINK_DEFAULT_VARIANTS = {
 export type TomuiLinkVariant = "inline" | "current" | "plain";
 
 export interface TomuiLinkVariantsProps {
-  /**
-   * Visual style of the link.
-   * - `"inline"` — Inline text link that flows with content
-   * - `"current"` — Link that inherits colour from the parent text
-   * - `"plain"` — Link without underline decoration
-   * @default "inline"
-   */
   variant?: TomuiLinkVariant;
 }
 
@@ -77,19 +61,8 @@ export function linkVariants(props: TomuiLinkVariantsProps = {}) {
   );
 }
 
-/**
- * ExternalIcon - Visual indicator for links that open in a new tab/window.
- *
- * Use this as a child of Link to indicate external navigation:
- * ```tsx
- * <Link href="https://example.com" target="_blank" rel="noopener noreferrer">
- *   Visit Example <Link.ExternalIcon />
- * </Link>
- * ```
- */
 function ExternalIconBase(
   props: Omit<JSX.SvgSVGAttributes<SVGSVGElement>, "style"> & {
-    /** Caller styles, merged last so they win. */
     style?: stylex.StyleXStyles;
   },
 ): JSX.Element {
@@ -113,38 +86,13 @@ function ExternalIconBase(
   );
 }
 
-/**
- * Link component props.
- *
- * Use `href` for the link destination.
- *
- * @example Internal link
- * ```tsx
- * <Link href="/docs">Learn more</Link>
- * ```
- *
- * @example External link
- * ```tsx
- * <Link href="https://cloudflare.com" target="_blank" rel="noopener noreferrer">
- *   Visit Cloudflare <Link.ExternalIcon />
- * </Link>
- * ```
- */
 export type LinkProps = Omit<JSX.AnchorHTMLAttributes<HTMLAnchorElement>, "ref" | "style"> & {
   children?: JSX.Element;
   ref?: HTMLAnchorElement | ((element: HTMLAnchorElement) => void) | undefined;
   variant?: TomuiLinkVariant;
-  /** Caller styles, merged last so they win. */
   style?: stylex.StyleXStyles;
 };
 
-/**
- * Link component for consistent inline text links.
- *
- * Link is a **presentational component** — it handles visual styling and
- * accessibility. Routing behavior belongs in the application layer: pass an
- * `href`, or wrap router links around it.
- */
 function LinkBase(props: LinkProps): JSX.Element {
   const merged = merge({ variant: TOMUI_LINK_DEFAULT_VARIANTS.variant }, props);
   const rest = omit(merged, "children", "style", "ref", "rel", "target", "variant");
@@ -166,7 +114,6 @@ function LinkBase(props: LinkProps): JSX.Element {
   );
 }
 
-// Compound component with ExternalIcon subcomponent
 export const Link = Object.assign(LinkBase, {
   ExternalIcon: ExternalIconBase,
 });

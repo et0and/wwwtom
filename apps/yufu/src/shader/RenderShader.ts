@@ -2,7 +2,6 @@ import { Mount, UiSchema } from "@effect/ui";
 import { Effect, Queue, Schema, Stream } from "effect";
 
 import { ShaderValues } from "./presets";
-// Public-domain placeholder: Sandro Botticelli, The Birth of Venus (c. 1485).
 import demoPainting from "./demo-renaissance.jpg";
 
 export const ShaderRenderEvent = UiSchema.TaggedEnum({
@@ -457,7 +456,6 @@ export const RenderShader = Mount.makeStream(
             }),
         );
         if (renderer === null) return yield* Effect.never;
-        // A mount may start with an image, not only the demo painting.
         yield* loadInto(renderer, args.imageUrl);
         yield* Stream.runForEach(changes, (next) => applyChanges(renderer, next)).pipe(
           Effect.forkScoped,

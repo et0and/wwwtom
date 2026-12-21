@@ -87,8 +87,6 @@ describe("runAdapterCall", () => {
   });
 
   it("falls back to status 500 for a status that is not an error code", async () => {
-    // `Number(x) || 500` used to pass a truthy non-error status straight through
-    // as the response status.
     const error = await rejection({
       data: null,
       error: { status: 302, value: { type: "about:blank", status: 302, title: "moved" } },

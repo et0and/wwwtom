@@ -5,8 +5,6 @@ import { colors } from "../../styles/colors.stylex";
 import { radius } from "../../styles/primitives.stylex";
 import { textColors } from "../../styles/tokens.stylex";
 
-// Simplified port: Tomui's descendants-tracking + measured layout replaced by DOM-order vertical stack with SVG lines via ResizeObserver.
-
 const lineColor = colors["--color-tomui-line"];
 const placeholder = textColors["--text-color-tomui-placeholder"];
 
@@ -58,7 +56,6 @@ export type FlowProps = Omit<JSX.HTMLAttributes<HTMLDivElement>, "style"> & {
   align?: TomuiFlowAlign;
   children?: JSX.Element;
   orientation?: TomuiFlowOrientation;
-  /** Caller styles, merged last so they win. */
   style?: stylex.StyleXStyles;
 };
 
@@ -66,14 +63,12 @@ export type FlowNodeProps = Omit<JSX.HTMLAttributes<HTMLLIElement>, "style"> & {
   children?: JSX.Element;
   disabled?: boolean;
   nodeId?: string;
-  /** Caller styles, merged last so they win. */
   style?: stylex.StyleXStyles;
 };
 
 export type FlowParallelProps = Omit<JSX.HTMLAttributes<HTMLLIElement>, "style"> & {
   align?: "end";
   children?: JSX.Element;
-  /** Caller styles, merged last so they win. */
   style?: stylex.StyleXStyles;
 };
 

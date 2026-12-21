@@ -9,13 +9,10 @@ const rootDir = `${import.meta.dirname}/../../apps/yufu`;
 export const yufu = Effect.gen(function* () {
   const stage = yield* Stage;
 
-  // Client-only Effect UI SPA: no server runtime, routes and bindings.
   return yield* Cloudflare.Website.Vite("yufu", {
     rootDir,
     compatibility: { flags: ["nodejs_compat"] },
-    // Deep links such as /shader boot the SPA instead of 404ing.
     assets: { notFoundHandling: "single-page-application" },
-    // Only the custom domain: workers.dev would bypass the zone edge rules.
     workersDev: false,
     observability: workerObservability,
     ...(stage === "production"

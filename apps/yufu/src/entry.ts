@@ -16,8 +16,6 @@ const Routed = BrowserHost.mount(App, Router.props(AppRoute), root).pipe(
   Layer.provide(BrowserRouter.layer({ routes: AppRoute })),
 );
 
-// The devtools overlay is for local work only; the public site ships without
-// it.
 const Main = import.meta.env.DEV
   ? Routed.pipe(Layer.provide(DevTools.layer({ position: "BottomRight" })))
   : Routed;

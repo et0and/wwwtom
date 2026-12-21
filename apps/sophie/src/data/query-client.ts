@@ -10,22 +10,11 @@ const DEFAULT_OPTIONS = {
   },
 } as const;
 
-/**
- * Fallback client: unit tests and code outside a request scope (client
- * mutations, navigations). The SSR path creates one fresh client per
- * request (locals.queryClient) so parallel renders never share state.
- */
 export const queryClient = new QueryClient({ defaultOptions: DEFAULT_OPTIONS });
 
 export const createRequestQueryClient = (): QueryClient =>
   new QueryClient({ defaultOptions: DEFAULT_OPTIONS });
 
-/**
- * The client for the current scope: the per-request client on the server,
- * the shared client everywhere else. A server call without a request client
- * is a bug — falling back would share one cache across requests — so fail
- * loud instead of leaking.
- */
 export const getQueryClient = (): QueryClient => {
   const client = getRequestEvent()?.locals.queryClient as QueryClient | undefined;
   if (client) return client;

@@ -74,11 +74,6 @@ export const cmsWorkSummaryListSchema = toOpenApiSchema(
 export const cmsMediaListSchema = toOpenApiSchema(CmsListResponseSchema(CmsMediaSchema));
 export const cmsRevisionListSchema = toOpenApiSchema(Schema.Array(CmsRevisionMetaSchema));
 
-/**
- * Fail closed when a CMS storage binding is missing. `Option` does the
- * narrowing, so the non-null binding is a type-level fact rather than an
- * assertion the caller has to trust.
- */
 const requireBinding = <B>(
   binding: B | undefined,
   message: string,
@@ -94,7 +89,6 @@ const requireBinding = <B>(
       }),
   );
 
-/** Fail closed when the CMS D1 binding is missing. */
 export const requireCmsD1: Effect.Effect<CmsD1Binding, CmsError> = Effect.serviceOption(
   CmsD1BindingPort,
 ).pipe(
@@ -103,7 +97,6 @@ export const requireCmsD1: Effect.Effect<CmsD1Binding, CmsError> = Effect.servic
   ),
 );
 
-/** Fail closed when the CMS media bucket binding is missing. */
 export const requireCmsR2: Effect.Effect<CmsR2Binding, CmsError> = Effect.serviceOption(
   CmsR2BindingPort,
 ).pipe(
@@ -116,12 +109,6 @@ export const requireCmsR2: Effect.Effect<CmsR2Binding, CmsError> = Effect.servic
   ),
 );
 
-/**
- * Worker Cache API for hot media bytes. Edge CDN caching covers
- * production via Cache-Control; this shields R2 on dev/preview hosts and
- * absorbs repeat hits in-worker. Absent outside Workers (tests) — skip.
- * Best-effort: cache failures fall through to R2, never 500.
- */
 export const matchFileCache = (url: string): Effect.Effect<Response | undefined, never> =>
   Effect.tryPromise({
     try: async () => (await workerCache()?.match(url)) ?? undefined,
@@ -138,23 +125,7 @@ export const putFileCache = (url: string, response: Response): Effect.Effect<voi
     }),
   );
 
-/**
- * Best-effort admin check for reads: a live session unlocks drafts,
- * anything else falls back to published-only. Never fails, so anonymous
- * readers never see auth errors. Read `Env` from context: production keeps
- * BETTER_AUTH_SECRET and the provider keys in the TOM_SECRETS bundle, so
- * the raw worker env cannot build an auth instance. Fast-path: without a
- * session credential (see hasSessionCredential) there is no session to
- * load, so skip auth init and the D1 lookup entirely — public reads stay
- * at 2-3 D1 queries instead of 3-4.
- *
- * A session alone is not enough: the allowlist can change after sign-in
- * (and another tenant's provider may issue sessions), so membership is
- * re-checked on every read, exactly as `requireAuthor` does for writes.
- */
 export const draftsVisible = (request: Request): Effect.Effect<boolean> => {
-  // No session credential means no session to load. Check before building the
-  // Env layer, so an anonymous read never touches the Secrets Store.
   if (!hasSessionCredential(request)) return Effect.succeed(false);
   return Effect.gen(function* () {
     const resolved = yield* Env;
@@ -180,9 +151,6 @@ export const draftsVisible = (request: Request): Effect.Effect<boolean> => {
   );
 };
 
-/** Run a CMS effect with request logging. CmsError failures reject and the
- * worker onError hook maps them to RFC 9457 problem responses, so route
- * return types stay precise for treaty clients. */
 const cmsConfigError = (cause: unknown): CmsError =>
   Schema.is(CmsError)(cause)
     ? cause
@@ -204,7 +172,6 @@ export const runCms = <A>(effect: Effect.Effect<A, CmsError>, request: Request):
   );
 };
 
-/** Run a CMS read needing D1 with request logging. */
 export const withCms = <A>(
   request: Request,
   use: (db: CmsD1Binding) => Effect.Effect<A, CmsError>,
@@ -217,13 +184,6 @@ export const withCms = <A>(
     request,
   );
 
-/**
- * List status for the caller: a verified session (author) gets the
- * requested selector, defaulting to all; public readers always get
- * published. A draft selector without a session fails 401 instead of
- * narrowing to published rows, so a broken session can never look like an
- * empty CMS list.
- */
 const listStatus = (
   requested: CmsStatusFilter | undefined,
   hasSession: boolean,
@@ -240,11 +200,6 @@ const listStatus = (
   );
 };
 
-/**
- * Shared list pipeline: storage gate, admin check, then the service list fn.
- * Works have no categories, so their routes reject the filter instead of
- * silently ignoring it.
- */
 export const runListQuery = <T>(
   request: Request,
   paging: CmsPaging,
@@ -287,11 +242,6 @@ export type AuthorContext = {
   readonly actor: string;
 };
 
-/**
- * Author gate for CMS writes: storage bindings present, internal token
- * already checked by the guarded group in index.ts, and a live admin
- * session on the request cookies. Fail-closed on every branch.
- */
 export const requireAuthor = (request: Request): Effect.Effect<AuthorContext, CmsError, Env> =>
   Effect.gen(function* () {
     const env = yield* Env;
@@ -299,8 +249,6 @@ export const requireAuthor = (request: Request): Effect.Effect<AuthorContext, Cm
     const r2 = yield* requireCmsR2;
     const auth = yield* createAuthFromEnv(env);
     const author = yield* requireSession(auth, request.headers);
-    // Sessions outlive allowlist edits: re-check membership on every
-    // write so removing an email revokes access, not just future sign-ins.
     const maybeEmail = Option.filter(
       Option.fromNullishOr(author.user.email),
       Schema.is(Schema.String),
@@ -354,12 +302,6 @@ export const withAuthor = <A>(
     return yield* use(context);
   });
 
-/**
- * Sophie is a posts-only tenant: the editor hides works UI-side
- * (VITE_SOPHIE), and the Sophie-tenant API (TENANT=sophie, set in
- * infra/apps/api.run.ts) rejects /works/* writes server-side. Reads stay
- * served; unset TENANT keeps the legacy shared behavior.
- */
 export const requireWorksWritesAllowed = (request: Request): Effect.Effect<void, CmsError> =>
   tenantFromValue(getRequestEnv(request).TENANT) === "sophie"
     ? Effect.fail(
@@ -397,8 +339,6 @@ export const runWrite = <A>(
   );
 };
 
-// SVG is executable when served top-level, so it is never an upload
-// type (existing rows stay served, hardened by response headers).
 const UPLOAD_MIMES: ReadonlySet<string> = new Set([
   "image/jpeg",
   "image/png",
@@ -451,12 +391,6 @@ const MP4_BRANDS: ReadonlySet<string> = new Set([
   "msix",
 ]);
 
-/**
- * Detect the true media type from magic bytes. The multipart Content-Type
- * is client-controlled, so bytes must match the claimed type or fail
- * closed — otherwise HTML/JS can masquerade as an image and be re-served
- * with an executable content type.
- */
 const isJpegBytes = (bytes: Uint8Array): boolean =>
   bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
 
@@ -484,7 +418,6 @@ const isWebmBytes = (bytes: Uint8Array): boolean =>
   bytes[2] === 0xdf &&
   bytes[3] === 0xa3;
 
-/** ISO BMFF brand box: AVIF stills or MP4 video by major brand. */
 const ftypMime = (bytes: Uint8Array): string | null => {
   if (bytes.length < 12 || asciiAt(bytes, 4, 4) !== "ftyp") return null;
   const brand = asciiAt(bytes, 8, 4);
@@ -501,7 +434,6 @@ const detectUploadMime = (bytes: Uint8Array): string | null => {
   return ftypMime(bytes);
 };
 
-/** Decode a multipart upload body at the route boundary. */
 export const decodeUploadBody = (
   body: UploadForm,
   operation: string,

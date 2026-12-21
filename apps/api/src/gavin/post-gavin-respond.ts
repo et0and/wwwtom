@@ -41,12 +41,6 @@ const cleanModelText = (content: string): GavinReply | null => {
   );
 };
 
-/**
- * The OpenCode Go key is deliberately absent from the shared secretKeys list,
- * so readCloudflareEnv never materializes it into the adapter workers. This
- * route reads it straight from the TOM_SECRETS binding, like the Google OAuth
- * broker does.
- */
 const readOpenCodeConfig = Effect.fn("Gavin.readConfig")(function* (request: Request) {
   const env = getRequestEnv(request);
   if (tenantFromValue(env.TENANT) === "sophie") {

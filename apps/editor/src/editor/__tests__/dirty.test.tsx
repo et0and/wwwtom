@@ -49,7 +49,6 @@ const revisionSnapshot = {
   meta: restoredPost.meta,
 };
 
-/** URL-routed fetch mock: request order varies with async editor startup. */
 const routeContent = async (input: RequestInfo | URL): Promise<Response> => {
   const url = String(input);
   if (url.endsWith("/content/categories")) return jsonResponse(categories);

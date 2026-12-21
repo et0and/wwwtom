@@ -215,9 +215,6 @@ describe("Env", () => {
   });
 
   it("resolves a binding that carries extra platform properties", async () => {
-    // The real secrets_store_secret binding is not a bare { get } object;
-    // Struct rejects unknown keys in this Effect version, so the boundary
-    // schema models the binding as any object.
     const binding = {
       get: async () => "minted-token",
       somethingInternal: "present",

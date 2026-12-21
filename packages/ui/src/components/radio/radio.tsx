@@ -102,14 +102,12 @@ const styles = stylex.create({
     ":focus": { boxShadow: "0 0 0 2px " + focus },
     ":focus-visible": { boxShadow: "0 0 0 2px " + brand, outlineOffset: "0.75rem" },
   },
-  /** The 1px ring a non-error radio picks up while its label is hovered. */
   controlRingHover: { boxShadow: "0 0 0 1px " + hairline },
   controlRingError: {
     boxShadow: "0 0 0 1px " + danger,
     ":focus": { boxShadow: "0 0 0 2px " + focus },
     ":focus-visible": { boxShadow: "0 0 0 2px " + brand, outlineOffset: "0.75rem" },
   },
-  /** Display is toggled from tomui-binding.css, because StyleX has no sibling selector. */
   indicator: {
     position: "absolute",
     inset: 0,
@@ -168,7 +166,6 @@ const RadioGroupContext = createContext<RadioGroupContextValue>({
 
 export interface RadioLegendProps {
   children?: JSX.Element | undefined;
-  /** Caller styles, merged last so they win. */
   style?: stylex.StyleXStyles;
 }
 
@@ -194,7 +191,6 @@ export interface RadioGroupProps {
   readOnly?: boolean | undefined;
   controlPosition?: RadioControlPosition | undefined;
   name?: string | undefined;
-  /** Caller styles, merged last so they win. */
   style?: stylex.StyleXStyles;
 }
 
@@ -292,7 +288,6 @@ export type RadioItemProps = {
   label: JSX.Element;
   description?: JSX.Element | undefined;
   value: string;
-  /** Caller styles, merged last so they win. */
   style?: stylex.StyleXStyles;
   disabled?: boolean | undefined;
   name?: string | undefined;

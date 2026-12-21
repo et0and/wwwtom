@@ -682,8 +682,6 @@ void main() {
   float cellPull = smoothstep(delay, 1.0, pull);
   float alive = step(cellPull * 0.85, collapseDetail(home, texel) + 0.18);
 
-  // Ranked tiles stream inward in a square lattice; detail-rich tiles survive
-  // longest, so the image collapses into a small, broken clump.
   float reach = radius * (1.0 + cellPull * (0.6 + u_intensity * 2.4));
   vec2 radial = radius > 0.0001 ? direction / radius : vec2(1.0, 0.0);
   vec2 pulled = 0.5 + rotate2d(cellPull * 0.4) * radial * reach;
@@ -708,8 +706,6 @@ void main() {
   vec2 direction = vec2(cos(angle), sin(angle));
   float spread = mix(0.01, 0.16, clamp(u_frequency / 8.0, 0.0, 1.0));
 
-  // Split the image into luminance layers, offset each one further along the
-  // direction and add them back, so the channels sift into interference bands.
   vec3 color = vec3(0.0);
   for (int i = 0; i < 24; i++) {
     if (float(i) >= layers) break;
@@ -727,18 +723,11 @@ void main() {
   vec2 screenUv = gl_FragCoord.xy / u_resolution;
   vec2 uv = sceneUv(screenUv);
 
-  // u_intensity: 0..1 strength, u_frequency: 0.5..8 waves,
-  // u_shift: 0..1 tint, u_segments: 2..16 slices.
-  // u_zoom, u_rotate, u_panX and u_panY change the frame; u_hue, u_contrast,
-  // u_grain and u_vignette grade the result. u_time advances while the
-  // animation runs, and u_speed scales that clock.
   float wave = sin(uv.y * u_frequency * 6.28318 + u_time * 2.0 * u_speed);
   uv.x += wave * u_intensity * 0.03;
 
-  // Sample the painting. coverUv keeps its aspect ratio; source() clamps it.
   vec4 pixel = source(uv);
 
-  // Edit this mix, then press Apply. finish() applies the global controls.
   fragColor = finish(
     vec4(mix(pixel.rgb, pixel.rgb * vec3(1.08, 0.95, 0.82), u_shift), 1.0),
     screenUv

@@ -9,8 +9,6 @@ import { app } from "../index";
 import { requestWithEnv, testEnv } from "../test/helpers";
 import { signedSessionCookie } from "../test/session";
 
-// Only the env-to-auth construction is mocked: the real requireSession then
-// verifies the signed session cookie against the real Better Auth instance.
 vi.mock("../auth/operations", async (importOriginal) => {
   const original = await importOriginal<typeof import("../auth/operations")>();
   const { Effect } = await import("effect");
@@ -176,7 +174,6 @@ const writeRevision = (
     return true;
   }
   if (sql.startsWith("DELETE FROM revisions") && values.length === 1) {
-    // Delete-with-document: `entity_type` is a SQL literal, the id is bound.
     const entity = sql.includes("entity_type = 'post'") ? "post" : "work";
     store.revisions.splice(
       0,
@@ -326,17 +323,10 @@ type Executable = CmsD1Statement & {
 };
 
 type FakeDbOptions = {
-  /** Fail a batch when a statement matches, after applying earlier ones. */
   readonly failOn?: (sql: string) => boolean;
-  /** Throw a specific D1-shaped error for a matching statement. */
   readonly failMessage?: (sql: string) => string | undefined;
 };
 
-/**
- * Stateful in-memory CmsD1Binding executing the exact writes CmsService
- * issues. `batch` mirrors D1: statements apply in order inside a transaction,
- * so a mid-batch failure rolls the whole write set back.
- */
 const fakeDb = (store: Store, options: FakeDbOptions = {}): CmsD1Binding => {
   const executable = (sql: string, values: ReadonlyArray<string | number | null>): Executable => ({
     sql,
@@ -383,7 +373,6 @@ const toBytes = (value: ArrayBuffer | Uint8Array | string): ArrayBuffer => {
 };
 
 type FakeR2Options = {
-  /** Fail the object purge for a key, leaving the bytes orphaned. */
   readonly failDelete?: (key: string) => boolean;
 };
 
@@ -409,7 +398,6 @@ const fakeR2 = (
   },
 });
 
-// Real magic bytes: uploads must match their claimed Content-Type.
 const pngBytes = (): ArrayBuffer =>
   new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x41]).buffer as ArrayBuffer;
 const webpBytes = (): ArrayBuffer =>
@@ -431,7 +419,6 @@ const validPostBase: CmsPostInput = {
   meta: { title: null, description: null, image: null },
 };
 
-/** What Elysia hands the handler: the wire string, already decoded. */
 const utc = (iso: string) => Schema.decodeSync(NullableTimestamp)(iso);
 
 const postInput = (overrides: Partial<CmsPostInput> = {}): CmsPostInput => ({
@@ -491,7 +478,6 @@ const jsonRequest = <B>(
     body: body === undefined ? undefined : JSON.stringify(body),
   });
 
-/** Internal-token request that also carries a real signed admin session. */
 const authedJson = <B>(
   url: string,
   env: ReturnType<typeof testEnv>,
@@ -504,7 +490,6 @@ const authedJson = <B>(
     body: body === undefined ? undefined : JSON.stringify(body),
   });
 
-/** The common CMS write shape: JSON body, admin cookie, POST. */
 const authedPost = <B>(url: string, env: ReturnType<typeof testEnv>, body: B) =>
   app.fetch(authedJson(url, env, "POST", body));
 
@@ -529,10 +514,6 @@ describe("cms write routes", () => {
     });
 
     it("stores a zone-less publishedAt as one fixed instant", async () => {
-      // The editor's datetime-local input yields a wall-clock reading with no
-      // offset. It must mean exactly one instant, not the host's timezone: a
-      // Worker (UTC) and local dev would otherwise store different values for
-      // the same string.
       const { store, env } = setup();
       const response = await app.fetch(
         authedJson("http://localhost/posts", env, "POST", {
@@ -609,8 +590,6 @@ describe("cms write routes", () => {
         ),
       );
       expect(response.status).toBe(HttpStatus.BadRequest);
-      // Validation runs before the batch, so a rejected category leaves no
-      // half-created post behind. (The old test expected one.)
       expect(store.posts).toHaveLength(0);
       expect(store.links).toHaveLength(0);
       expect(store.revisions).toHaveLength(0);
@@ -1056,7 +1035,6 @@ describe("cms write routes", () => {
         slug: "with-image",
         title: "With Image",
         summary: null,
-        // Spaced JSON like the Payload clone wrote; usage still matches.
         content_json: `{"type": "doc", "content": [{"type": "cmsMedia", "attrs": {"mediaId": "media-1"}}]}`,
         html: "",
         status: "published",
@@ -1172,7 +1150,6 @@ describe("cms write routes", () => {
     });
 
     it("rolls back a failed update: the stored document and links are untouched", async () => {
-      // Fail only the update's batch; the seed create must land first.
       const shouldFail = { enabled: false };
       const { store, env } = setup({
         db: { failOn: (sql) => shouldFail.enabled && sql.startsWith("INSERT INTO revisions") },
@@ -1394,7 +1371,6 @@ describe("cms write routes", () => {
 
       expect(response.status).toBe(HttpStatus.InternalServerError);
       expect(store.media).toHaveLength(0);
-      // The compensating delete removed the now-unreachable bytes.
       expect(files.size).toBe(0);
     });
 
@@ -1413,7 +1389,6 @@ describe("cms write routes", () => {
       expect(deleted.status).toBe(200);
       expect(await deleted.json()).toEqual({ id: upload.id });
       expect(store.media).toHaveLength(0);
-      // The object remains as an orphan, but the authoritative row is gone.
       expect(files.has(upload.key)).toBe(true);
     });
   });

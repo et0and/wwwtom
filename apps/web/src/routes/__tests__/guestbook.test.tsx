@@ -7,7 +7,6 @@ import { stubAdapterFetch } from "~/test/adapter-fetch";
 const fetchMock = stubAdapterFetch();
 
 const renderGuestbook = () => {
-  // No retries, so a failed read settles within the default waitFor timeout.
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(() => (
     <QueryClientProvider client={client}>

@@ -8,13 +8,7 @@ import {
   fontSizeXs,
 } from "../../styles/typography.stylex";
 
-/**
- * Text styles, flat rather than nested under `variant`/`size` keys. StyleX
- * types a namespace as one opaque object, so a nested namespace cannot be
- * indexed dynamically and passed to `stylex.attrs`.
- */
 export const textStyles = stylex.create({
-  // Variants
   heading: {
     fontSize: fontSizeLg.fontSize,
     lineHeight: "inherit",
@@ -30,19 +24,14 @@ export const textStyles = stylex.create({
     color: textColors["--text-color-tomui-subtle"],
   },
 
-  // Sizes. `lineHeight: "inherit"` replaces the old `text-*/[inherit]`
-  // Tailwind modifiers.
   sizeXs: { fontSize: fontSizeXs.fontSize, lineHeight: "inherit" },
   sizeSm: { fontSize: fontSizeSm.fontSize, lineHeight: "inherit" },
   sizeBase: { fontSize: fontSizeBase.fontSize, lineHeight: "inherit" },
   sizeLg: { fontSize: fontSizeLg.fontSize, lineHeight: "inherit" },
-  /** Heading-only step up from `lg`. Never a body size. */
   sizeXl: { fontSize: fontSizeXl.fontSize, lineHeight: "inherit" },
 
-  // States
   bold: { fontWeight: 500 },
   truncate: { minWidth: 0, overflow: "hidden", textOverflow: "ellipsis" },
-  /** No-op, so a heading at a non-lg size adds nothing. */
   none: {},
 });
 
@@ -61,7 +50,6 @@ export type TomuiTextVariant =
   | "mono-secondary";
 export type TomuiTextSize = "xs" | "sm" | "base" | "lg";
 
-/** Valid HTML elements for the Text component's `as` prop. */
 export type TextElement =
   | "h1"
   | "h2"
@@ -85,13 +73,6 @@ export type TextElement =
   | "abbr"
   | "time";
 
-/**
- * The element each variant renders as when `as` is not given.
- *
- * Heading variants deliberately render as `span` rather than picking an `h1`-
- * `h3` for themselves: visual presentation is not the document outline. Pass
- * `as` to opt into semantic HTML.
- */
 export const DEFAULT_ELEMENT_BY_VARIANT = {
   heading: "span",
   body: "p",
@@ -102,7 +83,6 @@ export const DEFAULT_ELEMENT_BY_VARIANT = {
   "mono-secondary": "span",
 } as const satisfies Record<TomuiTextVariant, TextElement>;
 
-/** Variants that `bold` applies to. Headings and monospace ignore it. */
 export const BOLDABLE_VARIANTS: ReadonlySet<TomuiTextVariant> = new Set([
   "body",
   "secondary",
@@ -112,13 +92,6 @@ export const BOLDABLE_VARIANTS: ReadonlySet<TomuiTextVariant> = new Set([
 
 const MONO_VARIANTS: ReadonlySet<TomuiTextVariant> = new Set(["mono", "mono-secondary"]);
 
-/**
- * Resolve the size style for a variant/size pair.
- *
- * Headings step up to `xl` only at `lg` and otherwise keep the size baked into
- * the heading variant itself, so they return nothing. Monospace sits one step
- * below body so the glyphs optically match.
- */
 export function resolveTextSizeStyle(
   variant: TomuiTextVariant,
   size: TomuiTextSize,

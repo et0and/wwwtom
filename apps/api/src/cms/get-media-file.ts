@@ -25,9 +25,6 @@ export const mediaFileRoute = new Elysia().get(
               const db = yield* requireCmsD1;
               const r2 = yield* requireCmsR2;
               const { mime, object } = yield* getMediaFile(db, r2, params.id);
-              // Buffered, not streamed: the best-effort workerCache write
-              // below clones the response, and a tee buffers the whole body
-              // anyway, so streaming would add complexity without a memory win.
               const bytes = yield* Effect.tryPromise({
                 try: () => object.arrayBuffer(),
                 catch: (cause) =>
@@ -42,10 +39,6 @@ export const mediaFileRoute = new Elysia().get(
                 headers: {
                   "Content-Type": mime,
                   "Cache-Control": "public, max-age=31536000, immutable",
-                  // Served bytes are renderer-trusted images/video.
-                  // nosniff stops MIME-sniffing; sandbox stops a
-                  // smuggled script from executing top-level (this
-                  // also protects pre-existing SVG rows).
                   "X-Content-Type-Options": "nosniff",
                   "Content-Security-Policy": "sandbox",
                 },

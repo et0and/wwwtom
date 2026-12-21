@@ -8,14 +8,6 @@ import { PostgresJSDialect } from "kysely-postgres-js";
 import postgres from "postgres";
 import { generate, getDialect } from "kysely-codegen";
 
-/**
- * Regenerate @tom/types/db.ts from the migrations.
- *
- * Boots an in-process PGlite engine, applies every migration, then
- * introspects the result with kysely-codegen. Run after editing migrations:
- *
- *   pnpm --filter @tom/db generate
- */
 const pg = new PGlite();
 await pg.waitReady;
 const pgServer = createServer(pg);
@@ -26,8 +18,6 @@ const address = pgServer.address();
 if (!address) {
   throw new Error("pglite-server did not report a listening address");
 }
-// A TCP server bound via listen(0) always reports an AddressInfo, never a
-// unix-socket path string.
 const port = (address as AddressInfo).port;
 
 const db = new Kysely<Record<string, never>>({

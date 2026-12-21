@@ -12,8 +12,6 @@ export type RenderedDefinition = {
 const generatedHeader = `# GENERATED FILE - DO NOT EDIT.
 # Regenerate with: pnpm workflows`;
 
-// `onExcessProperty: "error"` makes an unknown or misspelled key a build
-// failure instead of silently dropping it from the generated YAML.
 const parseOptions = { onExcessProperty: "error" } as const;
 
 const yamlOptions = { lineWidth: 0 } as const;

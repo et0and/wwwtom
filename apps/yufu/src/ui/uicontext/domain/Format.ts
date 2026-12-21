@@ -1,6 +1,3 @@
-// Numbers, counts, names and file names as people read them. Every component formats through these,
-// so "1,284 members", "1 member" and "CM" come out the same everywhere.
-
 import { Schema } from "effect";
 
 const numberFormats = new Map<string, Intl.NumberFormat>();
@@ -17,10 +14,6 @@ const cached = <F>(cache: Map<string, F>, key: string, make: () => F): F => {
   return format;
 };
 
-/**
- * A number in the reader's `locale`: `1284` reads "1,284". `options` are the platform's number
- * options: `{ notation: "compact" }` reads "1.3K". Anything that isn't a finite number reads "—".
- */
 export const formatNumber = (
   n: number,
   locale?: string,
@@ -31,7 +24,6 @@ export const formatNumber = (
   return cached(numberFormats, key, () => new Intl.NumberFormat(locale, options)).format(n);
 };
 
-/** An amount of money: `formatMoney(1250)` reads "$1,250.00"; pass `{ maximumFractionDigits: 0 }` for whole amounts. */
 export const formatMoney = (
   n: number,
   currency = "USD",
@@ -39,7 +31,6 @@ export const formatMoney = (
   locale?: string,
 ): string => formatNumber(n, locale, { style: "currency", currency, ...options });
 
-/** A fraction as a percentage: `formatPercent(0.125, 1)` reads "12.5%". */
 export const formatPercent = (
   fraction: number,
   digits = 0,
@@ -48,11 +39,9 @@ export const formatPercent = (
 ): string =>
   formatNumber(fraction, locale, { style: "percent", maximumFractionDigits: digits, ...options });
 
-/** Which plural form `n` takes in `locale`: "one", "other", and in some languages "few" or "many". */
 export const pluralOf = (n: number, locale?: string): Intl.LDMLPluralRule =>
   cached(pluralRules, locale ?? "", () => new Intl.PluralRules(locale)).select(n);
 
-/** Names joined as a sentence says them: "Ada, Grace and Lin", or "Ada or Grace" with `"disjunction"`. */
 export const formatList = (
   items: ReadonlyArray<string>,
   locale?: string,
@@ -64,32 +53,21 @@ export const formatList = (
     () => new Intl.ListFormat(locale, { type }),
   ).format(items);
 
-/**
- * A count and the noun that agrees with it: `formatCount(1284, "member")` reads "1,284 members",
- * `formatCount(1, "reply", "replies")` reads "1 reply". The number follows `locale`; the nouns are
- * the caller's words, so they agree by English rules.
- */
 export const formatCount = (n: number, one: string, other = `${one}s`, locale?: string): string =>
   `${formatNumber(n, locale)} ${english.select(n) === "one" ? one : other}`;
 
-// Suffixes that aren't a surname: "Christopher Montgomery III" is CM, not CI.
 const SUFFIXES = new Set(["jr", "sr", "ii", "iii", "iv", "v", "phd", "md", "esq"]);
 const graphemes =
   typeof Intl.Segmenter === "function"
     ? new Intl.Segmenter(undefined, { granularity: "grapheme" })
     : undefined;
 
-/** The first user-perceived character: a whole emoji or accented letter, never half of one. */
 const firstGrapheme = (word: string) => {
   if (graphemes === undefined) return Array.from(word)[0] ?? "";
   for (const { segment } of graphemes.segment(word)) return segment;
   return "";
 };
 
-/**
- * Up to two initials: the first and last names, skipping suffixes (Jr, III) and words that start
- * with no letter (an emoji). "Aleksandra Wiśniewska-Kowalczyk" is AW, "dana" is D, "王秀英" is 王.
- */
 export const initials = (name: string): string => {
   const words = name
     .trim()
@@ -105,10 +83,6 @@ export const initials = (name: string): string => {
   return picked.map((w) => firstGrapheme(w).toLocaleUpperCase()).join("");
 };
 
-/**
- * Shortens `text` to `max` characters by cutting from the middle, keeping a file's extension:
- * "Q3 Board Deck — FINAL (revised) v12.pdf" keeps "v12.pdf" in view. Short text is unchanged.
- */
 export const middleTruncate = (text: string, max: number): string => {
   const chars = Array.from(text);
   if (chars.length <= max) return text;
@@ -122,14 +96,12 @@ export const middleTruncate = (text: string, max: number): string => {
     .trimStart()}`;
 };
 
-/** An amount with its unit: 3 tasks, 12 credits, or money with an ISO 4217 currency. */
 export const Amount = Schema.Union([
   Schema.Struct({ value: Schema.Number, unit: Schema.String }),
   Schema.Struct({ value: Schema.Number, currency: Schema.String }),
 ]);
 export type Amount = typeof Amount.Type;
 
-/** "3 tasks", "1,200 credits", "$0.42". */
 export const formatAmount = (amount: Amount, locale?: string) =>
   "currency" in amount
     ? formatMoney(amount.value, amount.currency, { maximumFractionDigits: 4 }, locale)

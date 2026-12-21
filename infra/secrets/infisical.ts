@@ -19,13 +19,8 @@ import {
 } from "@tom/schemas/secrets";
 import { InfrastructureConfigError, InfisicalRequestError } from "@tom/types/errors";
 
-/**
- * Response of Infisical's Universal Auth login. The token is short-lived (a
- * few minutes) and is never persisted anywhere.
- */
 const LoginResponseSchema = Schema.Struct({ accessToken: Schema.String });
 
-/** Where the bundle lives. Credentials are resolved separately. */
 export type InfisicalSettings = {
   readonly projectId: string;
   readonly environment: string;
@@ -33,11 +28,6 @@ export type InfisicalSettings = {
   readonly siteUrl: string;
 };
 
-/**
- * How the deploy authenticates as the machine identity. GitHub Actions
- * provides the OIDC request pair; a developer machine does not, so it keeps
- * Universal Auth even when `INFISICAL_IDENTITY_ID` sits in `.dev.vars`.
- */
 export type InfisicalAuth =
   | {
       readonly type: "github-oidc";
@@ -52,11 +42,6 @@ export type InfisicalAuth =
       readonly clientSecret: Redacted.Redacted<string>;
     };
 
-/**
- * Deploy-time location configuration. It never holds credentials, so a
- * resource prop or state row can show where the bundle came from without
- * exposing how to read it.
- */
 export const infisicalSettings: Effect.Effect<InfisicalSettings, Config.ConfigError> = Effect.gen(
   function* () {
     const nonBlank = (option: Option.Option<string>) =>
@@ -76,16 +61,8 @@ export const infisicalSettings: Effect.Effect<InfisicalSettings, Config.ConfigEr
   },
 );
 
-/**
- * Pick the auth method. The GitHub OIDC request variables exist only inside
- * Actions, and `INFISICAL_IDENTITY_ID` selects OIDC when they do. Otherwise
- * fall back to the Universal Auth client pair.
- */
 export const resolveInfisicalAuth: Effect.Effect<InfisicalAuth, Config.ConfigError> = Effect.gen(
   function* () {
-    // A GitHub secret that was never created reaches the job as an empty
-    // string. Treat it as absent so the documented Universal Auth fallback
-    // still works before the OIDC identity is configured.
     const identityId = yield* Config.option(Config.String("INFISICAL_IDENTITY_ID")).pipe(
       Effect.map(Option.filter((value) => value.trim() !== "")),
     );
@@ -115,15 +92,10 @@ export const resolveInfisicalAuth: Effect.Effect<InfisicalAuth, Config.ConfigErr
 );
 
 export type SecretBundleProps = {
-  /** Infisical project the secrets live in. */
   projectId: string;
-  /** Infisical environment slug (for example `prod`). */
   environment: string;
-  /** Folder path inside the environment. Defaults to `/`. */
   secretPath?: string;
-  /** Infisical origin. Defaults to `https://app.infisical.com`. */
   siteUrl?: string;
-  /** List secrets in every descendant folder. Defaults to `false`. */
   recursive?: boolean;
 };
 
@@ -133,9 +105,7 @@ export type SecretBundleAttributes = {
   readonly secretPath: string;
   readonly secretCount: number;
   readonly keys: readonly string[];
-  /** SHA-256 hex of `json`, used as the drift digest. */
   readonly digest: string;
-  /** Sorted-key JSON object of every secret value. */
   readonly json: Redacted.Redacted<string>;
 };
 
@@ -147,14 +117,6 @@ export type SecretBundle = Resource<
   Providers
 >;
 
-/**
- * A read-only snapshot of an Infisical folder, shaped as the JSON bundle the
- * Cloudflare Secrets Store carries.
- *
- * The resource never writes to Infisical: `delete` is a no-op and reconcile
- * only lists. The bundle value is stored in Alchemy state (under the
- * `Redacted` marker) so plan/apply can reuse it without another API call.
- */
 export const SecretBundle = Resource<SecretBundle>("Infisical.SecretBundle");
 
 export class Providers extends Provider.ProviderCollection<Providers>()("Infisical") {}
@@ -185,7 +147,6 @@ const ensureOk = (
         ),
       );
 
-/** GitHub's OIDC endpoint returns the signed identity token as `value`. */
 const GitHubOidcTokenSchema = Schema.Struct({ value: Schema.String });
 
 const requestGitHubIdentityToken = (
@@ -280,7 +241,6 @@ const listSecrets = (
     return yield* HttpClientResponse.schemaBodyJson(InfisicalSecretsResponseSchema)(ok);
   });
 
-/** Fail closed before a partial or empty bundle can seed the store. */
 const toRecord = (
   secrets: InfisicalSecretsResponse["secrets"],
 ): Effect.Effect<Record<string, string>, InfrastructureConfigError> => {
@@ -308,10 +268,6 @@ const toRecord = (
   return Effect.succeed(Object.fromEntries(record));
 };
 
-/**
- * Sorted-key JSON: stable across Infisical response ordering so the digest
- * only changes when a secret value changes.
- */
 const toSortedJson = (record: Record<string, string>): string => {
   const sorted = Object.keys(record)
     .sort((left, right) => (left < right ? -1 : left > right ? 1 : 0))
@@ -350,12 +306,6 @@ const buildAttributes = (
     };
   });
 
-/**
- * Read the bundle outside the provider lifecycle, for deploy-time props that
- * need concrete values before apply (worker env splits, Hyperdrive origin).
- * It shares the same login and list path as reconcile and provides its own
- * HTTP and digest services so a stack can call it during planning.
- */
 export const fetchSecretBundle = (
   settings: InfisicalSettings,
   props: SecretBundleProps,
@@ -377,26 +327,14 @@ export const SecretBundleProvider = () =>
   Provider.effect(
     SecretBundle,
     Effect.gen(function* () {
-      // Missing credentials fail the deploy before any resource is planned.
       const settings = yield* infisicalSettings.pipe(Effect.orDie);
       const auth = yield* resolveInfisicalAuth.pipe(Effect.orDie);
 
       return {
-        // Props only say where to read. Contents change without them, so a
-        // deploy must re-read unless the engine has no resolved props yet.
-        // Returning noop here would freeze the bundle at its first deploy.
         diff: ({ news }) =>
           Effect.succeed(isResolved(news) ? ({ action: "update" } as const) : undefined),
-        // Every attribute is a snapshot of the folder, so none is stable
-        // across an update: a changed environment or path must expose fresh
-        // downstream values, not the previous bundle.
         reconcile: Effect.fn(function* ({ news, output }) {
           const next = yield* buildAttributes(settings, news, auth);
-          // Idempotent on both identity and contents: an unchanged source
-          // reuses the stored output, so a deploy that only re-reads
-          // Infisical writes no state change. A changed project, environment
-          // or path must still return fresh attributes even when the folder
-          // happens to hold identical values.
           const sameSource =
             output !== undefined &&
             output.projectId === next.projectId &&
@@ -412,8 +350,6 @@ export const SecretBundleProvider = () =>
           return next;
         }),
         read: Effect.fn(function* ({ olds, output }) {
-          // No ownership tags exist on the Infisical side: only a resource
-          // this stack already owns is re-read, and only to surface drift.
           if (output === undefined) return undefined;
           return yield* buildAttributes(settings, olds, auth);
         }),
@@ -422,10 +358,6 @@ export const SecretBundleProvider = () =>
     }),
   );
 
-/**
- * Infisical providers. The resource needs an HTTP client and WebCrypto, so the
- * collection layer provides both and stays self-contained.
- */
 export const providers = () =>
   Layer.effect(Providers, Provider.collection([SecretBundle])).pipe(
     Layer.provide(SecretBundleProvider()),

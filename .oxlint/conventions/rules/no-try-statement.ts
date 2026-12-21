@@ -1,11 +1,6 @@
 import { defineRule } from "@oxlint/plugins";
 import type { ESTree } from "@oxlint/plugins";
 
-/**
- * Effect models failure as a typed channel. A `try`/`catch` erases the error
- * type and bypasses the logging context. Browser DOM and parser boundaries
- * (`apps/web`, the vendored lint helpers) keep it.
- */
 const effectSurfaces = [
   /\/apps\/(?:api|adapter)\/src\//u,
   /\/packages\/(?:arena|constants|db|icons|schemas|types|ui|utils)\/src\//u,

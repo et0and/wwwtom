@@ -32,7 +32,6 @@ const styles = stylex.create({
   },
   alignStart: { right: "auto", left: 0 },
   alignEnd: { right: 0, left: "auto" },
-  /** Link items must not inherit link styling from the document. */
   link: { width: "100%", color: "inherit", textDecorationLine: "none" },
 });
 
@@ -85,7 +84,6 @@ export type DropdownMenuTriggerProps = Omit<
 > & {
   children?: JSX.Element;
   onClick?: JSX.EventHandler<HTMLButtonElement, MouseEvent> | undefined;
-  /** Caller styles, merged last so they win. */
   style?: stylex.StyleXStyles;
 };
 
@@ -112,9 +110,7 @@ function DropdownMenuTrigger(props: DropdownMenuTriggerProps): JSX.Element {
 
 export type DropdownMenuContentProps = Omit<JSX.HTMLAttributes<HTMLDivElement>, "style"> & {
   children?: JSX.Element;
-  /** Horizontal edge the menu aligns to. Use end for right-edge triggers. */
   align?: "start" | "end" | undefined;
-  /** Caller styles, merged last so they win. */
   style?: stylex.StyleXStyles;
 };
 
@@ -172,7 +168,6 @@ export type DropdownMenuItemProps = Omit<
   href?: string;
   variant?: TomuiDropdownVariant;
   onClick?: JSX.EventHandler<HTMLButtonElement, MouseEvent> | undefined;
-  /** Caller styles, merged last so they win. */
   style?: stylex.StyleXStyles;
 };
 
@@ -246,7 +241,6 @@ export type DropdownMenuCheckboxItemProps = {
   defaultChecked?: boolean;
   onCheckedChange?: (checked: boolean) => void;
   disabled?: boolean;
-  /** Caller styles, merged last so they win. */
   style?: stylex.StyleXStyles;
 };
 
@@ -328,7 +322,6 @@ export type DropdownMenuRadioItemProps = Omit<
   "style"
 > & {
   children?: JSX.Element;
-  /** Caller styles, merged last so they win. */
   style?: stylex.StyleXStyles;
   value: string;
 };
@@ -367,7 +360,6 @@ function DropdownMenuRadioItem(props: DropdownMenuRadioItemProps): JSX.Element {
 export type DropdownMenuLabelProps = Omit<JSX.HTMLAttributes<HTMLDivElement>, "style"> & {
   children?: JSX.Element;
   inset?: boolean;
-  /** Caller styles, merged last so they win. */
   style?: stylex.StyleXStyles;
 };
 
@@ -389,7 +381,6 @@ function DropdownMenuLabel(props: DropdownMenuLabelProps): JSX.Element {
 }
 
 export type DropdownMenuSeparatorProps = Omit<JSX.HTMLAttributes<HTMLHRElement>, "style"> & {
-  /** Caller styles, merged last so they win. */
   style?: stylex.StyleXStyles;
 };
 
@@ -401,7 +392,6 @@ function DropdownMenuSeparator(props: DropdownMenuSeparatorProps): JSX.Element {
 
 export type DropdownMenuShortcutProps = Omit<JSX.HTMLAttributes<HTMLSpanElement>, "style"> & {
   children?: JSX.Element;
-  /** Caller styles, merged last so they win. */
   style?: stylex.StyleXStyles;
 };
 

@@ -1,9 +1,5 @@
 import { vi } from "vitest";
 
-// @cf-wasm/photon only loads inside the Cloudflare Workers runtime, so the
-// adapter's image integration imports it at module scope. The stub keeps the
-// crop/resize contract and returns a solid red 240x135 frame, which lets the
-// RGB565 encoder be asserted end to end.
 vi.mock("@cf-wasm/photon", () => {
   const framePixels = 240 * 135;
   const rgba = Uint8Array.from({ length: framePixels * 4 }, (_, index) =>

@@ -68,8 +68,6 @@ describe("og integration", () => {
     const [sophieUrl] = fetchMock.mock.calls[0] as [string, RequestInit];
     expect(new URL(sophieUrl).searchParams.get("template")).toBe("sophie");
 
-    // Absent template must stay absent so the API's Referer-based
-    // auto-select survives the hop instead of being forced to "default".
     await app.fetch(requestWithEnv("http://localhost/og?title=Hi", env));
     const [defaultUrl] = fetchMock.mock.calls[1] as [string, RequestInit];
     expect(new URL(defaultUrl).searchParams.has("template")).toBe(false);

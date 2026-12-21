@@ -1,16 +1,7 @@
 import * as stylex from "@stylexjs/stylex";
 
-/**
- * OS dark-mode query. Matches `initColorMode()` in ../utils/color-mode.ts,
- * which follows the OS setting and offers no user override, so this replaces
- * the old `light-dark()` pairs without changing behaviour.
- */
 const DARK = "@media (prefers-color-scheme: dark)";
 
-/**
- * Text colour tokens. Names keep the `--` prefix so existing consumers that
- * read `var(--text-color-tomui-*)` directly still resolve.
- */
 export const textColors = stylex.defineVars({
   "--text-color-tomui-default": {
     default: "var(--color-neutral-900, oklch(21% 0.006 285.885))",

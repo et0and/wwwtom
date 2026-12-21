@@ -23,7 +23,6 @@ export interface TomuiTabsVariantsProps {
 export type TabsItem = {
   value: string;
   label: JSX.Element;
-  /** Caller styles, merged last so they win. */
   style?: stylex.StyleXStyles;
   disabled?: boolean;
 };
@@ -57,7 +56,6 @@ const styles = stylex.create({
   rootSegmented: { boxShadow: "0 0 0 1px " + hairline70 },
   rootSegmentedSm: { borderRadius: "0.375rem" },
   rootSegmentedBase: { borderRadius: "0.5rem" },
-  /** Fixed background behind the scrollable tab list, so it never scrolls away. */
   pill: {
     position: "absolute",
     insetInline: 0,
@@ -128,14 +126,6 @@ const styles = stylex.create({
   tabUnderlineSelected: { color: defaultTextColor },
 });
 
-/**
- * Flat per-axis maps, looked up by `merged.size`/`merged.variant` directly.
- * The StyleX babel plugin cannot statically resolve a style chosen by a
- * nested ternary (`cond ? (cond2 ? a : b) : c`) or by a derived function's
- * return value as the lookup key — only a single ternary over a direct
- * `merge()` prop, or a map indexed by one, compiles. See
- * `packages/ui/src/DESIGN.md`.
- */
 const rootSegmentedSizeStyles = { sm: styles.rootSegmentedSm, base: styles.rootSegmentedBase };
 const pillSizeStyles = { sm: styles.pillSm, base: styles.pillBase };
 const listSegmentedSizeStyles = { sm: styles.listSegmentedSm, base: styles.listSegmentedBase };
@@ -157,7 +147,6 @@ export type TabsProps = TomuiTabsVariantsProps & {
   activateOnFocus?: boolean;
   orientation?: "horizontal" | "vertical";
   children?: JSX.Element;
-  /** Caller styles, merged last so they win. */
   style?: stylex.StyleXStyles;
 };
 
@@ -318,7 +307,6 @@ export function Tabs(props: TabsProps): JSX.Element {
 export type TabsContentProps = {
   value: string;
   children?: JSX.Element;
-  /** Caller styles, merged last so they win. */
   style?: stylex.StyleXStyles;
   forceMount?: boolean;
 };

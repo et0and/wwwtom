@@ -57,7 +57,6 @@ describe("renderTiptapHtml", () => {
     expect(await render(doc({ type: "paragraph" }))).toBe("<p></p>");
   });
 
-  // Shiki engine init takes seconds on cold CI runners — allow a minute.
   it("highlights code blocks with filename and line numbers", { timeout: 60000 }, async () => {
     const html = await render({
       type: "doc",
@@ -120,7 +119,6 @@ describe("renderTiptapHtml", () => {
     expect(html).toContain("const x = 1;");
   });
 
-  // Shiki engine init takes seconds on cold CI runners — allow a minute.
   it("highlights every bundled language and alias", { timeout: 60000 }, async () => {
     const languages = [
       "typescript",

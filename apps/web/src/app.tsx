@@ -29,8 +29,6 @@ function RootLayout(props: { children: import("@solidjs/web").JSX.Element }) {
 }
 
 export default function App() {
-  // On the server each request owns its query cache (locals.queryClient);
-  // outside a request scope this is the shared fallback client.
   const client = getQueryClient();
 
   return (

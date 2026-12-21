@@ -11,10 +11,6 @@ import {
   tableRowVariants,
 } from "../table";
 
-/**
- * StyleX compiles to opaque hashed class names and jsdom loads no stylesheet,
- * so these assert on observable output: the class list and behaviour.
- */
 const callerStyles = stylex.create({ override: { outlineWidth: "3px" } });
 
 const classList = (element: Element): string[] =>

@@ -70,11 +70,6 @@ const stepNamed = (workflow: ParsedWorkflow, job: string, name: string) => {
   return { ...step, run: step.run };
 };
 
-/**
- * Stack names from a `a && b` chain, in command order. Both the root scripts
- * (`pnpm run deploy:x`) and generated workflows (`pnpm deploy:x --yes`) use
- * this shape, so one parser checks every chain.
- */
 const chainStacks = (verb: "deploy" | "destroy", chain: string): ReadonlyArray<string> =>
   chain.split(/ &&\s*/).map((command) => {
     const match = new RegExp(`^pnpm (?:run )?${verb}:([a-z-]+)(?: --yes)?$`).exec(command);

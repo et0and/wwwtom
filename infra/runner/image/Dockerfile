@@ -12,15 +12,11 @@ ARG DOCKER_ROOTLESS_SHA256=15a5cb81f2c5cf15ea21427f2e8241eac0deb2221175f993b5e76
 ARG BUILDX_VERSION=0.36.1
 ARG BUILDX_SHA256=48af8a397ebd60178778bf63611dbcebe5f5e7a9be90eb9147b24b9587455778
 
-# Root is required at runtime: boot-docker.sh drops to the `runner` user via
-# runuser for the rootless Docker daemon and the actions runner.
 # hadolint ignore=DL3002
 USER 0
 
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 
-# apt versions are left unpinned on purpose: the sandbox base image is
-# digest-pinned above, so package versions are deterministic at build time.
 # hadolint ignore=DL3008
 RUN set -eux; \
     apt-get update; \
@@ -75,5 +71,4 @@ COPY --chmod=0755 run-actions-runner.sh /usr/local/bin/run-actions-runner
 ENV DOCKER_HOST=unix:///run/user/1001/docker.sock \
     XDG_RUNTIME_DIR=/run/user/1001
 
-# Keep the Sandbox ENTRYPOINT; it starts this command as a managed child.
 CMD ["/usr/local/bin/boot-docker"]

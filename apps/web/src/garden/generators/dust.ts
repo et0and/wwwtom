@@ -2,10 +2,6 @@ import type { Generator } from "../types";
 
 const NOISES = ["pink", "brown"] as const;
 
-/**
- * A sparse, airy texture. Ambient: a drifting metallic ring and the occasional
- * crackle pop, washed in a long reverb, with a thin layer of air on top.
- */
 export const dust: Generator = {
   id: "dust",
   title: "Dust",
@@ -18,7 +14,6 @@ export const dust: Generator = {
       wet: rng.range(0.45, 0.8),
     }).connect(output);
 
-    // A resonant ring: noise through a narrow bandpass that drifts.
     const ringFilter = new tone.Filter({
       frequency: rng.range(600, 3200),
       type: "bandpass",
@@ -34,7 +29,6 @@ export const dust: Generator = {
     }).connect(ringFilter.frequency);
     drift.start();
 
-    // Crackle: sparse noise pops on a slow grid.
     const popFilter = new tone.Filter({
       frequency: rng.range(1500, 6000),
       type: "bandpass",
@@ -50,7 +44,6 @@ export const dust: Generator = {
       if (rng.chance(crackle)) pop.triggerAttackRelease("32n", time, rng.range(0.1, 0.5));
     }, "16n");
 
-    // A thin layer of air on top.
     const airFilter = new tone.Filter({
       frequency: rng.range(3000, 9000),
       type: "highpass",

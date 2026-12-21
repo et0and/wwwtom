@@ -16,7 +16,6 @@ type PhotonModule = typeof import("@cf-wasm/photon");
 
 const FRAME_IMAGE_CACHE_CONTROL = "public, max-age=3600, s-maxage=604800";
 
-/** are.na serves block images from these hosts. Anything else is refused. */
 const IMAGE_HOSTS = new Set([
   "cdn.are.na",
   "images.are.na",
@@ -31,10 +30,6 @@ const FrameImageParamsSchema = Schema.toStandardSchemaV1(
 const isFrameImageHost = (url: URL): boolean =>
   url.protocol === "https:" && (IMAGE_HOSTS.has(url.hostname) || url.hostname.endsWith(".are.na"));
 
-/**
- * 16-bit RGB, high byte first: the panel's DMA order. The firmware pushes
- * these bytes without decoding or byte-swapping.
- */
 const toRgb565 = (rgba: Uint8Array): Uint8Array<ArrayBuffer> => {
   const pixelCount = ARENA_FRAME_WIDTH * ARENA_FRAME_HEIGHT;
   const frame = new Uint8Array(pixelCount * 2);
@@ -50,7 +45,6 @@ const toRgb565 = (rgba: Uint8Array): Uint8Array<ArrayBuffer> => {
   return frame;
 };
 
-/** Centre-crop to the panel's 16:9, so nothing is stretched. */
 const cropToFrame = (photon: PhotonModule, image: PhotonImageType): PhotonImageType => {
   const width = image.get_width();
   const height = image.get_height();

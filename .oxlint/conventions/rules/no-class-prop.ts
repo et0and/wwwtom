@@ -6,10 +6,6 @@ const testPath = /\/(?:__tests__|test)\//u;
 
 const normalize = (value: string) => value.split("\\").join("/");
 
-/**
- * TomUI components take `style?: StyleXStyles`. A `class` prop is the old
- * escape hatch: it bypasses the style cascade and resolves to nothing.
- */
 export const noClassProp = defineRule({
   meta: {
     type: "problem",

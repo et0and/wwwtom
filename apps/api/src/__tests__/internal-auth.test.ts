@@ -3,7 +3,6 @@ import { app } from "../index";
 import { requestWithEnv, testEnv } from "../test/helpers";
 import { INTERNAL_TOKEN_HEADER } from "@tom/constants/headers";
 
-/** A body that passes the route schema, so the token guard is what rejects. */
 const validPostBody = JSON.stringify({
   slug: "hello-world",
   title: "Hello",
@@ -49,9 +48,6 @@ describe("internal token auth", () => {
   });
 
   it("rejects a malformed body before the token lookup", async () => {
-    // Elysia parses and validates before beforeHandle runs, so a malformed
-    // body is a 400 even without a token. That is the intended order: the
-    // worker never reaches Better Auth or D1 for input it cannot decode.
     const response = await app.fetch(
       requestWithEnv("http://localhost/posts", testEnv(), {
         method: "POST",
@@ -64,9 +60,6 @@ describe("internal token auth", () => {
   });
 
   it("leaves /og public for social crawlers", async () => {
-    // The OG image route must be reachable without the token — Twitter,
-    // Slack and iMessage fetch og:image URLs with no auth headers. (The
-    // route then generates or 502s on font fetch, but never 401s.)
     const og = await app.fetch(requestWithEnv("http://localhost/og", testEnv()));
     expect(og.status).not.toBe(401);
   });

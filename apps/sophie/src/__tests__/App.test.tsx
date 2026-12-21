@@ -4,9 +4,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { queryClient } from "../data/query-client";
 import { App } from "../App";
 
-// The App shell owns live-network useQuery calls through these fetchers;
-// stub them so the shell tests never touch the network and each test owns
-// a cleared cache (see beforeEach).
 vi.mock("../posts/posts", async (importOriginal) => {
   const original = await importOriginal<typeof import("../posts/posts")>();
   return {

@@ -1,22 +1,6 @@
 @import "./preflight.css";
 @import "./tomui-binding.css";
 
-/*
- * TomUI Component Library Styles.
- * Ported from Cloudflare Tomui (MIT) to Solid.
- *
- * preflight.css provides the baseline reset, then tomui-binding.css carries
- * the TomUI design tokens. Consumers import only this file.
- */
-
-/*
- * Base clickable affordances.
- *
- * Scoped to Tomui-rendered elements via the [data-tomui-component] and
- * [data-tomui-part] data attributes. Components opt in by setting these
- * attributes on their interactive roots/parts, which gives us a stable,
- * library-owned scoping primitive that doesn't couple to class names.
- */
 :where(
     a[href],
     button,
@@ -44,7 +28,6 @@
   cursor: pointer;
 }
 
-/* iOS Safari auto-zooms focused controls under 16px. Hold 16px on touch. */
 @media (pointer: coarse) {
   input,
   select,

@@ -53,7 +53,6 @@ const styles = stylex.create({
   },
   commandRow: { display: "inline-flex", minWidth: 0, alignItems: "baseline", gap: "0.5rem" },
   commandPrompt: { color: textColors["--text-color-tomui-subtle"], userSelect: "none" },
-  /** The command scrolls rather than wraps, so its scrollbar is hidden. */
   commandText: {
     overflowX: "scroll",
     fontSize: "0.875rem",
@@ -63,8 +62,6 @@ const styles = stylex.create({
     "::-webkit-scrollbar": { display: "none" },
   },
   checkMark: {
-    // StyleX only accepts from/to frames, so the three-step bounce is defined
-    // in tomui-binding.css and referenced by name.
     animationName: "bounce-in",
     animationDuration: "0.4s",
     animationTimingFunction: "ease-out",
@@ -73,13 +70,6 @@ const styles = stylex.create({
 });
 
 export interface TomuiEmptyVariantsProps {
-  /**
-   * Size of the empty state container.
-   * - `"sm"` — Compact empty state for smaller containers
-   * - `"base"` — Default empty state size
-   * - `"lg"` — Large empty state for prominent placement
-   * @default "base"
-   */
   size?: TomuiEmptySize;
 }
 
@@ -94,31 +84,12 @@ export function emptyVariants(props: TomuiEmptyVariantsProps = {}) {
   return [styles.root, sizeStyles[merged.size]];
 }
 
-/**
- * Empty state component props.
- *
- * @example
- * ```tsx
- * <Empty
- *   icon={<PackageIcon />}
- *   title="No packages found"
- *   description="Get started by installing your first package."
- *   commandLine="npm install @tom/ui"
- * />
- * ```
- */
 export interface EmptyProps extends TomuiEmptyVariantsProps {
-  /** Decorative icon displayed above the title. */
   icon?: JSX.Element;
-  /** Primary heading text for the empty state. */
   title: string;
-  /** Secondary description text displayed below the title. */
   description?: string;
-  /** Shell command displayed in a copyable code block. */
   commandLine?: string;
-  /** Additional content (buttons, links) rendered below the description. */
   contents?: JSX.Element;
-  /** Caller styles, merged last so they win. */
   style?: stylex.StyleXStyles;
   ref?: HTMLDivElement | ((element: HTMLDivElement) => void) | undefined;
 }
@@ -161,14 +132,6 @@ function CopyMarkIcon(): JSX.Element {
   );
 }
 
-/**
- * Placeholder shown when a list, table, or page has no content to display.
- *
- * @example
- * ```tsx
- * <Empty title="No results found" description="Try adjusting your search." />
- * ```
- */
 export function Empty(props: EmptyProps): JSX.Element {
   const merged = merge({ size: TOMUI_EMPTY_DEFAULT_VARIANTS.size }, props);
   const rest = omit(

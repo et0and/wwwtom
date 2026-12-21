@@ -1,20 +1,7 @@
 import * as stylex from "@stylexjs/stylex";
 
-/**
- * OS dark-mode query. Matches `initColorMode()` in ../../utils/color-mode.ts,
- * which follows the OS setting and offers no user override, so this replaces
- * the old `light-dark()` pairs without changing behaviour.
- */
 const DARK = "@media (prefers-color-scheme: dark)";
 
-/**
- * TomUI's neutral-scale literals. tomui-binding.css's `@theme` block used to
- * be the source of truth for these; now that it's gone, these fallbacks are
- * the effective values, so every reference to a step must share one literal.
- * Steps 25, 150, and 800 have no prior `@theme` entry; 25 and 150 keep the
- * single value their call sites already agreed on, and 25's dark-mode call
- * site is corrected to match (see colors.stylex.ts task-1 notes in the PR).
- */
 const NEUTRAL = {
   25: "oklch(98.75% 0 0)",
   50: "oklch(98.75% 0 0)",
@@ -31,19 +18,9 @@ const NEUTRAL = {
   1000: "oklch(10% 0 0)",
 } as const;
 
-/**
- * Surface, line, state, and badge colour tokens. Names keep the `--` prefix so
- * existing consumers that read `var(--color-tomui-*)` directly still resolve.
- */
 export const colors = stylex.defineVars({
-  /** Tailwind's own text-white and text-black, which several badges relied on. */
   "--color-white": "#fff",
   "--color-black": "#000",
-  /**
-   * TomUI's own neutral and blue primitives. These were already declared in
-   * tomui-binding.css; they are TomUI values, not Tailwind's default palette.
-   * Only the steps the design system actually uses are carried over.
-   */
   "--color-tomui-neutral-450": NEUTRAL[450],
   "--color-tomui-neutral-750": NEUTRAL[750],
   "--color-tomui-neutral-850": NEUTRAL[850],

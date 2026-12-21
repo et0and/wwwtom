@@ -1,17 +1,11 @@
 import type { ToneModule } from "./types";
 
-/**
- * A layered piano-ish voice. A single oscillator cannot sound like a piano,
- * so three parts stack: a long body of low partials, a short shimmer of high
- * partials, and a soft noise transient for the hammer. Callers add reverb.
- */
 export interface PianoVoice {
   play(note: string, time: number, duration: number, velocity: number): void;
   releaseAll(time?: number): void;
   dispose(): void;
 }
 
-/** A bell/celesta voice: FM with a bright attack and a long, ringing tail. */
 export interface BellVoice {
   play(note: string, time: number, duration: number, velocity: number): void;
   dispose(): void;

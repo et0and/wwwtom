@@ -4,12 +4,6 @@ import { logLevelFromEnv, otelConfigFromEnv } from "@tom/utils/logging";
 import type { LogContext } from "@tom/utils/logging";
 import { createRequestQueryClient } from "./data/query-client";
 
-/**
- * Per-request server middleware (start mode). Runs inside the request-event
- * scope for every dispatched request so getRequestEvent() answers everywhere.
- * It builds the request's LogContext (requestId plus method/path) so SSR
- * adapter calls export to observability with the same annotations as web.
- */
 export default async function middleware(event: RequestEvent, next: () => Promise<Response>) {
   const request = event.request;
   const env: CloudflareEnv = {
@@ -35,8 +29,6 @@ export default async function middleware(event: RequestEvent, next: () => Promis
     ...(otel && { otel }),
   };
   event.locals.logContext = logContext;
-  // One fresh query cache per request so parallel SSR renders never share
-  // cache state (Solid 2 request scopes are async-local).
   event.locals.queryClient = createRequestQueryClient();
   return next();
 }

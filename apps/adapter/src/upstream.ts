@@ -14,9 +14,7 @@ export type ProxyUpstreamOptions = {
   readonly bodyMode: BodyMode;
   readonly unavailableMessage: string;
   readonly context: LogContext;
-  /** Gate that must pass before the hop, e.g. origin or callback checks. */
   readonly gate?: Effect.Effect<void, AdapterError>;
-  /** Override the body reader, e.g. when a gate already read the body. */
   readonly bodyReader?: (request: Request) => Effect.Effect<BodyInit | undefined, AdapterError>;
 };
 
@@ -34,11 +32,6 @@ const readBody = (
     : Effect.tryPromise({ try: () => request.text(), catch: failure });
 };
 
-/**
- * One upstream hop. Every proxy in the adapter (CMS writes, authored reads,
- * media bytes, auth) shares the fetch, error mapping and response copy; only
- * the gate, path and body handling differ.
- */
 export const proxyUpstream = (options: ProxyUpstreamOptions): Promise<Response> => {
   const url = new URL(options.request.url);
 

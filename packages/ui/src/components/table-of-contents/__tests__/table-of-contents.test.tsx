@@ -3,11 +3,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as stylex from "@stylexjs/stylex";
 import { TableOfContents, tocItemVariants } from "../table-of-contents";
 
-/**
- * StyleX compiles to opaque hashed class names and jsdom loads no stylesheet,
- * so these assert on observable output: the class list, DOM attributes, and
- * behaviour.
- */
 const callerStyles = stylex.create({ override: { outlineWidth: "3px" } });
 
 const classList = (element: Element): string[] =>
@@ -19,11 +14,6 @@ const headings = [
   { id: "usage", label: "Usage", level: 3 },
 ];
 
-/**
- * jsdom ships no IntersectionObserver. The component only constructs one when
- * `activeId` is uncontrolled, so tests that pass `activeId` never touch this;
- * this stub covers the uncontrolled-scroll-tracking path.
- */
 class IntersectionObserverStub {
   observe(): void {}
   disconnect(): void {}

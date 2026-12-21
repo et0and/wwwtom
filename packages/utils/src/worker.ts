@@ -14,10 +14,6 @@ import type { CloudflareEnv } from "./config";
 export const runEffect = <A, E>(effect: Effect.Effect<A, E>, context: LogContext): Promise<A> =>
   Effect.runPromise(withLogging(effect, context));
 
-/**
- * Build the logging context for a request from the requestId/sessionId/userId,
- * method/path/url, and OTEL config attached by the worker's onRequest middleware.
- */
 export const logContextFromRequest = (request: Request, serviceName: string): LogContext => ({
   serviceName,
   ...getRequestContext(request),
@@ -55,13 +51,8 @@ export const sendErrorAlert = (
     .catch(() => undefined);
 };
 
-/** Axiom organization slug for dashboard links in Telegram error alerts. */
 const AXIOM_ORG = "yufugumi-tchp";
 
-/**
- * Dashboard buttons for error alerts. The Cloudflare link needs no account
- * ID (`:account` resolves in the dashboard).
- */
 export const dashboardLinks = (): readonly AlertLink[] => [
   { text: "Axiom logs", url: `https://app.axiom.co/${AXIOM_ORG}/query` },
   {
@@ -70,11 +61,6 @@ export const dashboardLinks = (): readonly AlertLink[] => [
   },
 ];
 
-/**
- * Build alert details from the request logging context plus the route and
- * status, so Telegram errors carry the requestId that correlates Axiom
- * logs/traces and Workers Logs.
- */
 export const errorDetailsFromRequest = (
   request: Request,
   options?: { service?: string; status?: number },
@@ -91,11 +77,6 @@ export const errorDetailsFromRequest = (
   };
 };
 
-/**
- * Cloudflare passes (request, env, ctx) to the worker's fetch handler.
- * Elysia only forwards the Request, so the env is attached to the request
- * by the default export wrapper and read back here.
- */
 export type RequestWithEnv = Request & { env: CloudflareEnv };
 
 export const attachRequestEnv = (request: Request, env: CloudflareEnv): RequestWithEnv => {
@@ -111,12 +92,6 @@ export const getRequestEnv = (request: Request): CloudflareEnv => {
   return env;
 };
 
-/**
- * Per-request logging context (requestId, sessionId, userId, method/path/url,
- * log level, OTEL config) attached by the worker entry's onRequest middleware
- * and read back by route handlers so every log line is correlated. Mirrors the
- * RequestWithEnv pattern.
- */
 export type RequestContext = {
   readonly requestId?: string;
   readonly sessionId?: string;
@@ -143,29 +118,16 @@ export const attachRequestContext = (request: Request, context: RequestContext):
 export const getRequestContext = (request: Request): RequestContext =>
   (request as RequestWithContext).requestContext ?? {};
 
-/**
- * Log an API failure at the level that matches its status: expected client
- * errors (4xx) are warnings, unexpected failures are errors.
- */
 export const logApiFailure = (message: string, status: number, cause?: unknown) =>
   status >= HttpStatus.BadRequest && status < HttpStatus.InternalServerError
     ? Effect.logWarning(message, cause === undefined ? { status } : { status, cause })
     : Effect.logError(message, cause === undefined ? { status } : { status, cause });
 
-/**
- * RFC 9457 problem-details response (rfc9457 §3). `type` defaults to
- * `about:blank`, the RFC's generic fallback; pass a ProblemType constant for
- * known problems. Field-level validation problems ride in the `errors`
- * extension with JSON-pointer paths.
- */
 export const toProblemResponse = (
   status: number,
   title: string,
   options: ProblemDetailsOptions = {},
 ): Response => {
-  // A response status must be a real 4xx/5xx code; anything else (a 0
-  // sentinel, a redirect class, a non-integer) would be an invalid HTTP
-  // response, so fall back to 500 at the boundary.
   const errorStatus = isErrorStatus(status) ? status : HttpStatus.InternalServerError;
   return new Response(
     JSON.stringify(
@@ -185,7 +147,6 @@ export const toProblemResponse = (
   );
 };
 
-/** RFC 9457 problem type for a wrapped error's status, when known. */
 const problemTypes = new Map<number, ProblemType>([
   [HttpStatus.BadRequest, ProblemType.Validation],
   [HttpStatus.Unauthorized, ProblemType.Unauthorized],
@@ -201,10 +162,6 @@ const ValidationProblemsSchema = Schema.Struct({
   all: Schema.Array(Schema.Struct({ path: Schema.String, message: Schema.String })),
 });
 
-/**
- * Field-level problems from an Elysia validation failure, as the RFC 9457
- * `errors` extension (JSON-pointer paths, rfc9457 §3.2).
- */
 export const toValidationProblems = (
   // oxlint-disable-next-line anti-slop/no-unknown-parameters -- boundary decodes via Schema.decodeUnknownOption, no elysia import
   error: unknown,
@@ -212,7 +169,6 @@ export const toValidationProblems = (
   const parsed = Schema.decodeUnknownOption(ValidationProblemsSchema)(error);
   if (Option.isNone(parsed) || Array.isReadonlyArrayEmpty(parsed.value.all)) return undefined;
 
-  // Dot-joined Elysia error paths become RFC 6901 JSON pointers.
   return parsed.value.all.map(({ path, message }) => ({
     detail: message,
     pointer: path === "root" ? "#" : JsonPointer.formatUriFragment(path.split(".")),
@@ -223,7 +179,6 @@ type ProblemDetailsOptions = {
   readonly [K in "type" | "detail" | "instance" | "errors"]?: ProblemDetails[K];
 };
 
-/** Human-readable message from an unknown failure (Error or string). */
 export const toErrorMessage = (cause: unknown): string => {
   if (cause === null || cause === undefined) return "unknown error";
   return cause instanceof Error ? cause.message : Inspectable.toStringUnknown(cause);

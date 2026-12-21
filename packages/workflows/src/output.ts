@@ -13,10 +13,6 @@ export const writeDefinition = (root: string, rendered: RenderedDefinition) =>
     yield* Effect.logInfo(`Wrote ${rendered.path}`);
   });
 
-/**
- * Every path the generator could own: workflow files and composite action
- * files. Hand-written files in those directories are left alone.
- */
 const candidatePaths = (root: string) =>
   Effect.gen(function* () {
     const fileSystem = yield* FileSystem.FileSystem;
@@ -35,10 +31,6 @@ const candidatePaths = (root: string) =>
     return [...workflows, ...actions.flat()];
   });
 
-/**
- * Delete generated files whose definitions are gone. The marker comment is the
- * ownership check, so hand-written workflows and actions survive.
- */
 export const removeOrphanedDefinitions = (root: string, produced: ReadonlySet<string>) =>
   Effect.gen(function* () {
     const fileSystem = yield* FileSystem.FileSystem;

@@ -7,11 +7,6 @@ import { runClient } from "@tom/utils/http";
 import { listMedia, mediaFileName } from "../posts/content";
 import { MediaThumb, filterMedia } from "./MediaView";
 
-/**
- * Existing-asset picker for the editor insert flow. Loads newest-first on
- * mount (the panel remounts per open, so the list stays fresh) and filters
- * by filename locally.
- */
 export const MediaPicker = (props: { onPick: (item: CmsMedia) => void }) => {
   const [items, setItems] = createSignal<ReadonlyArray<CmsMedia>>([]);
   const [query, setQuery] = createSignal("");

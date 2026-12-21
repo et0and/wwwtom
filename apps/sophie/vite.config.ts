@@ -9,10 +9,6 @@ if (process.cwd() !== import.meta.dirname) {
 
 export default defineConfig({
   plugins: [
-    // Start mode replaces SolidStart: it owns entries, dev SSR serving,
-    // and the production build (dist/client + dist/server). Same shape as
-    // apps/web so per-route meta tags render server-side for crawlers.
-    // StyleX before solid() so its Babel transform reaches `.stylex.ts` tokens.
     stylex.vite(stylexOptions),
     solid({ start: { middleware: "./src/middleware.ts" }, ssr: true }),
   ],

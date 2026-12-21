@@ -2,10 +2,6 @@ import { Effect } from "effect";
 import { InfrastructureConfigError } from "@tom/types/errors";
 import { parseCommaSeparated } from "@tom/schemas/env";
 
-/**
- * Resolve deploy-time secrets for both tenants. Missing or blank values fail
- * the deploy: workers must never fall back to stale or hardcoded defaults.
- */
 type TenantDeploySecrets = {
   readonly tomDevSecrets: Record<string, string>;
   readonly sophieDevSecrets: Record<string, string>;
@@ -41,20 +37,12 @@ const bundleSecret = (label: string, value: string | undefined) =>
     `${label} must be set in the secret bundle`,
   );
 
-// Per-tenant keys never reach dev worker env under their package names.
 const TENANT_KEYS = ["BETTER_AUTH_SECRET", "INTERNAL_API_TOKEN", "CMS_ADMIN_EMAILS"].flatMap(
   (key) => [`TOM_${key}`, `SOPHIE_${key}`],
 );
 
-// OpenCode Go is Tom-only and read directly from the TOM_SECRETS binding by
-// the API route; Sophie's dev worker must never receive a copy.
 const OPENCODE_GO_KEYS = ["OPENCODE_GO_BASE_URL", "OPENCODE_GO_API_KEY", "OPENCODE_GO_MODEL"];
 
-/**
- * Dev workers get plain vars: the other tenant's provider keys and all
- * per-tenant names are stripped, and the tenant's own secrets resolve under
- * the shared name. Production rides the TOM_SECRETS binding instead.
- */
 const tenantDevSecrets = (bundle: Record<string, string>, tenant: "TOM" | "SOPHIE") => {
   const foreign =
     tenant === "TOM"

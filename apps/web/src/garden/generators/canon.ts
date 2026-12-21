@@ -6,7 +6,6 @@ import { createPianoVoice } from "../voices";
 const SCALE_NAMES = Object.keys(SCALES) as ScaleName[];
 const DELAY_TIMES = ["8n", "4n", "4n."] as const;
 
-/** A short melody as scale indices, with rests. */
 const buildPhrase = (rng: Rng, notes: number[], length: number): (number | null)[] => {
   const phrase: (number | null)[] = [];
   let index = rng.int(0, notes.length - 1);
@@ -21,10 +20,6 @@ const buildPhrase = (rng: Rng, notes: number[], length: number): (number | null)
   return phrase;
 };
 
-/**
- * Two pianos play the same phrase at slightly different tempos. They start
- * together, then drift apart and back again, the way a phase piece works.
- */
 export const canon: Generator = {
   id: "canon",
   title: "Canon",

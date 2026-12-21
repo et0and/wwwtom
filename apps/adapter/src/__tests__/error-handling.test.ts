@@ -34,9 +34,6 @@ describe("adapter error handling", () => {
   });
 
   it("rejects an out-of-range page param before calling the API", async () => {
-    // The bounds live in the shared CmsPagingSchema, so the adapter rejects
-    // page=0 at its own boundary instead of forwarding a request the API would
-    // only reject anyway.
     const response = await app.fetch(
       requestWithEnv("http://localhost/content/posts?page=0", testEnv()),
     );

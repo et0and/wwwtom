@@ -1,14 +1,5 @@
 import { assert, choice, host, test, type Choice } from "@anomaly/tear/mbt";
 
-/**
- * Pass-1 stack test. It drives the running adapter (127.0.0.1:8788) with the
- * simulator switch on, so every read really hops adapter → api routes →
- * simulator fixtures over HTTP. Start the stack first:
- *
- *   pnpm --filter @tom/simulator start
- *   SIMULATOR_URL=http://127.0.0.1:8789 pnpm --filter @tom/e2e exec tsx server/adapter.ts
- */
-
 type Op = "listPosts" | "getPost" | "missingPost" | "listWorks";
 
 type Act = { readonly op: Op };
@@ -35,8 +26,6 @@ const stack = host<{ readonly base: string }, Act, Reply, Record<string, never>>
   act: async (app, action) => {
     const response = await fetch(`${app.base}${paths[action.op]}`, {
       headers: { "x-use-simulator": "1" },
-      // A server that accepts the socket and never replies would otherwise
-      // stall the run until the runner's job timeout.
       signal: AbortSignal.timeout(10_000),
     });
 
@@ -131,7 +120,5 @@ export default test<Act, Record<string, never>, { stack: typeof stack }>({
       `step ${w.step}: cache-control was ${String(result.cacheControl)}`,
     );
   },
-  check() {
-    // Per-reply contract checks only; the stack holds no cross-step state.
-  },
+  check() {},
 });

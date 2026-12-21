@@ -5,8 +5,6 @@ import { app } from "../index";
 import { requestWithEnv, testEnv } from "../test/helpers";
 import { signedSessionCookie } from "../test/session";
 
-// Only the env-to-auth construction is mocked: the real requireSession then
-// verifies the signed session cookie against the real Better Auth instance.
 vi.mock("../auth/operations", async (importOriginal) => {
   const original = await importOriginal<typeof import("../auth/operations")>();
   const { Effect } = await import("effect");
@@ -55,7 +53,6 @@ type Seed = {
 const matchStatus = (row: Row, status: string | number | null): boolean =>
   status === "all" || row["status"] === status;
 
-/** In-memory CmsD1Binding answering the status-filtered CMS reads. */
 const fakeDb = (seed: Seed): CmsD1Binding => ({
   prepare: (sql: string): CmsD1Statement => {
     const statement: CmsD1Statement = {
@@ -113,12 +110,9 @@ const authEnv = (seed: Seed) =>
     BETTER_AUTH_SECRET: AUTH_SECRET,
     GITHUB_CLIENT_ID: "test-client-id",
     GITHUB_CLIENT_SECRET: "test-client-secret",
-    // Draft reads are gated on current membership; without the allowlist the
-    // session is just a signed-in reader (fail closed, same as writes).
     CMS_ADMIN_EMAILS: "gh@tomhackshaw.com",
   });
 
-/** Production shape: auth secrets ride the TOM_SECRETS store binding. */
 const bundleEnv = (seed: Seed) =>
   testEnv({
     CMS_D1: fakeDb(seed),
@@ -143,7 +137,6 @@ const seed: Seed = {
   links: [],
 };
 
-/** A request carrying a session cookie Better Auth actually signed. */
 const adminRequest = async (url: string, env: CloudflareEnv): Promise<Request> =>
   requestWithEnv(url, env, {
     headers: { cookie: await signedSessionCookie(AUTH_SECRET) },
@@ -205,8 +198,6 @@ describe("cms admin reads", () => {
     });
 
     it("hides drafts when the signed-in user left the allowlist", async () => {
-      // The session is real and unexpired, but membership is re-checked on
-      // every read: a removed admin must lose draft access immediately.
       const env = { ...authEnv(seed), CMS_ADMIN_EMAILS: "someone-else@example.com" };
       const list = await app.fetch(await adminRequest("http://localhost/posts?status=all", env));
       expect(list.status).toBe(HttpStatus.Unauthorized);

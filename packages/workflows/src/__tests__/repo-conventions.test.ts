@@ -34,8 +34,6 @@ function walk(directory: string): string[] {
       entry.name === "node_modules" ||
       entry.name === ".git" ||
       entry.name === "dist" ||
-      // Storybook's generated manager bundle contains "@deprecated" strings.
-      // It is build output, not source, and must not fail the release pre-push scan.
       entry.name === "storybook-static"
     ) {
       return [];
@@ -50,7 +48,6 @@ const workspace = parse(read("pnpm-workspace.yaml")) as {
   catalog: Record<string, string>;
 };
 
-/** Expand one `pnpm-workspace.yaml` glob to the directories that own a manifest. */
 function expandPattern(pattern: string): string[] {
   const [first, ...rest] = pattern.split("/");
 

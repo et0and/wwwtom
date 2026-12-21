@@ -1,10 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-/**
- * The Durable Object runtime is not available under Vitest, so the sandbox
- * base is a stub. The lifecycle logic under test only uses `schedule`,
- * `deleteSchedules`, `destroy` and `ctx.storage`, which the harness supplies.
- */
 const sandboxModule = vi.hoisted(() => {
   class SandboxBase {
     async onStart(): Promise<void> {}
@@ -39,7 +34,6 @@ type Harness = {
   ctx: { storage: Storage };
 };
 
-/** A Sandbox instance without running the DO constructor. */
 const makeSandbox = (storedDeadline?: number) => {
   const values = new Map<string, number>();
   if (storedDeadline !== undefined) values.set("runnerDeadline", storedDeadline);

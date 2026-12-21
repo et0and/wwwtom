@@ -13,12 +13,6 @@ import { completeAuth } from "../guestbook/auth";
 import { endGuestbookSession, guestbookUser, signGuestbook } from "../guestbook/session";
 import { cryptoLayer } from "../runtime";
 
-/**
- * The session module owns the guestbook's transitions. These tests drive it
- * with a stub service so the failure paths run without a Postgres instance;
- * the real SQL contract is covered by @tom/db's pglite integration suite.
- */
-
 const unexpected = (operation: string) => () => Effect.die(`unexpected ${operation}`);
 
 const stubDatabase = (
@@ -205,7 +199,6 @@ describe("OAuth state validation", () => {
     );
 
     expect(error).toMatchObject({ _tag: "OAuthSessionError", message: "Invalid OAuth state" });
-    // The pending row is burned so the mismatched callback cannot be replayed.
     expect(deleteSession).toHaveBeenCalledWith("pending-1");
   });
 

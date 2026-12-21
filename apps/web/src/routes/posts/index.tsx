@@ -16,9 +16,6 @@ import { errorMessage } from "@tom/utils/http";
 import { bannerTitleStyles } from "../../chrome/layout.stylex";
 
 const styles = stylex.create({
-  // `item-center` in the original class list is a typo for `items-center` and
-  // never matched a real Tailwind utility, so no alignItems here preserves
-  // the existing (unaligned) rendering. See migration report.
   pagination: { display: "flex", justifyContent: "space-between" },
 });
 
@@ -32,11 +29,6 @@ export default function PostsHome() {
   const postsQuery = useQuery(() => ({
     queryKey: ["posts", currentPage()],
     queryFn: () => fetchPosts(currentPage(), POSTS_PAGE_SIZE),
-    // Hold the SSR stream until the list resolves, so a direct load paints
-    // with items instead of a blank spinner. No placeholderData: keeping the
-    // previous page as placeholder wedges key-change navigation on this
-    // Query version — the new page never replaces it (pinned by the
-    // pagination test below).
     deferStream: true,
   }));
 
@@ -69,8 +61,6 @@ export default function PostsHome() {
               </div>
             )}
           >
-            {/* keyed: a preloaded page swap replaces the data object without
-                toggling truthiness, which a non-keyed Show would not re-render. */}
             <Show when={postsQuery.data} keyed>
               {(postsPage) => (
                 <>

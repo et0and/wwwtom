@@ -5,10 +5,6 @@ const uiRoot = /\/packages\/ui\/src\//u;
 
 const normalize = (value: string) => value.split("\\").join("/");
 
-/**
- * Solid reads `class`; `stylex.props()` emits `className`. The two are not
- * interchangeable, so TomUI must always call `stylex.attrs()`.
- */
 export const styleXAttrs = defineRule({
   meta: {
     type: "problem",

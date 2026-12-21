@@ -1,14 +1,3 @@
-/**
- * Generate one Solid component per Phosphor icon from @phosphor-icons/core.
- *
- * Run: pnpm --filter @tom/icons generate
- *
- * Reads the catalog and the six weight SVGs per icon, then writes
- * `src/<PascalName>.tsx` with a `<PascalName>Icon` component. Generated
- * files embed the icon paths, so the library needs no runtime dependency
- * on @phosphor-icons/core. Re-run after a core version bump.
- */
-
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
@@ -16,10 +5,6 @@ import { fileURLToPath } from "node:url";
 import { icons } from "@phosphor-icons/core";
 import { ICON_WEIGHTS, type IconWeight } from "../src/types.ts";
 
-/**
- * Short aliases skip these names: each shadows a bare browser or JS
- * global (new File(), new Image(), window.scroll, ...) once imported.
- */
 const GLOBAL_ALIAS_BLOCKLIST: ReadonlyArray<string> = [
   "File",
   "Function",
@@ -34,11 +19,6 @@ const packageDir = join(dirname(fileURLToPath(import.meta.url)), "..");
 const srcDir = join(packageDir, "src");
 const socialDir = join(srcDir, "social");
 
-/**
- * Locate the @phosphor-icons/core package root through the module
- * resolver instead of assuming a node_modules layout, which differs
- * between pnpm, npm, and hoisted installs.
- */
 const atDepth = (dir: string, depth: number): string =>
   depth === 0 ? dir : atDepth(dirname(dir), depth - 1);
 
@@ -64,17 +44,11 @@ type IconPathEntry = {
   readonly opacity?: string;
 };
 
-/** One double- or single-quoted attribute value from an SVG tag. */
 const attr = (tag: string, name: string): string | undefined => {
   const match = new RegExp(`${name}="([^"]+)"|${name}='([^']+)'`).exec(tag);
   return match?.[1] ?? match?.[2];
 };
 
-/**
- * Extract path data from one weight SVG. Throws on anything unexpected
- * so an upstream format change fails the generation instead of shipping
- * an empty or broken icon.
- */
 const extractPaths = (kebab: string, weight: IconWeight): Array<IconPathEntry> => {
   const path = assetPath(kebab, weight);
   if (existsSync(path) === false)
@@ -123,7 +97,6 @@ type SocialModule = {
   readonly targets: Array<string>;
 };
 
-/** Parse one hand-curated brand alias: its imports, exports, and source targets. */
 const readSocialModule = (file: string): SocialModule => {
   const source = readFileSync(join(socialDir, file), "utf8");
   const imports = new Set<string>();

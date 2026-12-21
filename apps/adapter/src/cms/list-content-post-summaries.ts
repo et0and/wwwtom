@@ -3,7 +3,6 @@ import { POSTS_PAGE_SIZE, postQuerySchema, proxyCachedCms, toUpstreamQuery } fro
 import { sessionHeaders } from "../auth/forward";
 
 export const listPostSummariesRoute = new Elysia().get(
-  // Static before dynamic: "/content/posts/summary" must not read as a slug.
   "/content/posts/summary",
   async ({ query, request, set }) =>
     proxyCachedCms(request, set, "post summaries", (api) =>

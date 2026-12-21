@@ -5,12 +5,6 @@ import { HttpStatus } from "@tom/constants/http";
 import { HttpError } from "@tom/types/errors";
 import { adapterRequest, callSophie, runSophieRequest, runSophieRequestOrNull } from "./api";
 
-/**
- * Parse the category filter at the boundary. Invalid slugs fail fast with
- * 400 before touching the network; the shape mirrors CmsSlug, not the
- * adapter's validation body. Empty string means no filter (the picker only
- * emits null or a real slug, so this is defensive).
- */
 const decodeCategoryFilter = (
   category: string | null,
 ): Effect.Effect<CmsSlug | null, HttpError> => {
@@ -26,17 +20,10 @@ const decodeCategoryFilter = (
   );
 };
 
-/** Reserved category for standalone pages (about, etc.), branded for queries. */
 export const PAGES_CATEGORY: CmsSlug = Schema.decodeSync(CmsSlug)("pages");
 
-/** Reserved slug for the about page. Sophie edits it as a post in Camus. */
 export const ABOUT_SLUG = "about";
 
-/**
- * List published Sophie post summaries, newest first, optionally within a
- * category. Standalone pages stay hidden server-side (excludeCategory) so
- * totals match the filtered window.
- */
 export const listPosts = (
   page: number,
   category: string | null = null,
@@ -47,16 +34,13 @@ export const listPosts = (
     return adapterRequest(() => callSophie().content.posts.summary.get({ query }));
   });
 
-/** Get one published Sophie post by slug. */
 export const getPost = (slug: string): Effect.Effect<CmsPost, HttpError> =>
   adapterRequest(() => callSophie().content.posts({ slug }).get());
 
-/** List Sophie categories for post tagging. */
 export const listCategories: Effect.Effect<ReadonlyArray<CmsCategory>, HttpError> = adapterRequest(
   () => callSophie().content.categories.get(),
 );
 
-/** Promise fetchers for router preloads and TanStack query functions. */
 export const fetchPosts = (
   page: number,
   category: string | null = null,

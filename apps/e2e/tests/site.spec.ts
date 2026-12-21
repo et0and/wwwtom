@@ -1,11 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { expectNoPageErrors } from "../src/helpers";
 
-/**
- * Static pages and site chrome. These pages don't read any service data, so
- * they're the cheapest health check for the nightly run: if routing, SSR or
- * the header plumbing broke, these fail first.
- */
 test.describe("site chrome", () => {
   test("home page renders intro and nav", async ({ page }) => {
     const assertNoErrors = expectNoPageErrors(page);
@@ -15,7 +10,6 @@ test.describe("site chrome", () => {
     ).toBeVisible();
     await expect(page.getByText(/Currently based in Pōneke/)).toBeVisible();
 
-    // Nav + footer affordances.
     await expect(page.getByRole("heading", { name: "Tom Hackshaw", level: 1 })).toBeVisible();
     await expect(page.getByRole("link", { name: "Work" })).toBeVisible();
     await expect(page.getByRole("link", { name: "Writing" })).toBeVisible();

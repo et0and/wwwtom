@@ -12,7 +12,6 @@ class StubResizeObserver {
 }
 
 beforeAll(() => {
-  // jsdom has no ResizeObserver; Flow only uses it to recompute connector lines.
   vi.stubGlobal("ResizeObserver", StubResizeObserver);
 });
 

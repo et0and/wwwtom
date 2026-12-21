@@ -1,11 +1,6 @@
 import { defineRule } from "@oxlint/plugins";
 import type { ESTree } from "@oxlint/plugins";
 
-/**
- * Solid 2.0 removed the 1.x API surface wholesale. An import that still
- * resolves is the only way these names survive a typecheck (they are absent
- * from `solid-js@2`), so banning them at the import and JSX site is total.
- */
 const removedImports = new Set([
   "batch",
   "createComputed",
@@ -23,7 +18,6 @@ const removedImports = new Set([
 
 const removedJsx = new Set(["ErrorBoundary", "Index", "Suspense"]);
 
-/** `produce` lives in the store entrypoint, the rest in the main one. */
 const solidSources = new Set(["solid-js", "solid-js/store"]);
 
 export const solid2Only = defineRule({

@@ -23,12 +23,7 @@ import Kawara from "~/routes/work/wwwork/kawara";
 import Hold from "~/routes/work/wwwork/hold";
 import Worktable from "~/routes/worktable";
 
-const ignoredPrefetchError = (): void => {
-  // A failed prefetch surfaces through the query's error state — don't let
-  // the rejection fail the SSR request.
-};
-/** The app's route table (replaces SolidStart FileRoutes). Static paths are
- * declared before sibling dynamic paths so the matcher prefers them. */
+const ignoredPrefetchError = (): void => {};
 export const Router = createRouter({
   routes: [
     { path: "/", component: Home },
@@ -98,7 +93,5 @@ export const Router = createRouter({
     { path: "/worktable", component: Worktable },
     { path: "*404", component: NotFound },
   ],
-  // Router 2 only preloads a link's route `preload` through a strategy;
-  // without one, `preload={true}` anchors do nothing.
   preloadLinks: intentPreload(),
 });

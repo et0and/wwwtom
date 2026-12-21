@@ -1,36 +1,3 @@
-/**
- * Infra scan: query Cloudflare request analytics for reconnaissance and
- * probing against our hosts, and print one markdown report.
- *
- * The scheduled security sweep runs this as the single source of truth for
- * what "someone poking at our infra" looks like, so the judgement of which
- * requests are hostile lives in the repo (reviewable, diffable) rather than
- * in a prompt that drifts between runs. The sweep reads the report, decides
- * which findings warrant a change, and opens a PR against `dev`.
- *
- * A finding is a probe pattern with traffic this window. A *soft hit* is a
- * probe that answered 2xx or 3xx — a scanner walking away believing it found
- * something, which is the signal worth acting on first.
- *
- * A depleted GraphQL analytics budget is retried once after five minutes;
- * the budget is shared per account and resets on that window.
- *
- * Dependency-free (node builtins only), like scripts/pr-review.ts, so the
- * sweep runs it with plain node type stripping — no pnpm install. `.mts`
- * rather than `.ts` because this file imports (`pr-review.ts` does not), and
- * a bare `.ts` with imports under a `"type"`-less package.json makes node
- * reparse it as ESM and warn on every run.
- *
- * Run:
- *   node scripts/infra-scan.mts
- *   node scripts/infra-scan.mts --since=6h --json
- *   node scripts/infra-scan.mts --host=tom.so
- *
- * Env:
- *   CLOUDFLARE_API_TOKEN     else the local wrangler OAuth token
- *   CLOUDFLARE_ACCOUNT_ID    else discovered from GET /accounts
- */
-
 import { readFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
@@ -39,7 +6,6 @@ const GRAPHQL_URL = "https://api.cloudflare.com/client/v4/graphql";
 const ACCOUNTS_URL = "https://api.cloudflare.com/client/v4/accounts";
 const USER_AGENT = "wwwtom-infra-scan/1.0 (+https://github.com/et0and/wwwtom)";
 
-/** Probe patterns, as SQL `LIKE` matches on the request path. */
 const PROBE_PATTERNS = [
   { id: "credentialFiles", label: "credential files (.env)", like: "%.env%" },
   { id: "gitMetadata", label: "git metadata", like: "%.git%" },
@@ -58,7 +24,6 @@ const PROBE_PATTERNS = [
   { id: "cmsAdmin", label: "cms admin", like: "%/admin%" },
 ] as const;
 
-/** The repo's own zones, for the host rollup and soft-hit checks. */
 const OWN_HOST_SUFFIXES = ["tom.so", "sophie.st"] as const;
 
 type Args = {
@@ -81,9 +46,7 @@ type PatternResult = {
   id: string;
   label: string;
   total: number;
-  /** Top hosts for this pattern, so the report names where the traffic lands. */
   topHosts: ReadonlyArray<{ host: string; count: number }>;
-  /** Probe paths that answered 2xx or 3xx — the actionable hits. */
   softHits: ReadonlyArray<{ host: string; path: string; status: number; count: number }>;
 };
 
@@ -149,11 +112,6 @@ const parseArgs = (argv: ReadonlyArray<string>): Args | null => {
   return args;
 };
 
-/**
- * The local wrangler OAuth token. Reading it here is what lets the sweep run
- * with no new credential: the machine is already logged in for deploys.
- * macOS keeps it under Preferences; other platforms under the config dir.
- */
 const readWranglerToken = async (): Promise<string | null> => {
   const candidates = [
     join(homedir(), "Library", "Preferences", ".wrangler", "config", "default.toml"),
@@ -184,8 +142,6 @@ const resolveToken = async (): Promise<string> => {
   );
 };
 
-// A declaration rather than a generic arrow: `.mts` reserves `<T>` in arrow
-// position (it parses as JSX), so `<T,>` or a declaration are the fixes.
 async function request<T>(url: string, token: string, graphql?: string): Promise<T> {
   const headers = { Authorization: `Bearer ${token}`, "User-Agent": USER_AGENT };
   const init: RequestInit =
@@ -211,40 +167,23 @@ const resolveAccountId = async (token: string): Promise<string> => {
   return account.id;
 };
 
-/** `clientRequestHTTPHost` keeps an explicit port, so strip it before matching. */
 const hostnameOf = (host: string): string => host.replace(/:\d+$/, "");
 
-/**
- * One hostname has two forms in the analytics dimension: bare and with an
- * explicit port.
- */
 const hostClauses = (hostname: string): ReadonlyArray<string> => [
   `{ clientRequestHTTPHost: "${hostname}" }`,
   `{ clientRequestHTTPHost_like: "${hostname}:%" }`,
 ];
 
-/** Subdomains are separate hosts in the dimension but belong to our zones. */
 const OWN_HOST_CLAUSES = OWN_HOST_SUFFIXES.flatMap((suffix) => [
   ...hostClauses(suffix),
   `{ clientRequestHTTPHost_like: "%.${suffix}" }`,
   `{ clientRequestHTTPHost_like: "%.${suffix}:%" }`,
 ]);
 
-/**
- * One request holds every pattern's rollup via GraphQL aliases — the sweep
- * runs every 3 hours, so it should not fan out to dozens of round trips.
- */
 const buildQuery = (args: Args, sinceIso: string): string => {
   const scopedHost = args.host === null ? null : hostnameOf(args.host);
   const hostFilter = scopedHost === null ? "" : `, OR: [${hostClauses(scopedHost).join(", ")}]`;
   const window = `datetime_geq: "${sinceIso}"${hostFilter}`;
-  /**
-   * Soft hits are filtered in the query, not after it. Taking a family's top
-   * paths first let its high-volume 403s crowd a low-volume 200 out of the
-   * report, which is exactly the answer a scanner walks away believing. The
-   * own-host restriction is part of the same rule: `collect` drops foreign
-   * hosts afterwards, so without it those groups can fill all 15 slots.
-   */
   const softHitWindow =
     scopedHost === null ? `${window}, OR: [${OWN_HOST_CLAUSES.join(", ")}]` : window;
   const patternFields = PROBE_PATTERNS.map(
@@ -289,7 +228,6 @@ const collect = (
         const status = group.dimensions.edgeResponseStatus ?? 0;
         const host = group.dimensions.clientRequestHTTPHost ?? "?";
         const path = group.dimensions.clientRequestPath ?? "?";
-        // Only our hosts, and only answers a scanner reads as success.
         if (status < 200 || status >= 400 || !isOwnHost(host)) return [];
         return [{ host, path, status, count: group.count }];
       })
@@ -323,8 +261,6 @@ const count = (value: number): string => value.toLocaleString("en-US");
 
 const renderMarkdown = (report: Report): string => {
   const withTraffic = report.patterns.filter((pattern) => pattern.total > 0);
-  // One hit per pattern before any repeats: a high-volume family (credential
-  // files) must not fill the table and hide a low-volume family's soft 200.
   const softHits = withTraffic
     .flatMap((pattern) =>
       pattern.softHits.map((hit, rank) => ({ ...hit, label: pattern.label, rank })),
@@ -400,14 +336,9 @@ const renderMarkdown = (report: Report): string => {
 
 type AnalyticsBody = {
   data?: { viewer: { accounts: ReadonlyArray<Readonly<Record<string, ReadonlyArray<Group>>>> } };
-  // GraphQL answers with `errors: null` on success, so null is a real case.
   errors?: ReadonlyArray<{ message: string; extensions?: { readonly code?: string } }> | null;
 };
 
-/**
- * Cloudflare resets the shared GraphQL analytics budget on a five-minute
- * window, so a retry has to wait out the whole window to succeed.
- */
 const BUDGET_RETRY_DELAY_MS = 5 * 60_000;
 
 const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
@@ -415,11 +346,6 @@ const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout
 const isBudgetError = (body: AnalyticsBody): boolean =>
   body.errors?.some((error) => error.extensions?.code === "budget") ?? false;
 
-/**
- * The analytics API shares a five-minute query budget per account. A scan
- * that runs while another query drained it gets a `budget` error; wait for
- * the window and try once more instead of failing the whole sweep.
- */
 const queryAnalytics = async (token: string, query: string): Promise<AnalyticsBody> => {
   const body = await request<AnalyticsBody>(GRAPHQL_URL, token, query);
   if (!isBudgetError(body)) return body;

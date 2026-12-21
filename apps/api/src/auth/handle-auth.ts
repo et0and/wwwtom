@@ -6,12 +6,6 @@ import { Env } from "@tom/utils/env";
 import { getRequestEnv, logContextFromRequest, runEffect } from "@tom/utils/worker";
 import { createAuthFromEnv } from "./operations";
 
-/**
- * Better Auth endpoints (OAuth flow, session). Browsers reach them through
- * the adapter `/auth/*` proxy, which attaches the internal token — these
- * routes live inside the token-guarded group in index.ts. The public baseURL
- * is the adapter origin, so OAuth redirects stay on one cookie domain.
- */
 export const handleAuthRoute = new Elysia().all("/auth/*", ({ request }) =>
   runEffect(
     Env.make(getRequestEnv(request)).pipe(

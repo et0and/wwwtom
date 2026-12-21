@@ -18,14 +18,12 @@ const styles = stylex.create({
   root: {
     display: "grid",
     gap: "0.5rem",
-    // A checkbox or switch inside collapses to a two-column row.
     ":has(input[type=checkbox])": {
       gridTemplateColumns: "auto 1fr",
       alignItems: "center",
     },
     ":has([role=switch])": { gridTemplateColumns: "auto 1fr", alignItems: "center" },
   },
-  // controlFirst reverses the row so the control sits before the label.
   controlFirst: {
     ":has(input[type=checkbox])": {
       display: "flex",
@@ -85,9 +83,7 @@ export type FieldProps = {
   description?: JSX.Element | undefined;
   controlFirst?: boolean | undefined;
   hideLabel?: boolean | undefined;
-  /** Associates the label with its control. Caller-supplied ids win; auto-generated otherwise. */
   controlId?: string | undefined;
-  /** Caller styles, merged last so they win. */
   style?: stylex.StyleXStyles;
 };
 

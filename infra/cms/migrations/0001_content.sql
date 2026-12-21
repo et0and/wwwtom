@@ -1,6 +1,3 @@
--- 0001_content: tables for the slim Tiptap CMS (posts, works, media, categories).
--- Better Auth tables arrive in 0002_auth with the GitHub OAuth step.
-
 CREATE TABLE IF NOT EXISTS categories (
 	id TEXT PRIMARY KEY,
 	slug TEXT NOT NULL UNIQUE,

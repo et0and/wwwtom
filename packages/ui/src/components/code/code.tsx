@@ -10,7 +10,6 @@ export const TOMUI_CODE_DEFAULT_VARIANTS = {
   lang: "ts",
 } as const;
 
-/** Languages the component documents. All share one visual treatment. */
 export const TOMUI_CODE_LANGS = ["ts", "tsx", "jsonc", "bash", "css"] as const;
 
 export type TomuiCodeLang = (typeof TOMUI_CODE_LANGS)[number];
@@ -35,33 +34,16 @@ const styles = stylex.create({
     borderColor: colors["--color-tomui-fill"],
     backgroundColor: colors["--color-tomui-base"],
   },
-  /** Inset for the code inside a block. Passed to the inner Code. */
   blockInset: { padding: "0.625rem" },
   highlighted: { color: textColors["--text-color-tomui-brand"] },
 });
 
-/** Template values for `{{key}}` interpolation in `code`. */
 export type CodeValues = Record<string, { value: string; highlight?: boolean }>;
 
-/**
- * Code component props.
- *
- * @example
- * ```tsx
- * <Code code="const x = 1;" lang="ts" />
- * <Code code="export API_KEY={{apiKey}}" lang="bash"
- *   values={{ apiKey: { value: "sk_live_123", highlight: true } }}
- * />
- * ```
- */
 export interface CodeProps {
-  /** The code string to display. */
   code: string;
-  /** Language hint for the code content. All languages share one treatment. */
   lang?: TomuiCodeLang;
-  /** Template values for `{{key}}` interpolation. Values with `highlight: true` are visually emphasized. */
   values?: CodeValues;
-  /** Caller styles, merged last so they win. */
   style?: stylex.StyleXStyles;
 }
 
@@ -84,12 +66,6 @@ function renderCodeSegments(code: string, values: CodeValues | undefined): JSX.E
   );
 }
 
-/**
- * Simple code component without syntax highlighting.
- *
- * Renders code in a monospace font. For a bordered container version, use
- * `Code.Block` or `CodeBlock`.
- */
 function CodeComponent(props: CodeProps): JSX.Element {
   const merged = merge({ lang: TOMUI_CODE_DEFAULT_VARIANTS.lang }, props);
   const rest = omit(merged, "code", "lang", "style", "values");
@@ -100,30 +76,12 @@ function CodeComponent(props: CodeProps): JSX.Element {
   );
 }
 
-/**
- * CodeBlock component props — code inside a bordered container.
- *
- * @example
- * ```tsx
- * <Code.Block lang="tsx" code={`const greeting = "Hello!";`} />
- * ```
- */
 export interface CodeBlockProps {
-  /** The code string to display. */
   code: string;
-  /** Language hint for the code content. */
   lang?: TomuiCodeLang;
-  /** Caller styles, merged last so they win. */
   style?: stylex.StyleXStyles;
 }
 
-/**
- * Code block with border and background container.
- *
- * A styled wrapper around Code that adds a bordered container with surface
- * background. Useful for displaying code snippets with visual separation from
- * surrounding text.
- */
 function CodeBlockComponent(props: CodeBlockProps): JSX.Element {
   const merged = merge({ lang: TOMUI_CODE_DEFAULT_VARIANTS.lang }, props);
   return (
@@ -133,10 +91,8 @@ function CodeBlockComponent(props: CodeBlockProps): JSX.Element {
   );
 }
 
-// Export Code with Block sub-component
 export const Code = Object.assign(CodeComponent, {
   Block: CodeBlockComponent,
 });
 
-// Backward-compatible standalone export
 export const CodeBlock = CodeBlockComponent;

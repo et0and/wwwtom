@@ -1,11 +1,6 @@
 import { defineRule } from "@oxlint/plugins";
 import type { ESTree } from "@oxlint/plugins";
 
-/**
- * A route module is named for the request it answers: `verb + full path`, with
- * parameters dropped. The verb vocabulary is the one the running routes
- * already use, so a noun-named route module is the only thing this rejects.
- */
 const routeVerbs = new Set([
   "create",
   "delete",
@@ -37,7 +32,6 @@ const normalize = (value: string) => value.split("\\").join("/");
 
 const verb = (name: string) => name.split("-")[0];
 
-/** Route modules are named for the request they answer, not the noun they touch. */
 export const routeFileVerb = defineRule({
   meta: {
     type: "problem",

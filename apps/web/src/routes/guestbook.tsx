@@ -59,10 +59,6 @@ const styles = stylex.create({
 export const fetchEntries = () =>
   runAdapterRequestOrElse(() => callAdapter().guestbook.entries.get(), []);
 
-// The guestbook user lives in an adapter-domain cookie, so this must run in
-// the browser (client-only) — never preloaded server-side. A failed read
-// degrades to the signed-out state, as it did before rejected query reads
-// became render errors.
 const fetchCurrentUser = () =>
   runAdapterRequestOrElse(() => callAdapter().guestbook.me.get(), null);
 
@@ -274,8 +270,6 @@ export default function Guestbook() {
             Signatures
           </Text>
           <Loading fallback={<Loader />}>
-            {/* keyed: a signed entry replaces the data array without toggling
-                truthiness, which a non-keyed Show would not re-render. */}
             <Show when={entriesQuery.data} keyed>
               {(entries) => (
                 <Show

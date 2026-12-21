@@ -32,18 +32,11 @@ export default function PostPage() {
       if (!currentSlug) return Promise.resolve(null);
       return fetchPostBySlug(currentSlug);
     },
-    // Hold the SSR stream until the post resolves, so the <head> is flushed
-    // with title/og meta instead of an empty head.
     deferStream: true,
-    // Absent slugs settle as null data: evict fast so a freshly published
-    // slug refetches instead of replaying Not found from the cache.
     gcTime: 1000 * 60,
   }));
 
   return (
-    // Absent posts settle as null data (the fetcher maps 404s in the Effect
-    // layer): pending renders loading, settled data renders content,
-    // a rejected read renders the banner, settled null falls to not-found.
     <Errored
       fallback={(error) => (
         <DetailError kind="post" message={errorMessage(error(), "Load failed")} />
@@ -53,8 +46,6 @@ export default function PostPage() {
         <Match when={postQuery.isPending}>
           <DetailLoading />
         </Match>
-        {/* keyed: a preloaded post swap replaces the data object without
-          toggling truthiness, which a non-keyed Match would not re-render. */}
         <Match when={postQuery.data} keyed>
           {(post) => (
             <PageLayout

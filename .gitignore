@@ -20,40 +20,31 @@ effect
 *.py[cod]
 *.so
 
-# Environment
 .env
 .env*.local
 .dev.vars
 
-# dependencies
 node_modules
 __pycache__
 
-# IDEs and editors
 /.idea
 .project
 .classpath
 *.launch
 .settings/
 
-# Temp
 gitignore
 
-# System Files
 .DS_Store
 Thumbs.db
 
-# sst
 .sst
 
-# Playwright e2e artifacts (apps/e2e)
 playwright-report/
 test-results/
 blob-report/
 
-# Vitest coverage and Stryker mutation artifacts
 coverage/
 .stryker-tmp/
 
-# mutant.cafe results
 mutants.out*

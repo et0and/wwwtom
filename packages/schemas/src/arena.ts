@@ -16,18 +16,9 @@ export type PaginationAttributes = {
   readonly sort?: string;
   readonly direction?: "asc" | "desc";
   readonly forceRefresh?: boolean;
-  /**
-   * Stable cache-busting value for are.na reads. Unlike `forceRefresh`, it is
-   * not a timestamp: the same token reuses the upstream cache, and a new token
-   * (for example, a device boot) forces a fresh read.
-   */
   readonly cacheBust?: string;
 };
 
-/**
- * Response types backed by the Are.na SDK types.
- * The SDK is the source of truth for the Are.na wire contract.
- */
 export type MeApiResponse = User;
 export type GetUserApiResponse = User;
 export type GetUserFollowersApiResponse = UserListResponse;
@@ -43,12 +34,6 @@ export type ArenaBlock = Block;
 export type ArenaBlockImage = BlockImage;
 export type ArenaChannelContents = ConnectableListResponse["data"][number];
 
-/**
- * Legacy raw-fetch endpoints that the SDK does not cover.
- * These are the wire contracts the @tom/arena client parses for them.
- * Channel/User stay opaque: the SDK is the source of truth for their shape,
- * so the schemas only check they are objects and validate the envelope.
- */
 // oxlint-disable-next-line anti-slop/no-unknown-parameters -- declare guard over unknown wire data; SDK owns the Channel shape
 const isChannel = (input: unknown): input is Channel =>
   // oxlint-disable-next-line anti-slop/no-runtime-typeof -- opaque SDK type; object check is the boundary

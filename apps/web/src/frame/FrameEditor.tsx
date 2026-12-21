@@ -32,8 +32,6 @@ export function FrameEditor(props: FrameEditorProps) {
   }));
 
   const submit = (): void => {
-    // A channel is only editable in deck mode; other modes keep the channel
-    // already stored so the board's deck survives the round trip.
     const channelValue = mode() === "deck" ? channel().trim() : (props.frame.channel ?? "");
     setNotice(null);
     saveMutation.reset();

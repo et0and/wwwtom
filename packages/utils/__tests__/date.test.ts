@@ -8,7 +8,6 @@ describe("formatDate", () => {
   });
 
   it("renders the Auckland calendar day, not the UTC day", () => {
-    // 12:30 UTC is 00:30 the next day in Auckland during NZST.
     expect(formatDate("2026-09-21T12:30:00.000Z")).toContain("22 September 2026");
   });
 
@@ -18,16 +17,10 @@ describe("formatDate", () => {
   });
 
   it("reads a zone-less string as UTC, not as the host timezone", () => {
-    // Without the UTC pin this value shifts with the host zone, so the same
-    // stored timestamp renders as a different day depending on where it runs.
     expect(formatDate("2026-09-21T10:30")).toBe(formatDate("2026-09-21T10:30:00.000Z"));
   });
 
   it("renders a Date object empty", () => {
-    // Every Eden treaty client passes parseDate: false, so a timestamp
-    // arrives as the wire string. If one arrives as a Date instead, the
-    // decode rejects it and the date silently disappears — so this pins
-    // that the Date shape is not silently accepted.
     expect(formatDate(new Date("2026-09-21T10:30:00.000Z"))).toBe("");
   });
 });

@@ -10,12 +10,6 @@ import {
   unstubFetch,
 } from "../test/helpers";
 
-/**
- * The simulator branch is the only guestbook path that never touches D1, so
- * nothing else covers it. It is also the only one that trusts a shape it does
- * not own: the simulator returns DatabaseService's paged envelope, not a bare
- * array of entries.
- */
 const SIMULATOR_URL = "http://localhost:8789";
 
 const env = testEnv({ SIMULATOR_URL });
@@ -31,7 +25,6 @@ const entry = {
   updated_at: "2026-01-01T00:00:00.000Z",
 };
 
-/** The envelope apps/simulator actually returns. */
 const envelope = <T>(results: ReadonlyArray<T>) => ({
   results,
   page: 1,
@@ -55,8 +48,6 @@ describe("guestbook entries from the simulator", () => {
 
     const response = await getEntries();
     expect(response.status).toBe(200);
-    // The adapter unwraps the envelope and answers with the bare array its
-    // route response declares; the web client reads exactly that.
     const body = (await response.json()) as ReadonlyArray<{ message: string }>;
     expect(body.map((item) => item.message)).toEqual([entry.message]);
   });

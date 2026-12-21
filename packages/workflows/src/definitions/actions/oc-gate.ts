@@ -1,10 +1,5 @@
 import { compositeAction, step } from "../../builders";
 
-/**
- * Decide whether a comment should invoke an agent workflow. A composite step
- * cannot appear in `jobs.<id>.if:`, so the job runs unconditionally and every
- * step that needs the go/no-go reads `steps.<id>.outputs.triggered`.
- */
 export const ocGate = compositeAction("oc-gate", {
   name: "OpenCode gate",
   description:

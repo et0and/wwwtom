@@ -6,11 +6,6 @@ import { timingSafeEqual } from "@tom/utils/auth";
 import { Env } from "@tom/utils/env";
 import { getRequestEnv, toProblemResponse } from "@tom/utils/worker";
 
-/**
- * beforeHandle for routes only the adapter may call. Verifies the
- * {@link INTERNAL_TOKEN_HEADER} value against `INTERNAL_API_TOKEN` (from
- * TOM_SECRETS); fail-closed when the secret isn't configured.
- */
 export const requireInternalTokenBeforeHandle = async ({ request }: { request: Request }) => {
   const env = await Effect.runPromise(Env.make(getRequestEnv(request)));
   const expected = env.INTERNAL_API_TOKEN;

@@ -15,10 +15,6 @@ import { purgeCache } from "./definitions/purge-cache";
 import { release } from "./definitions/release";
 import { srht } from "./definitions/srht";
 
-/**
- * Every generated file. The drift gate covers whichever paths are listed
- * here, so adding a workflow means adding its definition.
- */
 export const definitions: ReadonlyArray<Definition> = [
   ci,
   deploy,

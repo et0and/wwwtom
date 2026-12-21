@@ -107,7 +107,6 @@ export type Fetch = (
   },
 ) => Promise<Response>;
 
-/** Run an SDK promise as an Effect, mapping SDK errors to HttpError. */
 const sdkEffect = <T>(run: () => Promise<T>): Effect.Effect<T, HttpError> =>
   Effect.tryPromise({ try: run, catch: mapArenaError });
 
@@ -123,11 +122,6 @@ type CfOptions = NonNullable<NonNullable<Parameters<Fetch>[1]>["cf"]>;
 
 const PUBLIC_CACHE_TTL_SECONDS = 86400;
 
-/**
- * Public reads may sit in the Cloudflare edge cache. The key carries no
- * credentials, so only unauthenticated requests may use it. Content is
- * held for 24 hours; errors never cache.
- */
 const publicCacheOptions = (url: string): CfOptions => ({
   cacheTtl: PUBLIC_CACHE_TTL_SECONDS,
   cacheKey: `arena:v3:public:${url}`,
@@ -137,26 +131,12 @@ const publicCacheOptions = (url: string): CfOptions => ({
 const workerCacheKey = (url: string): Request =>
   new Request(`https://arena-cache.internal/${encodeURIComponent(url)}`, { method: "GET" });
 
-/**
- * Cloudflare's per-fetch cache is zone-scoped, so reads from a worker to
- * api.are.na are not cached by `cf.cacheTtl` alone. The Workers Cache API
- * holds them for the response's own max-age, which keeps anonymous browsing
- * inside are.na's 30-requests-per-minute guest tier. Cache failures never
- * fail the read.
- */
 const readWorkerCache = async (url: string): Promise<Response | null> => {
   const cache = workerCache();
   if (!cache) return null;
   return (await cache.match(workerCacheKey(url)).catch(() => undefined)) ?? null;
 };
 
-/**
- * Store a public read for the full TTL. The Cache API honors the response's
- * own `Cache-Control` — are.na sends `max-age=300` — so the header is
- * rewritten before storing, otherwise the entry expires in five minutes.
- * The write is awaited: unlike `ctx.waitUntil`, a bare `cache.put` can be
- * terminated once the response is returned.
- */
 const writeWorkerCache = async (url: string, response: Response): Promise<void> => {
   const cache = workerCache();
   if (!cache) return;
@@ -197,8 +177,6 @@ function mapArenaError(cause: unknown): HttpError {
     return new HttpError({ message: cause.message, status: cause.status });
   }
   if (cause instanceof ArenaNetworkError) {
-    // No HTTP response arrived; 502 is the truthful status for an upstream
-    // the adapter could not reach (never use 0 as a sentinel).
     return new HttpError({ message: cause.message, status: HttpStatus.BadGateway });
   }
   return new HttpError({
@@ -247,11 +225,6 @@ const SearchSortSchema = Schema.Literals([
   "connections_count_desc",
 ]);
 
-/**
- * Decode a `<field>_<direction>` sort into one endpoint's allowlist. An unknown
- * combination yields no sort rather than an error, so a caller can ask for a
- * sort are.na does not support and still get results.
- */
 const pickSort = <TSort extends string>(
   sort: string | undefined,
   direction: string | undefined,
@@ -259,7 +232,6 @@ const pickSort = <TSort extends string>(
 ): TSort | undefined =>
   Option.getOrUndefined(Schema.decodeUnknownOption(schema)(formatSort(sort, direction)));
 
-/** Caller paging over the endpoint defaults, resolved once. */
 const resolvePagination = (options: PaginationAttributes | undefined): PaginationAttributes => ({
   ...defaultPaginationOptions,
   ...options,
@@ -325,8 +297,6 @@ export class ArenaClient implements ArenaApi {
     return async (input, init) => {
       const url = input instanceof URL ? input.href : input instanceof Request ? input.url : input;
       const method = init?.method ?? (input instanceof Request ? input.method : "GET");
-      // The SDK calls fetch with a Request and no init, so a token lives on
-      // the Request headers; checking init alone would cache private reads.
       const requestHeaders = input instanceof Request ? input.headers : init?.headers;
       const hasAuth = ArenaClient.hasAuthorizationHeader(requestHeaders);
       const shouldUseEdgeCache = method === "GET" && !hasAuth;
@@ -353,11 +323,6 @@ export class ArenaClient implements ArenaApi {
       return retryWithoutAuth(input, init, url, requestHeaders);
     };
 
-    /**
-     * A private GET that the token cannot read (401/403) still has a public
-     * twin on the other side of the same wall, so retry once from cache with
-     * the Authorization header removed.
-     */
     async function retryWithoutAuth(
       input: RequestInfo,
       init: Parameters<Fetch>[1],
@@ -593,9 +558,6 @@ export class ArenaClient implements ArenaApi {
       });
 
       return yield* Schema.decodeUnknownEffect(schema)(json).pipe(
-        // A SchemaIssue has no useful `toString`, so `String(cause)` logged a
-        // literal "undefined". Render it through Cause.pretty instead, which
-        // is what makes this diagnostic worth having.
         Effect.tapError((issue) =>
           Effect.logWarning(
             `[arena-diag] endpoint=${endpoint} decode failed cause=${Cause.pretty(Cause.fail(issue))}`,

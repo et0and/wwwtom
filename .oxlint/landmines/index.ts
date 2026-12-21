@@ -11,7 +11,6 @@ import { packageExports } from "./rules/package-exports.ts";
 import { strictMsw } from "./rules/strict-msw.ts";
 import { testFileNames } from "./rules/test-file-names.ts";
 
-/** Vendored from @interfere/landmines (MIT). Rules that keep tests honest. */
 const landminesPlugin = definePlugin({
   meta: { name: "landmines" },
   rules: {

@@ -4,17 +4,6 @@ import { INTERNAL_TOKEN_HEADER } from "@tom/constants/headers";
 import { app } from "../index";
 import { requestWithEnv } from "../test/helpers";
 
-/**
- * Pass-1 model test for the route contract that changed with the CMS schema
- * work: validation runs before the cheap guards, the tenant guard hides
- * Sophie's CMS from Tom, and every failure is an RFC 9457 problem response.
- * No database is involved: these paths all stop before the handler.
- *
- * Elysia parses the body before `transform`, so a syntactically broken JSON
- * body on Tom is 400, not 404. That case is pinned explicitly; the tenant
- * guard still returns 404 for every well-formed request.
- */
-
 type Target = "sophie" | "tom";
 
 type Act =
@@ -142,7 +131,6 @@ export default test<Act, Record<string, never>, { sophie: typeof sophie; tom: ty
     }
 
     if (sent.action.op === "brokenJsonWrite") {
-      // Parse runs before the tenant transform, so this is 400 on both tenants.
       assert(
         result.status === 400,
         "broken-json-is-400",
@@ -162,7 +150,6 @@ export default test<Act, Record<string, never>, { sophie: typeof sophie; tom: ty
     }
 
     if (sent.action.target === "tom") {
-      // The CMS is Sophie-only: the tenant guard answers before validation.
       assert(
         result.status === 404,
         "tom-cms-is-404",
@@ -188,7 +175,6 @@ export default test<Act, Record<string, never>, { sophie: typeof sophie; tom: ty
         "unauth-is-401",
         `step ${w.step}: ${sent.action.op} returned ${result.status}, not 401`,
       );
-      // The internal-token guard has no `instance`; a session failure does.
       assert(
         body?.instance === undefined,
         "token-guard-shape",
@@ -207,7 +193,5 @@ export default test<Act, Record<string, never>, { sophie: typeof sophie; tom: ty
       `step ${w.step}: problem body status ${String(body?.status)} != ${result.status}`,
     );
   },
-  check() {
-    // The route contract is checked per reply; no cross-step state to assert.
-  },
+  check() {},
 });

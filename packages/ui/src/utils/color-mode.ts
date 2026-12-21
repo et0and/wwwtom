@@ -9,7 +9,6 @@ export function applyColorMode(mode: TomuiColorMode): void {
   document.documentElement.style.colorScheme = mode;
 }
 
-/** Sync data-mode with the OS setting; returns a cleanup that stops listening. */
 export function initColorMode(): () => void {
   const query = window.matchMedia(COLOR_MODE_QUERY);
   const sync = (): void => applyColorMode(query.matches ? "dark" : "light");
@@ -18,7 +17,6 @@ export function initColorMode(): () => void {
   return () => query.removeEventListener("change", sync);
 }
 
-/** Call once in a root component setup; follows OS theme changes. */
 export function useColorMode(): void {
   onSettled(() => initColorMode());
 }

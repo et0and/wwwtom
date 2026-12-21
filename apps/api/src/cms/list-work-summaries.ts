@@ -3,7 +3,6 @@ import { listWorkSummaries } from "./operations";
 import { cmsListQuerySchema, cmsWorkSummaryListSchema, runListQuery } from "./shared";
 
 export const listWorkSummariesRoute = new Elysia().get(
-  // Static before dynamic: "/works/summary" must not read as a slug.
   "/works/summary",
   ({ query, request }) =>
     runListQuery(request, query, "list_work_summaries", false, listWorkSummaries),

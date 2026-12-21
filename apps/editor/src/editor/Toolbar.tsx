@@ -43,7 +43,6 @@ const CODE_LANGUAGES = [
 
 const CodeAttrsSchema = Schema.Struct({ language: Schema.optional(Schema.String) });
 
-/** Insert dialogs the toolbar opens; the parent owns the open panel. */
 export type InsertPanel = "link" | "arena" | "media";
 
 const INSERT_BUTTONS: ReadonlyArray<{ readonly panel: InsertPanel; readonly label: string }> = [
@@ -52,11 +51,6 @@ const INSERT_BUTTONS: ReadonlyArray<{ readonly panel: InsertPanel; readonly labe
   { panel: "media", label: "Media" },
 ];
 
-/**
- * Formatting toolbar for the schema-limited node set. Active states are
- * memos over the editor `version` signal: derivations belong in memos, and
- * JSX reads the memo directly so updates stay reactive.
- */
 const EditorToolbar = (props: {
   editor: () => Editor | undefined;
   version: () => number;
@@ -97,7 +91,6 @@ const EditorToolbar = (props: {
     return decoded.value.language;
   });
 
-  /** Passed as a style list, because Toolbar.Button takes StyleXStyles. */
   const buttonStyle = (active: boolean): stylex.StyleXStyles[] => [
     styles.button,
     active ? styles.buttonActive : undefined,

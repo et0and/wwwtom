@@ -1,8 +1,3 @@
-/**
- * Allow-list HTML sanitizer for third-party markup (Are.na blocks, oEmbed).
- * Browser-only (uses DOMParser); never import into Worker code.
- */
-
 const RICH_TAGS = new Set([
   "a",
   "b",
@@ -33,7 +28,6 @@ const LINK_SCHEMES = new Set(["http:", "https:", "mailto:"]);
 
 const DROP_TAGS = new Set(["script", "style", "template", "noscript", "object", "embed"]);
 
-/** Accept http/https/mailto links plus relative URLs; reject javascript:/data:. */
 const hasSafeScheme = (value: string): boolean => {
   try {
     return LINK_SCHEMES.has(new URL(value, "https://sanitize.invalid").protocol);
@@ -80,9 +74,7 @@ const sanitize = (
   return root.innerHTML;
 };
 
-/** Are.na text blocks: formatting and links only, no frames or scripts. */
 export const sanitizeRichHtml = (dirty: string): string => sanitize(dirty, RICH_TAGS, RICH_ATTRS);
 
-/** oEmbed markup: iframes with https sources only, sandboxed. */
 export const sanitizeEmbedHtml = (dirty: string): string =>
   sanitize(dirty, FRAME_TAGS, FRAME_ATTRS);

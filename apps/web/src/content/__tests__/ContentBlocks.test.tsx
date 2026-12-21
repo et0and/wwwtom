@@ -243,8 +243,6 @@ describe("ContentBlocks", () => {
   });
 
   it("previews a video whose title carries no extension", () => {
-    // are.na titles are free text and content_type is optional, so the stored
-    // filename has to decide. This used to fall through to a download link.
     const blocks = [
       decodeBlock({
         id: 9,

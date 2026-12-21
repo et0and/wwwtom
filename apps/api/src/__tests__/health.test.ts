@@ -48,8 +48,6 @@ describe("tenant route composition", () => {
   });
 
   it("routes CMS reads to the CMS stack for the Sophie tenant", async () => {
-    // No CMS_D1 binding: the route is present and fails closed with a 500,
-    // which proves dispatch reaches the CMS rather than the tenant guard.
     const response = await app.fetch(
       requestWithEnv("http://localhost/posts", testEnv({ TENANT: "sophie" })),
     );

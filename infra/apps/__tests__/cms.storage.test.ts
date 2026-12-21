@@ -1,13 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { cmsD1Name } from "../../cms/cms.storage.ts";
 
-/**
- * Preview stages used to point at fixed dev database names with `retain()`, so
- * every PR shared real dev content and teardown could never delete it. The name
- * is the contract that keeps stages isolated. Tom R2 is dead, so the database
- * is the only Tom storage left to isolate.
- */
-
 describe("cmsD1Name", () => {
   it("keeps the existing production database", () => {
     expect(cmsD1Name("production")).toBe("tom-cms-v2");

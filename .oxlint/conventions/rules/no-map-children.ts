@@ -1,14 +1,8 @@
 import { defineRule } from "@oxlint/plugins";
 import type { ESTree } from "@oxlint/plugins";
 
-/** Array methods that turn the result into a string instead of a list. */
 const stringTerminators = new Set(["join", "toLocaleString", "toString"]);
 
-/**
- * Walk a call chain back to its receiver. `items().map(render).filter(Boolean)`
- * still renders a list, so any `.map()` below a transforming call counts.
- * A string terminator such as `.join(", ")` does not render a list.
- */
 const chainHasMap = (node: ESTree.Node): boolean => {
   switch (node.type) {
     case "CallExpression": {
@@ -38,11 +32,6 @@ const chainHasMap = (node: ESTree.Node): boolean => {
   }
 };
 
-/**
- * A `.map()` in child position runs the whole array eagerly on every read and
- * loses `<For>`'s keyed reconciliation. In attribute position it is a plain
- * value conversion and stays allowed.
- */
 const rendersMap = (node: ESTree.Node): boolean => {
   switch (node.type) {
     case "ChainExpression":

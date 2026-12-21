@@ -27,36 +27,19 @@ export type GuestbookError =
   | GuestbookConflictError
   | OAuthSessionError
   | HttpError
-  // The DB layer can fail to connect. That is a 500 and it belongs in the
-  // union: leaving it out only worked because the old status table had a
-  // catch-all fallback for unrecognised tags.
   | DatabaseConnectionError;
 
-/**
- * HTTP status and user-facing message for a guestbook failure. `HttpError`
- * carries its own status; the client-flow failures map to 4xx. Both are
- * `Schema.TaggedError`s, so `Match.typeTags` dispatches on the tag and the
- * compiler rejects a member that is not handled — no status table to keep in
- * sync and no `"status" in error` probes.
- */
 export const guestbookStatus = Match.typeTags<GuestbookError, number>()({
   HttpError: (error) => error.status,
   AuthenticationError: () => HttpStatus.Unauthorized,
   MissingFieldError: () => HttpStatus.BadRequest,
   ProfanityError: () => HttpStatus.BadRequest,
   GuestbookValidationError: () => HttpStatus.BadRequest,
-  // A duplicate signature is a state conflict, not a malformed request.
   GuestbookConflictError: () => HttpStatus.Conflict,
   OAuthSessionError: () => HttpStatus.BadRequest,
   DatabaseConnectionError: () => HttpStatus.InternalServerError,
 });
 
-/**
- * User-facing message for a guestbook failure. `MissingFieldError` is the one
- * variant without a `message`, so it names its field; every other variant
- * surfaces its own. The union is discriminated, so no `"message" in error`
- * runtime check is needed.
- */
 export const guestbookMessage = Match.typeTags<GuestbookError, string>()({
   MissingFieldError: (error) => `Missing required field: ${error.field}`,
   HttpError: (error) => error.message,
@@ -68,7 +51,6 @@ export const guestbookMessage = Match.typeTags<GuestbookError, string>()({
   DatabaseConnectionError: (error) => error.message,
 });
 
-/** Env resolution fails as an HttpError, so the error channel stays one union. */
 const resolveGuestbookEnv = (env: CloudflareEnv): Effect.Effect<CloudflareEnv, HttpError> =>
   Env.make(env).pipe(
     Effect.mapError(
@@ -94,15 +76,11 @@ export const runGuestbook = <T>(
     resolveGuestbookEnv(env).pipe(
       Effect.flatMap((resolved) =>
         effect.pipe(
-          // No-op binding wrapper for routes that never send, and enables
-          // the sign route's best-effort enqueue without blocking the reply.
           Effect.provide(
             Layer.mergeAll(createDbLayer(resolved), TomQueueService.layer(resolved), cryptoLayer),
           ),
         ),
       ),
-      // HttpError carries the response status; client-flow failures map to
-      // their 4xx status with a user-facing message.
       Effect.mapError((error) =>
         error._tag === "HttpError"
           ? error
@@ -117,11 +95,6 @@ export const runGuestbook = <T>(
     context,
   );
 
-/**
- * Enqueue a `guestbook-sign` job after the entry exists in the DB. The sign
- * response never depends on the queue: a failed send is logged and the
- * user's signature still stands.
- */
 export const notifyGuestbookSign = (
   entry: GuestbookEntry,
 ): Effect.Effect<void, never, TomQueueService> =>
@@ -142,19 +115,10 @@ export const notifyGuestbookSign = (
       );
   });
 
-/**
- * The simulator mirrors DatabaseService's paged response envelope, so the
- * payload is a paged object wrapping the entries — not a bare array.
- */
 const SimulatorEntriesSchema = Schema.Struct({
   results: Schema.Array(GuestbookEntrySchema),
 });
 
-/**
- * In simulator mode (x-use-simulator + SIMULATOR_URL) entries come from the
- * fixture store instead of D1; the simulator mirrors DatabaseService's
- * { results, page, page_size, total_count } response shape.
- */
 export const simulatorEntries = (
   simulatorUrl: string,
 ): Effect.Effect<ReadonlyArray<typeof GuestbookEntrySchema.Type>, HttpError, never> => {
@@ -198,12 +162,6 @@ export const simulatorEntries = (
   });
 };
 
-/**
- * The stored row encoded into the wire shape. Postgres hands back `Date`s
- * where the wire carries ISO strings, so the codec owns that single
- * difference instead of a hand-written mapper repeating the field list:
- * `Schema.encodeSync` is where the two shapes meet.
- */
 export const GuestbookEntryRowSchema = GuestbookEntrySchema.mapFields((fields) => ({
   ...fields,
   created_at: Schema.DateFromString,

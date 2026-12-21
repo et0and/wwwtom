@@ -3,9 +3,6 @@ import { AppConfig } from "@tom/utils/config";
 import { ArenaClient, type ArenaApi } from "./client";
 
 export interface ArenaServiceContract {
-  /**
-   * Get the Arena API client configured with the token from AppConfig
-   */
   readonly client: ArenaApi;
   readonly publicClient: ArenaApi;
 }

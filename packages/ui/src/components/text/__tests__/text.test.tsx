@@ -24,7 +24,6 @@ const SIZES: ReadonlyArray<TomuiTextSize> = ["xs", "sm", "base", "lg"];
 
 afterEach(cleanup);
 
-/** StyleX compiles to opaque hashed class names, so assert they are present. */
 const classAttr = (element: Element): string => element.getAttribute("class") ?? "";
 
 describe("Text variants", () => {
@@ -47,7 +46,6 @@ describe("Text variants", () => {
       seen.add(classAttr(container.firstElementChild!));
       cleanup();
     }
-    // body and the colour-only variants must not collapse onto one class list.
     expect(seen.size).toBeGreaterThanOrEqual(5);
   });
 });
@@ -116,8 +114,6 @@ describe("size resolution", () => {
 
     expect(atLgClass.length).toBeGreaterThan(0);
 
-    // Every other size leaves the heading's own font size in place, so the
-    // rendered class list must not carry the `xl` step-up class.
     for (const size of SIZES.filter((s) => s !== "lg")) {
       const { container } = render(() => (
         <Text variant="heading" size={size}>
@@ -172,7 +168,6 @@ describe("caller style override", () => {
     cleanup();
 
     expect(overriddenClass).not.toBe(plainClass);
-    // The variant colour must survive the merge.
     expect(overriddenClass).toContain(plainClass.split(" ")[0]!);
   });
 });

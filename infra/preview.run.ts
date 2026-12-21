@@ -7,19 +7,6 @@ import { sophieWebHost, stageHost, stageWebHost } from "./shared.run.ts";
 import { previewComment } from "./utils/github/preview-comment.ts";
 import type { PreviewStatus } from "./utils/github/preview-comment.ts";
 
-/**
- * The PR preview comment, and nothing else. No Cloudflare resource lives
- * here.
- *
- * It runs last in the preview chain so every link it posts is live by the
- * time it posts, and it owns the single consolidated comment rather than
- * each app stack commenting for itself. Every preview host derives from the
- * stage name, so the URLs are known without reading a deployed resource.
- *
- * When an earlier stack fails, the workflow re-runs this stack with
- * `PREVIEW_STATUS=failure` and the same comment id, so the old success text
- * cannot survive a failed redeploy. A later success overwrites it in place.
- */
 export default Stack(
   "wwwtom-preview",
   {

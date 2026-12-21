@@ -16,9 +16,6 @@ describe("hyperdriveName", () => {
   });
 
   it("never falls back to a stack-prefixed auto-name", () => {
-    // Only the adapter declares this connection. An auto-named one would be
-    // prefixed with that stack's name, and every extra declarer mints
-    // another connection per stage against one account-wide quota.
     expect(hyperdriveName("pr-192")).not.toContain("wwwtom-adapter");
     expect(hyperdriveName("pr-192")).not.toContain("wwwtom-web-wwwtom");
   });

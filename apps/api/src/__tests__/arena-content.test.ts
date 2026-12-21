@@ -13,7 +13,6 @@ const unstubFetch = (): void => {
   vi.unstubAllGlobals();
 };
 
-/** Internal are.na reads: the token header is the adapter's, not the browser's. */
 const arenaRequest = (url: string, env: CloudflareEnv, init: RequestInit = {}): Request =>
   requestWithEnv(url, env, {
     ...init,
@@ -66,7 +65,6 @@ const contentsEnvelope = (data: ReadonlyArray<unknown>) => ({
   data,
 });
 
-/** Match are.na requests by pathname, so no query string can confuse a stub. */
 const stubArena = (routes: ReadonlyArray<readonly [string, unknown]>): void => {
   fetchMock.mockImplementation(async (input: RequestInfo) => {
     const url = new URL(input instanceof Request ? input.url : String(input));

@@ -122,7 +122,6 @@ export type SidebarProps = Omit<JSX.HTMLAttributes<HTMLElement>, "style"> & {
   defaultOpen?: boolean;
   side?: TomuiSidebarSide;
   variant?: TomuiSidebarVariant;
-  /** Caller styles, merged last so they win. */
   style?: stylex.StyleXStyles;
 };
 
@@ -130,7 +129,6 @@ export type SidebarSectionProps = Omit<JSX.HTMLAttributes<HTMLDivElement>, "styl
   children?: JSX.Element;
   defaultOpen?: boolean;
   label: string;
-  /** Caller styles, merged last so they win. */
   style?: stylex.StyleXStyles;
 };
 
@@ -138,7 +136,6 @@ export type SidebarItemProps = Omit<JSX.AnchorHTMLAttributes<HTMLAnchorElement>,
   active?: boolean;
   children?: JSX.Element;
   href?: string;
-  /** Caller styles, merged last so they win. */
   style?: stylex.StyleXStyles;
 };
 

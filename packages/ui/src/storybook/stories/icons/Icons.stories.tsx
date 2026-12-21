@@ -20,7 +20,6 @@ type PlaygroundProps = IconProps & {
   readonly icon: string;
 };
 
-/** Playground wrapper: resolves the selected registry icon by name. */
 const PlaygroundIcon = (props: PlaygroundProps): JSX.Element => {
   const rest = omit(props, "icon");
   const Found = (): Component<IconProps> | undefined => iconComponent(props.icon);

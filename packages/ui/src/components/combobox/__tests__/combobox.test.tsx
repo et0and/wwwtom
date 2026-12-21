@@ -5,7 +5,6 @@ import { Combobox } from "../combobox";
 const classList = (element: Element): string[] =>
   (element.getAttribute("class") ?? "").split(" ").filter(Boolean);
 
-/** Combobox keeps its open state internally, so tests open it through the UI. */
 const openPanel = async (container: HTMLElement): Promise<void> => {
   fireEvent.click(container.querySelector("[data-tomui-part=trigger]")!);
   await vi.waitFor(() =>
@@ -141,7 +140,6 @@ describe("Combobox", () => {
     const input = container.querySelector("[role=combobox]")!;
     const chips = container.querySelector("[data-tomui-part=chip-remove]");
     if (chips !== null) {
-      // With inputSide top the input is the first child of the wrapper.
       expect(input.compareDocumentPosition(chips) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     }
     expect(input).not.toBeNull();

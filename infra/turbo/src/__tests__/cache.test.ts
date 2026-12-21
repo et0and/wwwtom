@@ -9,17 +9,14 @@ import worker, {
 
 const TOKEN = "test-turbo-token-0123456789abcdef";
 const SIGNATURE_KEY = "test-turbo-signature-key-0123456789abcdef";
-// A typical 64-char turbo task hash.
 const HASH = "9f86d081884c7d659a2feaa0c55ad01edfb2bcd5a2e0a5b9d3b1f6a5c8d1a2c3";
 const BASE = "https://turbo.infra.tom.so";
 
-/** Tag Turbo's client computes: base64 HMAC-SHA256 over hash || teamId || body. */
 const tagFor = (hash: string, teamId: string, body: Uint8Array, key: string): string =>
   createHmac("sha256", key).update(hash).update(teamId).update(body).digest("base64");
 
 type StoredArtifact = { value: Uint8Array; metadata: ArtifactMetadata | null };
 
-/** In-memory Cloudflare KV stand-in recording put options for assertions. */
 class MemoryKv {
   readonly entries = new Map<string, StoredArtifact>();
   readonly putCalls: Array<{ key: string; bytes: number; expirationTtl: number | null }> = [];
@@ -92,7 +89,6 @@ describe("Turborepo remote cache on KV", () => {
     expect((await worker.fetch(put, env)).status).toBe(200);
 
     expect(kv.entries.size).toBe(1);
-    // Artifacts carry a TTL so stale branch caches expire.
     expect(kv.putCalls[0]).toEqual({
       key: HASH,
       bytes: 4,
@@ -337,7 +333,6 @@ describe("Turborepo remote cache on KV", () => {
       env,
     );
     expect(get.status).toBe(200);
-    // Signed clients recompute the tag from the body and reject a mismatch.
     expect(get.headers.get("x-artifact-tag")).toBe(tag);
   });
 

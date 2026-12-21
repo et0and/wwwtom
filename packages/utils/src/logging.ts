@@ -4,18 +4,6 @@ import { OtlpExporter, OtlpLogger, OtlpSerialization, OtlpTracer } from "effect/
 import { type CloudflareEnv, type ResolvedCloudflareEnv } from "./config";
 import { Env } from "./env";
 
-/**
- * Structured logging standard for Effect code.
- *
- * - Console always writes structured JSON (captured by Workers Logs).
- * - With an AXIOM_TOKEN present, spans and log records export to the OTLP
- *   endpoint (Axiom cloud by default) so requestId/sessionId/userId and
- *   method/path/url annotations and Effect spans are queryable alongside the console
- *   output. The ingest token is an IaC-minted Secrets Store binding in
- *   production (see infra/shared.run.ts); OTEL_ENDPOINT / OTEL_*_DATASET
- *   remain optional overrides.
- * - Levels default to Info; set LOG_LEVEL=Debug for verbose local output.
- */
 export type OtelConfig = {
   readonly tracesUrl: string;
   readonly logsUrl: string;
@@ -36,11 +24,6 @@ export type LogContext = {
   readonly otel?: OtelConfig;
 };
 
-/**
- * Remove every trailing slash without a backtracking regex or a mutable
- * cursor: `/\/+$/` is quadratic on a long slash run, and the endpoint is
- * library input.
- */
 const stripTrailingSlashes = (value: string): string => {
   const lastNonSlash = value.split("").findLastIndex((char) => char !== "/");
   return value.slice(0, lastNonSlash + 1);
@@ -57,9 +40,6 @@ const parseOtelEndpoint = (raw: string | undefined): string | undefined => {
   return endpoint || undefined;
 };
 
-// Axiom cloud OTLP base. The datasets are the runtime defaults
-// (tom-traces / tom-logs), so with just an ingest token the exporters
-// target Axiom without any endpoint wiring.
 const AXIOM_OTEL_ENDPOINT = "https://api.axiom.co";
 
 export const otelConfigFromResolvedEnv = (env: ResolvedCloudflareEnv): OtelConfig | undefined => {
@@ -99,12 +79,6 @@ const logAnnotations = (context: LogContext): LogAnnotations => ({
   ...(context.url && { url: context.url }),
 });
 
-/**
- * Console + OTLP loggers in a single Logger layer (a logger array composes
- * them) plus the OTLP tracer. Built per request so the layer scope closes with
- * the effect, flushing spans/log records before the response. Console-only
- * when no OTEL config is present.
- */
 const makeLoggingLayer = (context: LogContext) => {
   const otel = context.otel;
   if (!otel) return Logger.layer([Logger.consoleStructured]);

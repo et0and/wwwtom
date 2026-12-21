@@ -1,9 +1,3 @@
-/**
- * Stryker's sandbox preprocessor calls `ts.parseConfigFileTextToJson`, which
- * TypeScript 7 (`@effect/tsgo`) no longer exports. Pointing at a file that does
- * not exist skips that preprocessor; Vitest does not read tsconfig to
- * transform test files.
- */
 export default {
   plugins: ["@stryker-mutator/vitest-runner"],
   testRunner: "vitest",
@@ -11,7 +5,6 @@ export default {
     configFile: "vitest.config.ts",
   },
   tsconfigFile: "tsconfig.stryker.json",
-  // Pure modules with focused unit tests. Widen this list as suites grow.
   mutate: [
     "src/slug.ts",
     "src/date.ts",

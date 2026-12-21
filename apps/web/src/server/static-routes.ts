@@ -3,11 +3,6 @@ import { Effect } from "effect";
 import { callAdapter, adapterRequest } from "~/data/adapter";
 import { HttpStatus } from "@tom/constants/http";
 
-/**
- * Non-HTML endpoints the web Worker serves before page rendering
- * (SolidStart's GET routes moved here; dispatched from src/middleware.ts).
- */
-
 export const handleFeed = () =>
   Effect.runPromise(
     adapterRequest(() => callAdapter().content.arena.feed.get({ query: { limit: 20 } })).pipe(

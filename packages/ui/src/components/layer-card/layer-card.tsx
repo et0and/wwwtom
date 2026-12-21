@@ -56,32 +56,9 @@ export function layerCardVariants(): stylex.StyleXStyles {
   return styles.surface;
 }
 
-/**
- * LayerCard component props.
- *
- * @example
- * ```tsx
- * <LayerCard>
- *   Get started with Tomui
- * </LayerCard>
- *
- * <LayerCard layered>
- *   <LayerCard.Secondary>Next Steps</LayerCard.Secondary>
- *   <LayerCard.Primary>Get started with Tomui</LayerCard.Primary>
- * </LayerCard>
- * ```
- */
 export type LayerCardProps = Omit<JSX.HTMLAttributes<HTMLDivElement>, "ref" | "class" | "style"> & {
   children?: JSX.Element;
-  /**
-   * Render the layered card treatment (elevated container for
-   * `LayerCard.Secondary` + `LayerCard.Primary` sections).
-   * Tomui auto-detects section children; Solid cannot inspect
-   * children types, so this is explicit.
-   * @default false
-   */
   layered?: boolean;
-  /** Caller styles, merged last so they win. */
   style?: stylex.StyleXStyles;
   ref?: HTMLDivElement | ((element: HTMLDivElement) => void) | undefined;
 };
@@ -91,29 +68,9 @@ export type LayerCardSectionProps = Omit<
   "ref" | "class" | "style"
 > & {
   children?: JSX.Element;
-  /** Caller styles, merged last so they win. */
   style?: stylex.StyleXStyles;
 };
 
-/**
- * Card container for both simple surfaces and layered layouts.
- *
- * Render children directly for a single-surface card, or pass `layered` with
- * `LayerCard.Secondary` and `LayerCard.Primary` for the layered card treatment.
- *
- * @example
- * ```tsx
- * <LayerCard>Card content</LayerCard>
- * ```
- *
- * @example
- * ```tsx
- * <LayerCard layered>
- *   <LayerCard.Secondary>Getting Started</LayerCard.Secondary>
- *   <LayerCard.Primary>Quick start guide</LayerCard.Primary>
- * </LayerCard>
- * ```
- */
 function LayerCardRoot(props: LayerCardProps): JSX.Element {
   const merged = merge({ layered: false }, props);
   const rest = omit(merged, "children", "layered", "ref", "style");

@@ -22,8 +22,6 @@ const TestRouter = createRouter({
 });
 
 const renderWorkPage = () => {
-  // Fresh client per test: no shared cache between cases, and no retries so
-  // error states settle within the default waitFor timeout.
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(() => (
     <QueryClientProvider client={client}>

@@ -1,6 +1,5 @@
 import * as stylex from "@stylexjs/stylex";
 
-/** Dialog body layouts used by the editor's insert dialogs. */
 export const dialogStyles = stylex.create({
   body: {
     display: "grid",

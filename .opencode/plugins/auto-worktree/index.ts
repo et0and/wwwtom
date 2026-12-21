@@ -4,11 +4,8 @@ import { copyFile, mkdir } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { Plugin } from "@opencode/plugin";
 
-// Git worktrees never contain ignored files, so carry the local env across.
 const copiedFiles = ["infra/.dev.vars"];
 
-// Sessions created moments before the plugin activates (cold CLI start) still
-// get adopted. Anything older was left alone on purpose.
 const adoptionWindowMs = 120_000;
 
 const report = (message: string, cause: unknown) => {
@@ -50,7 +47,6 @@ export default Plugin.define({
   async setup(ctx) {
     const project = ctx.location.project;
 
-    // Worktrees load this plugin too: they only need their local env files.
     if (ctx.location.directory !== project.canonical) {
       await copyMissingFiles(project.canonical, ctx.location.directory).catch((error) =>
         report("failed to copy local files", error),

@@ -14,10 +14,8 @@ export type AdapterRequestMessages = {
   readonly timedOut: string;
 };
 
-/** Upper bound for a single adapter round-trip; guards against a hung worker. */
 const ADAPTER_TIMEOUT_MS = 5_000;
 
-/** The adapter's error responses are RFC 9457 problem details; parse at the boundary. */
 export const adapterErrorMessage = (
   error: NonNullable<EdenResult<unknown>["error"]>,
   fallbackMessage: string,
@@ -30,25 +28,11 @@ export const adapterErrorMessage = (
     () => fallbackMessage,
   );
 
-/**
- * A message for whatever a boundary caught. Effect's tagged errors extend
- * `Error`, so `instanceof` covers both them and plain throws.
- */
 export const errorMessage = (cause: unknown, fallback = "Something went wrong"): string =>
   cause instanceof Error ? cause.message : fallback;
 
-/**
- * A real HTTP error status. A schema rather than `Number(x) || 500`, which
- * passed a truthy non-error status (a 302, say) straight through as the
- * response status.
- */
 const ErrorStatus = Schema.Int.check(Schema.isBetween({ minimum: 400, maximum: 599 }));
 
-/**
- * Adapter request as an Effect: network failures and non-2xx responses
- * surface as tagged HttpErrors in the error channel instead of thrown
- * exceptions.
- */
 export const adapterRequest = <T>(
   request: () => Promise<EdenResult<T>>,
   messages: AdapterRequestMessages,
@@ -63,8 +47,6 @@ export const adapterRequest = <T>(
     ),
     Effect.flatMap((result) => {
       if (!result.error) return Effect.succeed(result.data as T);
-      // Reduce the adapter's RFC 9457 envelope to the two fields a client
-      // acts on; an unusable status becomes 500 rather than reaching the wire.
       return Effect.fail(
         new HttpError({
           status: Option.getOrElse(
@@ -87,10 +69,6 @@ export const adapterRequest = <T>(
     }),
   );
 
-/**
- * HttpClient bound to the current global fetch. Built per call because the
- * Fetch reference default pins the first-seen implementation process-wide.
- */
 // @effect-diagnostics-next-line lazyEffect:off
 export const liveHttpClient = (): Layer.Layer<HttpClient.HttpClient> =>
   Layer.provideMerge(FetchHttpClient.layer, Layer.succeed(FetchHttpClient.Fetch, globalThis.fetch));
@@ -98,15 +76,9 @@ export const liveHttpClient = (): Layer.Layer<HttpClient.HttpClient> =>
 export const workerCache = (): Cache | null =>
   (globalThis as { caches?: { default?: Cache } }).caches?.default ?? null;
 
-/** Run a client effect as a promise at the Solid boundary. */
 export const runClient = <A, E>(effect: Effect.Effect<A, E>): Promise<A> =>
   Effect.runPromise(effect);
 
-/**
- * Run a client read, mapping a 404 to null (absent resource). Other
- * failures still reject, so detail pages render a not-found state from
- * settled null data instead of an error banner.
- */
 export const runClientOrNull = <T>(effect: Effect.Effect<T, HttpError>): Promise<T | null> =>
   Effect.runPromise(
     effect.pipe(

@@ -27,7 +27,6 @@ export type TomuiComboboxInputSide = "right" | "top";
 const lineColor = colors["--color-tomui-line"];
 const hairlineColor = colors["--color-tomui-hairline"];
 const focusColor = colors["--color-tomui-focus"];
-/** Matches Tailwind's `ring-<color>/50` alpha modifier. StyleX needs literals. */
 const focusRing = "0 0 0 1.5px color-mix(in srgb, " + focusColor + " 50%, transparent)";
 const controlRing = "0 0 0 1px " + lineColor;
 
@@ -239,7 +238,6 @@ export type ComboboxRootProps = {
   required?: boolean;
   description?: JSX.Element;
   error?: string;
-  /** Caller styles, merged last so they win. */
   style?: stylex.StyleXStyles;
 };
 
@@ -325,7 +323,6 @@ function Root(props: ComboboxRootProps): JSX.Element {
 
 export type ComboboxContentProps = {
   children?: JSX.Element;
-  /** Caller styles, merged last so they win. */
   style?: stylex.StyleXStyles;
 };
 
@@ -397,7 +394,6 @@ export type ComboboxTriggerInputProps = Omit<
   onInput?: JSX.InputEventHandler<HTMLInputElement, InputEvent> | undefined;
   onFocus?: JSX.FocusEventHandler<HTMLInputElement, FocusEvent> | undefined;
   onKeyDown?: JSX.EventHandler<HTMLInputElement, KeyboardEvent> | undefined;
-  /** Caller styles, merged last so they win. */
   style?: stylex.StyleXStyles;
 };
 
@@ -475,7 +471,6 @@ export type ComboboxTriggerValueProps = Omit<
   children?: JSX.Element;
   placeholder?: string;
   onClick?: JSX.EventHandler<HTMLButtonElement, MouseEvent> | undefined;
-  /** Caller styles, merged last so they win. */
   style?: stylex.StyleXStyles;
 };
 
@@ -514,7 +509,6 @@ export type ComboboxTriggerMultipleWithInputProps = {
   placeholder?: string;
   inputSide?: TomuiComboboxInputSide;
   renderItem?: (value: string) => JSX.Element;
-  /** Caller styles, merged last so they win. */
   style?: stylex.StyleXStyles;
 };
 
@@ -573,7 +567,6 @@ export type ComboboxItemProps = {
   children?: JSX.Element;
   value: string;
   disabled?: boolean;
-  /** Caller styles, merged last so they win. */
   style?: stylex.StyleXStyles;
 };
 
@@ -607,7 +600,6 @@ function Item(props: ComboboxItemProps): JSX.Element {
 
 export type ComboboxEmptyProps = {
   children?: JSX.Element;
-  /** Caller styles, merged last so they win. */
   style?: stylex.StyleXStyles;
 };
 
@@ -621,7 +613,6 @@ function Empty(props: ComboboxEmptyProps): JSX.Element {
 export type ComboboxListProps = {
   children?: (item: string, index: number) => JSX.Element;
   items?: Array<string>;
-  /** Caller styles, merged last so they win. */
   style?: stylex.StyleXStyles;
 };
 
@@ -650,7 +641,6 @@ export type ComboboxChipProps = {
   children?: JSX.Element;
   value?: string;
   removeLabel?: string;
-  /** Caller styles, merged last so they win. */
   style?: stylex.StyleXStyles;
 };
 

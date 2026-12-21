@@ -9,7 +9,6 @@ import { Field, normalizeFieldError, type FieldErrorMatch } from "../field/field
 
 const focusColor = colors["--color-tomui-focus"];
 const dangerColor = textColors["--text-color-tomui-danger"];
-/** Matches Tailwind's `ring-<color>/50` alpha modifier. StyleX needs literals. */
 const focusRing = "0 0 0 1.5px color-mix(in srgb, " + focusColor + " 50%, transparent)";
 const dangerRing = "0 0 0 1.5px color-mix(in srgb, " + dangerColor + " 50%, transparent)";
 
@@ -35,8 +34,6 @@ const styles = stylex.create({
     color: textColors["--text-color-tomui-default"],
     outlineWidth: 0,
     boxShadow: "0 0 0 1px " + colors["--color-tomui-line"],
-    // StyleX compiles this to a real ::placeholder rule, which replaces the old
-    // vanilla .tomui-input-placeholder class.
     "::placeholder": { color: textColors["--text-color-tomui-placeholder"] },
   },
   sizeXs: {
@@ -63,7 +60,6 @@ const styles = stylex.create({
     borderRadius: radius.lg,
     fontSize: fontSizeBase.fontSize,
   },
-  /** At rest the error ring replaces the line ring, as the old !ring override did. */
   variantError: { boxShadow: "0 0 0 1px " + dangerColor },
   focus: { ":focus": { boxShadow: focusRing } },
   focusError: { ":focus": { boxShadow: dangerRing } },
@@ -78,11 +74,6 @@ const sizeStyles = {
   lg: styles.sizeLg,
 } as const satisfies Record<TomuiInputSize, stylex.StyleXStyles>;
 
-/**
- * The return type is inferred on purpose: StyleX types a `create` member that
- * holds only pseudo keys as a pseudo map, which `stylex.StyleXStyles` does not
- * cover. Spreading the result into `stylex.attrs()` works regardless.
- */
 export function inputVariants(props: TomuiInputVariantsProps = {}) {
   const merged = merge(TOMUI_INPUT_DEFAULT_VARIANTS, props);
   const isError = merged.variant === "error";
@@ -108,7 +99,6 @@ export type InputProps = Omit<JSX.InputHTMLAttributes<HTMLInputElement>, "size" 
   description?: JSX.Element | undefined;
   error?: string | { message: JSX.Element; match: FieldErrorMatch } | undefined;
   passwordManagerIgnore?: boolean | undefined;
-  /** Caller styles, merged last so they win. */
   style?: stylex.StyleXStyles;
 };
 

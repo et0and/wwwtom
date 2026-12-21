@@ -1,26 +1,16 @@
 import { createRandom } from "./rng";
 import type { Generator, ToneModule } from "./types";
 
-/**
- * Owns the Tone.js audio graph. Created lazily on the first user gesture,
- * because browsers block audio until then.
- */
 export interface GardenEngine {
-  /** Stop whatever plays, then start `generator` from `seed`. */
   play(generator: Generator, seed: string): void;
-  /** Stop playback and free the current piece. */
   stop(): void;
-  /** Per-column levels in [0, 1], low frequency to high, for the tile matrix. */
   getLevels(columns: number): number[];
-  /** Stop everything and release the audio graph. */
   dispose(): void;
 }
 
-/** FFT decibels mapped to [0, 1]. Tune these to taste. */
 const FFT_FLOOR_DB = -100;
 const FFT_CEIL_DB = -20;
 
-/** Safari's AudioSession API is not in the DOM lib yet, so read it defensively. */
 interface PlaybackAudioSession {
   type: string;
 }
@@ -46,22 +36,10 @@ const readLevels = (analyser: import("tone").Analyser, columns: number): number[
   return levels;
 };
 
-/**
- * Load Tone.js and build the shared graph: every piece connects to `master`,
- * which runs through a limiter (pieces stack long reverbs, so peaks need
- * taming), then straight to the destination. Two analysers tap the limiter for
- * the tile matrix.
- */
 export const createEngine = async (): Promise<GardenEngine> => {
   const tone: ToneModule = await import("tone");
   await tone.start();
 
-  // iOS suspends a plain AudioContext when the tab backgrounds or the screen
-  // locks. Declaring the page a playback session lets Safari keep an activated
-  // AudioContext running in the background and expose it to the lock screen.
-  // WebKit only allows this while the default destination has no extra nodes,
-  // so the graph must go straight to `toDestination` — the media-element bridge
-  // played a second stream and stalled when the context paused.
   requestPlaybackSession();
 
   const master = new tone.Gain(0.8);
@@ -73,7 +51,6 @@ export const createEngine = async (): Promise<GardenEngine> => {
   limiter.connect(spectrum);
   limiter.toDestination();
 
-  // Older iOS still suspends the context on background; resume it on return.
   const context = tone.getContext();
   const resumeOnVisible = (): void => {
     if (document.visibilityState === "visible") void context.resume();

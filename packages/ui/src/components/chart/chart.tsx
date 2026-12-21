@@ -31,7 +31,6 @@ export type ChartProps = Omit<JSX.HTMLAttributes<HTMLDivElement>, "style"> & {
   renderChart?: (el: HTMLDivElement) => void;
   size?: TomuiChartSize;
   type?: TomuiChartType;
-  /** Caller styles, merged last so they win. */
   style?: stylex.StyleXStyles;
 };
 

@@ -23,7 +23,6 @@ const styles = stylex.create({
     height: "100vh",
   },
   kawaraContainer: { backgroundColor: colors["--color-white"] },
-  // Tailwind's `container` utility: full width, capped at each breakpoint.
   kawaraMain: {
     width: "100%",
     marginInline: "auto",
@@ -80,7 +79,6 @@ export default function Kawara() {
     return items;
   };
 
-  // Ensure the scroll listener is attached when the container is ready
   createEffect(
     () => (isClient() ? scrollContainer : undefined),
     (container) => {
@@ -123,7 +121,6 @@ export default function Kawara() {
 						height: 100vh;
 						padding: 2rem 0;
 					}
-					/* Hide Nav and Footer specifically for this page */
 					body > div > div > nav,
 					body > div > div > footer {
 						display: none !important;

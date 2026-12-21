@@ -34,16 +34,12 @@ export const proxyOgRoute = new Elysia().get(
     const summary = joinCommaList(query.summary);
     const template = query.template;
     const date = joinCommaList(query.date);
-    // Forward the caller's Referer so the API's template auto-select
-    // (sophie.st → sophie) survives the hop.
     const referer = request.headers.get("referer");
 
     const program = Effect.gen(function* () {
       const params = new URLSearchParams();
       if (title) params.set("title", title);
       if (summary) params.set("summary", summary);
-      // Only forward an explicit template: defaulting to "default" here
-      // would override the API's Referer-based auto-select.
       if (template !== undefined) params.set("template", template);
       if (date) params.set("date", date);
 
@@ -52,9 +48,6 @@ export const proxyOgRoute = new Elysia().get(
       if (referer) headers.set("referer", referer);
 
       const response = yield* Effect.tryPromise({
-        // A plain fetch, not the treaty client: the API answers with a PNG
-        // and treaty consumes the body while parsing, so the image bytes
-        // wouldn't be readable afterwards.
         try: () =>
           fetch(`${apiUrl}/og?${params}`, {
             headers,

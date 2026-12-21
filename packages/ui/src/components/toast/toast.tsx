@@ -5,10 +5,8 @@ import { XIcon } from "@tom/icons/X";
 import { colors } from "../../styles/colors.stylex";
 import { textColors } from "../../styles/tokens.stylex";
 
-/** Tailwind's `sm:` breakpoint, used by the toaster's responsive placement. */
 const SM = "@media (min-width: 640px)";
 
-/** Matches Tailwind's default `shadow-lg` utility. */
 const SHADOW_LG = "0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1)";
 
 const lineColor = colors["--color-tomui-line"];
@@ -196,7 +194,6 @@ export function createToastStore(): ToastStore {
 export type ToasterProps = Omit<JSX.HTMLAttributes<HTMLDivElement>, "style"> & {
   toasts?: ReadonlyArray<ToastItem> | undefined;
   onDismiss?: ((id: string) => void) | undefined;
-  /** Caller styles, merged last so they win. */
   style?: stylex.StyleXStyles | undefined;
 };
 

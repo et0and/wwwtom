@@ -12,16 +12,10 @@ import { ProblemType } from "@tom/constants/problem";
 
 const ALLOWED_DOMAINS = ["cdn.tom.so"];
 
-/**
- * Photon allocates width x height x 4 bytes, so both dimensions are bounded:
- * a tall source image would otherwise multiply an otherwise reasonable width.
- * The source byte cap keeps a compressed image from decoding without limit.
- */
 const MAX_DIMENSION = 2048;
 const MIN_DIMENSION = 1;
 const MAX_SOURCE_BYTES = 10 * 1024 * 1024;
 
-/** Query numbers arrive as strings; the bounds reject out-of-range input at the boundary. */
 const ImageNumber = Schema.Union([Schema.Finite, Schema.FiniteFromString]);
 
 const Width = Schema.decodeTo(
@@ -48,7 +42,6 @@ const toImageError = (status: number, message: string, cause?: unknown): ImageEr
   return new ImageError({ status, message, ...fields });
 };
 
-/** `Content-Length` in bytes, or null when the upstream omits or mangles it. */
 const responseBytes = (response: Response): number | null => {
   const raw = response.headers.get("content-length");
   if (raw === null) return null;
@@ -112,8 +105,6 @@ export const resizeImageRoute = new Elysia().get(
           return yield* toImageError(HttpStatus.PayloadTooLarge, "Image is too large");
         }
 
-        // Load the Photon WASM image processor lazily so it stays out of the
-        // adapter's cold-start module graph (the /image route is its only user).
         const { PhotonImage, resize, SamplingFilter } = yield* Effect.tryPromise({
           try: () => import("@cf-wasm/photon"),
           catch: (cause) =>
@@ -125,8 +116,6 @@ export const resizeImageRoute = new Elysia().get(
             const originalFormat = response.headers.get("content-type");
             const photonImage = PhotonImage.new_from_byteslice(new Uint8Array(buffer));
 
-            // Preserve the aspect ratio while keeping both output dimensions
-            // inside the allocation bound.
             const sourceWidth = photonImage.get_width();
             const sourceHeight = photonImage.get_height();
             const scale = Math.min(width / sourceWidth, MAX_DIMENSION / sourceHeight);

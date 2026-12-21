@@ -7,7 +7,6 @@ const NOISES = ["pink", "brown", "white"] as const;
 const FILTERS = ["lowpass", "bandpass", "highpass"] as const;
 const ROLLOFFS = [-12, -24, -48] as const;
 
-/** Slow overlapping chords over a blanket of filtered noise. */
 export const drift: Generator = {
   id: "drift",
   title: "Drift",

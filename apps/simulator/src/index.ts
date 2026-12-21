@@ -8,11 +8,6 @@ import { app } from "./app";
 
 const DEFAULT_PORT = 8789;
 
-/**
- * Dev server port. A malformed SIMULATOR_PORT must fail here, loudly and by
- * name. Left to `Number()`, a typo like "8789x" reaches `server.listen` as
- * NaN and surfaces as a bare ERR_SOCKET_BAD_PORT.
- */
 const PORT = (() => {
   const raw = process.env.SIMULATOR_PORT;
   if (raw === undefined) return DEFAULT_PORT;
@@ -23,11 +18,6 @@ const PORT = (() => {
   return decoded.value;
 })();
 
-/**
- * Bindings the api arena routes read. The adapter reaches this server as its
- * api (see apps/e2e/server/adapter.ts); the routes in turn call are.na here,
- * with ARENA_API_URL pointing back at the simulator's own /v3 fixtures.
- */
 const SIMULATOR_ORIGIN = `http://127.0.0.1:${PORT}`;
 const SIMULATOR_ADAPTER_ORIGIN = "http://127.0.0.1:8788";
 

@@ -22,7 +22,6 @@ export type DomainErrorMapping = {
 
 export type ErrorHandlerOptions = {
   readonly service: string;
-  /** Keep an existing alert label so runbook filters do not drift. */
   readonly unhandledAlertMessage?: string;
   // oxlint-disable-next-line anti-slop/no-unknown-parameters -- Elysia's error union is the boundary; callers narrow it.
   readonly classifyDomainError?: (error: unknown) => DomainErrorMapping | undefined;
@@ -69,7 +68,6 @@ const validationResponse = ({ error, request }: ErrorFailure): Response => {
 
 const codeResponders = new Map<string | number, ErrorResponder>([
   ["NOT_FOUND", notFoundResponse],
-  // Elysia reports an unreadable body parser failure as PARSE, not VALIDATION.
   ["PARSE", parseResponse],
   ["VALIDATION", validationResponse],
 ]);
@@ -153,15 +151,6 @@ const internalResponse = (options: ErrorHandlerOptions, failure: ErrorFailure): 
   return toProblemResponse(HttpStatus.InternalServerError, "Internal server error");
 };
 
-/**
- * Shared `onError` for api and adapter: both apps use the same code branches
- * and supply only their own domain-error policy, so the two cannot drift.
- *
- * The returned handler destructures `code`, `error` and `request` in its
- * parameter list. Elysia's AOT sees that shape and skips body parsing; a
- * handler that receives the whole context makes Elysia parse every body,
- * which consumes the stream a proxy needs to forward.
- */
 export const makeErrorHandler =
   (options: ErrorHandlerOptions): ErrorHandler =>
   ({ code, error, request }) => {

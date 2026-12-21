@@ -10,16 +10,8 @@ import { playwright } from "@vitest/browser-playwright";
 
 const dirname = path.dirname(fileURLToPath(import.meta.url));
 
-// https://vite.dev/config/
 export default defineConfig({
-  plugins: [
-    // Solid v2 JSX transform (client-only; SSR/start mode is app-owned).
-    // Providing a plugin named "solid" also stops the storybook-solidjs-vite
-    // preset from adding its Solid v1 compiler (vite-plugin-solid v2),
-    // whose output imports the v1-only `solid-js/web` subpath.
-    stylex.vite(stylexOptions),
-    solid(),
-  ],
+  plugins: [stylex.vite(stylexOptions), solid()],
   define: {
     "process.env": {},
   },
@@ -28,8 +20,6 @@ export default defineConfig({
       {
         extends: true,
         plugins: [
-          // The plugin will run tests for the stories defined in your Storybook config
-          // See options at: https://storybook.js.org/docs/next/writing-tests/integrations/vitest-addon#storybooktest
           storybookTest({
             configDir: path.join(dirname, ".storybook"),
           }),
