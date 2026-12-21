@@ -18,6 +18,7 @@ import {
   toProblemResponse,
 } from "@tom/utils/worker";
 import { authenticateBearer } from "../../utils/auth.ts";
+import { ChunkedFileFs, ChunkWriter } from "./blob-fs.ts";
 import { workersNetBackend } from "./net.ts";
 import { MemoryBlockDevice, SqlBlockDevice, type ChunkStore } from "./sql-disk.ts";
 
@@ -28,6 +29,8 @@ const DEFAULT_DISTRO_URL =
 
 const DISK_SIZE_KEY = "rexDiskSize";
 const REX_CHUNKS = "rex_chunks";
+const REX_ARCHIVE_CHUNKS = "rex_archive_chunks";
+const REX_ARCHIVE_META = "rex_archive_meta";
 const DISTRO_CHUNKS = "distro_chunks";
 const DISTRO_META = "distro_meta";
 const DISTRO_CHUNK_SIZE = 1 << 20;
@@ -41,6 +44,13 @@ const MAX_EXEC_DEADLINE_MS = 300_000;
 const DEFAULT_MEMORY_MIB = 48;
 const TAILSCALE_KEY_MOUNT = "/mnt/host";
 const TAILSCALE_KEY_FILE = "tailscale-auth-key";
+const REX_SCRIPT_MOUNT = "/mnt/rex-script";
+const REX_ARCHIVE_MOUNT = "/mnt/rex-archive";
+const REX_ARCHIVE_FILENAME = "rex-linux-arm64-musl.tar.gz";
+const REX_RELEASE_URL = "https://blob.superlogical.com/api/releases/rex/stable";
+const REX_INSTALL_SCRIPT_URL = "https://pkgs.superlogical.com/rex/install.sh";
+const REX_ARCHIVE_TIMEOUT_MS = 120_000;
+const REX_SCRIPT_TIMEOUT_MS = 30_000;
 const TAILSCALE_ADDRESS_PATTERN = /https:\/\/[a-z0-9-]+\.[a-z0-9-]+\.ts\.net/;
 const ROUTES = new Map<string, string>([
   ["/rex/boot", "POST"],
@@ -48,18 +58,6 @@ const ROUTES = new Map<string, string>([
   ["/rex/exec", "POST"],
   ["/rex/stop", "POST"],
 ]);
-
-const INSTALL_SCRIPT = [
-  "set -eu",
-  "if ! command -v rex >/dev/null 2>&1; then",
-  "  if ! command -v curl >/dev/null 2>&1; then apk add --no-cache curl ca-certificates; fi",
-  // The guest /tmp is a tmpfs of half the guest RAM; the Rex tarball does
-  // not fit it. Extract on the data disk instead.
-  "  mkdir -p /data/tmp",
-  "  curl -fsSL --connect-timeout 15 --retry 3 https://pkgs.superlogical.com/rex/install.sh | TMPDIR=/data/tmp sh -s -- --tarball",
-  "fi",
-  "rex version",
-].join("\n");
 
 // unkernel's web platform reads location.href; Workers has no location global.
 if (!("location" in globalThis)) {
@@ -97,6 +95,62 @@ const rexError = (message: string, cause: unknown): RexError =>
   cause instanceof RexError
     ? cause
     : new RexError({ message: `${message}: ${toErrorMessage(cause)}`, cause });
+
+const RexRelease = Schema.Struct({
+  artifacts: Schema.Array(
+    Schema.Struct({
+      filename: Schema.String,
+      size: Schema.Finite,
+      downloadUrl: Schema.String,
+    }),
+  ),
+});
+
+interface RexArchivePlan {
+  readonly url: string;
+  readonly size: number;
+}
+
+const readRexArchivePlan = (): Effect.Effect<RexArchivePlan, RexError> =>
+  Effect.tryPromise({
+    try: () => fetch(REX_RELEASE_URL, { signal: AbortSignal.timeout(REX_SCRIPT_TIMEOUT_MS) }),
+    catch: (cause) => rexError("Rex release lookup failed", cause),
+  }).pipe(
+    Effect.flatMap((response) =>
+      response.ok
+        ? Effect.tryPromise({
+            try: () => response.json(),
+            catch: (cause) => rexError("Rex release lookup failed", cause),
+          })
+        : Effect.fail(
+            new RexError({ message: `Rex release lookup failed: HTTP ${response.status}` }),
+          ),
+    ),
+    Effect.flatMap(Schema.decodeUnknownEffect(RexRelease)),
+    Effect.flatMap((release) => {
+      const artifact = release.artifacts.find(
+        (candidate) => candidate.filename === REX_ARCHIVE_FILENAME,
+      );
+      return artifact === undefined
+        ? Effect.fail(new RexError({ message: `Rex release has no ${REX_ARCHIVE_FILENAME}` }))
+        : Effect.succeed({ url: artifact.downloadUrl, size: artifact.size });
+    }),
+    Effect.mapError((cause) => rexError("Rex release lookup failed", cause)),
+  );
+
+const readRexInstallScript = (): Effect.Effect<string, RexError> =>
+  Effect.tryPromise({
+    try: async () => {
+      const response = await fetch(REX_INSTALL_SCRIPT_URL, {
+        signal: AbortSignal.timeout(REX_SCRIPT_TIMEOUT_MS),
+      });
+      if (!response.ok) {
+        throw new Error(`HTTP ${response.status} from ${REX_INSTALL_SCRIPT_URL}`);
+      }
+      return response.text();
+    },
+    catch: (cause) => rexError("Rex install script fetch failed", cause),
+  });
 
 /**
  * The one-time Tailscale auth key is read directly from TOM_SECRETS so
@@ -462,11 +516,16 @@ export class RexKernel extends DurableObject<RexEnv> {
     const authKey = await Effect.runPromise(readTailscaleAuthKey(this.env));
     this.assertCurrent(generation);
 
-    const install = await this.execute(vm, "sh", ["-c", INSTALL_SCRIPT], {
+    const installed = await this.execute(vm, "sh", ["-c", "command -v rex >/dev/null 2>&1"], {
       user: "root",
-      deadlineMs: 240_000,
+      deadlineMs: 30_000,
     });
-    if (install.exitCode !== 0) throw exitFailure("rex install", install);
+    if (installed.exitCode !== 0) {
+      await this.installRex(vm, generation);
+    }
+    this.assertCurrent(generation);
+    const version = await this.execute(vm, "rex", ["version"], { deadlineMs: 30_000 });
+    if (version.exitCode !== 0) throw exitFailure("rex version", version);
     this.assertCurrent(generation);
     this.rexInstalled = true;
 
@@ -496,6 +555,115 @@ export class RexKernel extends DurableObject<RexEnv> {
     console.info("rex server ensured", { tailscaleAddress: this.tailscaleAddress ?? "none" });
   }
 
+  /**
+   * The Worker fetch follows the release redirect that the guest cannot:
+   * Workers raw TCP sockets cannot connect to Cloudflare IPs. Stream the
+   * archive into SQLite and mount it read-only so the guest never needs it.
+   */
+  private async installRex(vm: KernelInstance, generation: number): Promise<void> {
+    const plan = await Effect.runPromise(readRexArchivePlan());
+    this.assertCurrent(generation);
+    const script = await Effect.runPromise(readRexInstallScript());
+    this.assertCurrent(generation);
+    const size = await this.cacheRexArchive(plan);
+    this.assertCurrent(generation);
+
+    const scriptMount = await vm.mount(REX_SCRIPT_MOUNT, new MemoryFs({ "install.sh": script }), {
+      readOnly: true,
+    });
+    try {
+      const archiveMount = await vm.mount(
+        REX_ARCHIVE_MOUNT,
+        new ChunkedFileFs(REX_ARCHIVE_FILENAME, size, (chunk) => {
+          const row = this.ctx.storage.sql
+            .exec<{ readonly data: ArrayBuffer }>(
+              `SELECT data FROM ${REX_ARCHIVE_CHUNKS} WHERE chunk = ?`,
+              chunk,
+            )
+            .toArray()[0];
+          return row === undefined ? undefined : new Uint8Array(row.data);
+        }),
+        { readOnly: true },
+      );
+      try {
+        const install = await this.execute(
+          vm,
+          "sh",
+          [
+            "-c",
+            `mkdir -p /data/tmp && TMPDIR=/data/tmp sh ${REX_SCRIPT_MOUNT}/install.sh --tarball-file ${REX_ARCHIVE_MOUNT}/${REX_ARCHIVE_FILENAME}`,
+          ],
+          { user: "root", deadlineMs: 240_000 },
+        );
+        if (install.exitCode !== 0) throw exitFailure("rex install", install);
+        this.dropRexArchive();
+      } finally {
+        await archiveMount.unmount().catch((cause: unknown) => {
+          console.error("rex archive unmount failed", toErrorMessage(cause));
+        });
+      }
+    } finally {
+      await scriptMount.unmount().catch((cause: unknown) => {
+        console.error("rex script unmount failed", toErrorMessage(cause));
+      });
+    }
+  }
+
+  private async cacheRexArchive(plan: RexArchivePlan): Promise<number> {
+    const sql = this.ctx.storage.sql;
+    const cached = sql
+      .exec<{ readonly url: string; readonly size: number }>(
+        `SELECT url, size FROM ${REX_ARCHIVE_META} WHERE id = 1`,
+      )
+      .toArray()[0];
+    if (cached?.url === plan.url && cached.size === plan.size) return cached.size;
+
+    try {
+      const response = await fetch(plan.url, {
+        signal: AbortSignal.timeout(REX_ARCHIVE_TIMEOUT_MS),
+      });
+      if (!response.ok || response.body === null) {
+        throw new Error(`HTTP ${response.status} from ${plan.url}`);
+      }
+      sql.exec(`DELETE FROM ${REX_ARCHIVE_CHUNKS}`);
+      sql.exec(`DELETE FROM ${REX_ARCHIVE_META}`);
+      const writer = new ChunkWriter((chunk, data) => {
+        sql.exec(
+          `INSERT OR REPLACE INTO ${REX_ARCHIVE_CHUNKS} (chunk, data) VALUES (?, ?)`,
+          chunk,
+          new Uint8Array(data).buffer as ArrayBuffer,
+        );
+      });
+      const reader = response.body.getReader();
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        writer.push(value);
+      }
+      const size = writer.finish();
+      if (size !== plan.size) {
+        throw new Error(`archive size ${size} did not match expected ${plan.size}`);
+      }
+      sql.exec(
+        `INSERT INTO ${REX_ARCHIVE_META} (id, url, size) VALUES (1, ?, ?) ON CONFLICT(id) DO UPDATE SET url = excluded.url, size = excluded.size`,
+        plan.url,
+        size,
+      );
+      return size;
+    } catch (cause) {
+      sql.exec(`DELETE FROM ${REX_ARCHIVE_CHUNKS}`);
+      sql.exec(`DELETE FROM ${REX_ARCHIVE_META}`);
+      throw rexError("rex archive download failed", cause);
+    }
+  }
+
+  private dropRexArchive(): void {
+    this.ctx.storage.transactionSync(() => {
+      this.ctx.storage.sql.exec(`DELETE FROM ${REX_ARCHIVE_CHUNKS}`);
+      this.ctx.storage.sql.exec(`DELETE FROM ${REX_ARCHIVE_META}`);
+    });
+  }
+
   private assertCurrent(generation: number): void {
     if (this.generation !== generation) {
       throw new RexError({ message: "rex machine was stopped" });
@@ -508,14 +676,16 @@ export class RexKernel extends DurableObject<RexEnv> {
 
   private createTables(): void {
     const sql = this.ctx.storage.sql;
-    for (const table of [REX_CHUNKS, DISTRO_CHUNKS]) {
+    for (const table of [REX_CHUNKS, REX_ARCHIVE_CHUNKS, DISTRO_CHUNKS]) {
       sql.exec(
         `CREATE TABLE IF NOT EXISTS ${table} (chunk INTEGER PRIMARY KEY, data BLOB NOT NULL)`,
       );
     }
-    sql.exec(
-      `CREATE TABLE IF NOT EXISTS ${DISTRO_META} (id INTEGER PRIMARY KEY CHECK (id = 1), url TEXT NOT NULL, size INTEGER NOT NULL)`,
-    );
+    for (const table of [REX_ARCHIVE_META, DISTRO_META]) {
+      sql.exec(
+        `CREATE TABLE IF NOT EXISTS ${table} (id INTEGER PRIMARY KEY CHECK (id = 1), url TEXT NOT NULL, size INTEGER NOT NULL)`,
+      );
+    }
   }
 
   /**
