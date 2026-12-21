@@ -14,6 +14,7 @@ Effect V4.
 - `turbo`: KV-backed Turborepo remote cache (`turbo.infra.tom.so`) for CI/CD
 - `storybook`: static TomUI component catalog, built from `packages/ui`
 - `runner`: ephemeral GitHub Actions runners on Cloudflare Sandboxes (container-backed DO; source + image live in `infra/runner`)
+- `rex`: a real Linux machine (unkernel Alpine guest) in one Durable Object, running a Rex personal server joined to the tailnet (source in `infra/rex`)
 - `edge`: zone-level WAF and rate limiting rules for `tom.so` and `sophie.st` (`edge.run.ts`)
 
 The `production` stage adopts the existing resources instead of replacing
@@ -89,6 +90,48 @@ pnpm dev:adapter
 The adapter runs on `http://localhost:8788`; local secrets are split out of the
 Infisical `TOM_SECRETS` bundle because Secrets Store bindings are not supported
 in local mode.
+
+## Rex kernel
+
+The `rex` stack runs a full Linux guest inside one SQLite Durable Object:
+the `unkernel` kernel wasm (Linux 7.x compiled to WebAssembly) booting the
+Alpine image, cached whole in SQLite, with a persistent data disk made of
+4 KiB chunks in the same storage. On boot the guest installs the Rex
+binary into the data disk and starts a personal server with Rex's built-in
+Tailscale (`--tailscale`), so the machine is a device on your tailnet:
+connect with `rex -S https://rex.<tailnet>.ts.net`. Guest outbound traffic
+(apk, the Rex installer, Tailscale coordination/DERP) rides a
+Workers-native backend: raw TCP sockets for connections, DNS-over-HTTPS for
+lookups.
+
+- The production worker lives at `https://rex.tom.so`; other stages get
+  `{stage}-rex.tom.so`. The domain is only the control plane (below). Rex
+  itself is reached over the tailnet, never through this hostname.
+- Every route except `GET /health` requires `Authorization: Bearer
+<CONTROL_TOKEN>` (the same bundle secret the runner uses):
+  `POST /rex/boot` boots the guest (if needed) and ensures Rex is
+  installed and serving, `GET /rex/status` reports boot state, the Rex
+  server status text and its tailnet address, `POST /rex/exec`
+  (`{ "command": "..." }`) runs a shell command in the guest, and
+  `POST /rex/stop` syncs the guest file systems and powers it off. Output is
+  truncated at 32 KiB; a command that writes more than 1 MiB to either stream
+  is killed.
+- `TAILSCALE_AUTH_KEY` in the bundle is the one-time auth key for the
+  guest's first `rex server start --tailscale`. It is passed into the guest
+  through an in-memory mount only; after the first login the node keys live
+  on the data disk and later boots need no key. Without the key the guest
+  still boots and installs Rex, but status reports no tailnet address.
+- Eviction is a reboot, not a loss: blocks are committed to SQLite as the
+  guest writes them, and a DO alarm (every minute) reboots the kernel and
+  re-runs the idempotent install/start when the machine is down or Rex is not
+  yet ensured. A running guest process does not survive eviction; files do.
+- Guest memory is 48 MiB (`REX_MEMORY_MIB` in the stack env). The kernel
+  runs interpreter-only (`jit: false`) to stay inside the isolate budget.
+
+Deploy with `pnpm deploy:rex` (auxiliary: never part of the `deploy`
+chain). Local dev with `pnpm dev:rex` (workerd on
+`http://localhost:8791`), then `curl -H "Authorization: Bearer
+$CONTROL_TOKEN" -X POST localhost:8791/rex/boot`.
 
 ## Turbo remote cache
 
@@ -261,6 +304,7 @@ The bundle is the same flat JSON object it has always been:
   "SOPHIE_BETTER_AUTH_SECRET": "...",
   "SOPHIE_INTERNAL_API_TOKEN": "...",
   "CONTROL_TOKEN": "...",
+  "TAILSCALE_AUTH_KEY": "tskey-auth-...",
   "TURBO_CACHE_TOKEN": "...",
   "TURBO_CACHE_SIGNATURE_KEY": "..."
 }
@@ -302,8 +346,11 @@ closed); Sophie never inherits the shared allowlist.
 
 `GITHUB_TOKEN` is a fine-grained PAT scoped to the target repository with
 **Administration: write** permission (used to mint runner registration
-tokens). `CONTROL_TOKEN` guards the runner control endpoints; generate a long
-random value of at least 32 characters.
+tokens). `CONTROL_TOKEN` guards the runner and rex control endpoints;
+generate a long random value of at least 32 characters.
+`TAILSCALE_AUTH_KEY` is a one-time Tailscale auth key for the rex guest's
+first tailnet join (see Rex kernel); without it the guest boots but never
+appears on the tailnet.
 
 `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET` are the GitHub OAuth app
 credentials for Tom sign-in (frame control and guestbook; distinct from the

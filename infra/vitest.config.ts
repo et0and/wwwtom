@@ -8,8 +8,9 @@ export default defineConfig({
       "hyperdrive/__tests__/**/*.test.ts",
       "secrets/__tests__/**/*.test.ts",
       "runner/src/__tests__/**/*.test.ts",
+      "rex/src/__tests__/**/*.test.ts",
       "turbo/src/__tests__/**/*.test.ts",
-      "utils/github/__tests__/**/*.test.ts",
+      "utils/**/__tests__/**/*.test.ts",
     ],
   },
 });

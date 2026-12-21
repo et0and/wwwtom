@@ -14,6 +14,7 @@ import {
   toErrorMessage,
   toProblemResponse,
 } from "@tom/utils/worker";
+import { authenticateBearer } from "../../utils/auth.ts";
 
 /**
  * GitHub cancels a job after 6 hours by default. A runner older than that is
@@ -103,50 +104,19 @@ const RegistrationTokenResponse = Schema.Struct({
 type RegistrationToken = Schema.Schema.Type<typeof RegistrationTokenResponse>;
 
 const parseRunnerSecrets = (env: CloudflareEnv): Effect.Effect<RunnerSecrets, RunnerError> =>
-  Effect.try({
-    try: () => Schema.decodeUnknownSync(RunnerSecrets)(env),
-    catch: (cause) => new RunnerError({ message: "Runner secrets are invalid", cause }),
-  });
-
-/**
- * Constant-time byte comparison of two same-length buffers (WebCrypto has no
- * timingSafeEqual on Workers).
- */
-const constantTimeEqual = (a: ArrayBuffer, b: ArrayBuffer): boolean => {
-  const left = new Uint8Array(a);
-  const right = new Uint8Array(b);
-  if (left.length !== right.length) return false;
-  const diff = Array.from(left, (byte, index) => byte ^ (right[index] ?? 0)).reduce(
-    (acc, code) => acc | code,
-    0,
+  Schema.decodeUnknownEffect(RunnerSecrets)(env).pipe(
+    Effect.mapError((cause) => new RunnerError({ message: "Runner secrets are invalid", cause })),
   );
-  return diff === 0;
-};
-
-const secureEqual = (provided: string, expected: string): Effect.Effect<boolean, RunnerError> =>
-  Effect.gen(function* () {
-    const digest = (value: string) =>
-      Effect.tryPromise(() => crypto.subtle.digest("SHA-256", new TextEncoder().encode(value)));
-    const [providedHash, expectedHash] = yield* Effect.all([
-      digest(provided),
-      digest(expected),
-    ]).pipe(
-      Effect.mapError((cause) => new RunnerError({ message: "Timing-safe compare failed", cause })),
-    );
-    return constantTimeEqual(providedHash, expectedHash);
-  });
 
 const authenticate = (
   request: Request,
   expectedToken: string,
-): Effect.Effect<boolean, RunnerError> => {
-  if (expectedToken.length < 32) return Effect.succeed(false);
-  const authorization = request.headers.get("Authorization") ?? "";
-  const providedToken = authorization.startsWith("Bearer ")
-    ? authorization.slice("Bearer ".length)
-    : "";
-  return secureEqual(providedToken, expectedToken);
-};
+): Effect.Effect<boolean, RunnerError> =>
+  authenticateBearer(
+    request,
+    expectedToken,
+    (cause) => new RunnerError({ message: "Timing-safe compare failed", cause }),
+  );
 
 const createCleanupToken = (
   sandboxId: string,

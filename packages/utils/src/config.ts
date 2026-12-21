@@ -108,6 +108,10 @@ export type CloudflareEnv = {
   // Shared secret the desk frame sends to read its mode state. Optional in
   // type so tests can omit it; the route fails closed when unset.
   FRAME_DEVICE_TOKEN?: string;
+  // One-time Tailscale auth key the rex kernel's guest presents to join the
+  // tailnet (infra/rex). Only the first Rex server start needs it; the
+  // guest keeps its node keys on the persistent data disk afterwards.
+  TAILSCALE_AUTH_KEY?: string;
   // OpenCode Go is called only by the API. The key is read directly from the
   // TOM_SECRETS binding by the Gavin route, so it never materializes in the
   // adapter or browser. The base URL includes the API version prefix.
@@ -204,6 +208,7 @@ const secretKeys = [
   "FRAME_DEVICE_TOKEN",
   "GITHUB_TOKEN",
   "CONTROL_TOKEN",
+  "TAILSCALE_AUTH_KEY",
   "TURBO_CACHE_TOKEN",
   "TURBO_CACHE_SIGNATURE_KEY",
 ] as const;

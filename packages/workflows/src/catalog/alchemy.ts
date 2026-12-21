@@ -39,10 +39,11 @@ const storybookStacks = ["storybook"] as const;
 const zoneStacks = ["edge"] as const;
 
 /**
- * On-demand stacks. `runner` starts from a control request, not a deploy
- * chain, and nothing in the pipeline depends on it.
+ * On-demand stacks. `runner` starts from a control request and `rex` runs one
+ * personal machine; neither is in a deploy chain, and nothing in the pipeline
+ * depends on them.
  */
-const onDemandStacks = ["runner"] as const;
+const onDemandStacks = ["runner", "rex"] as const;
 
 /**
  * Stacks that never run in an automatic stage chain. Every one has an
