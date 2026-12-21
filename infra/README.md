@@ -128,8 +128,9 @@ lookups.
 - Guest memory is 48 MiB (`REX_MEMORY_MIB` in the stack env). The kernel
   runs interpreter-only (`jit: false`) to stay inside the isolate budget.
 
-Deploy with `pnpm deploy:rex` (auxiliary: never part of the `deploy`
-chain). Local dev with `pnpm dev:rex` (workerd on
+Deploy with `pnpm deploy:rex`; the production `Deploy` workflow also runs
+it on manual dispatch. It is auxiliary: never part of the dev/staging deploy
+chain. Local dev with `pnpm dev:rex` (workerd on
 `http://localhost:8791`), then `curl -H "Authorization: Bearer
 $CONTROL_TOKEN" -X POST localhost:8791/rex/boot`.
 

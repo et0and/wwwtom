@@ -46,6 +46,11 @@ export const deploy = workflow("deploy", {
         checkout("Checkout", { "fetch-depth": 0 }),
         setupStep(),
         run("Deploy infrastructure", deployChain(deployStacks)),
+        step({
+          name: "Deploy rex kernel",
+          if: "github.event_name == 'workflow_dispatch' && inputs.stage == 'production'",
+          run: "pnpm deploy:rex --yes",
+        }),
         // Zone-level rules are shared by every stage, so exactly one stage may
         // own them. Production only: a staging run would rewrite the same
         // rulesets from a second Alchemy state and the two would drift.
