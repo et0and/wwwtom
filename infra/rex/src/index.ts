@@ -18,8 +18,10 @@ import {
   toProblemResponse,
 } from "@tom/utils/worker";
 import { authenticateBearer } from "../../utils/auth.ts";
+import { ACME_API_HOST, ACME_PROXY_HOST, ACME_PROXY_PORT } from "./acme-proxy.ts";
 import { ChunkedFileFs, ChunkWriter } from "./blob-fs.ts";
 import { workersNetBackend } from "./net.ts";
+import { parseTailscaleAddress } from "./rex-status.ts";
 import { MemoryBlockDevice, SqlBlockDevice, type ChunkStore } from "./sql-disk.ts";
 
 // Not exported: workerd treats every entrypoint-module export as a handler.
@@ -41,7 +43,7 @@ const MAX_OUTPUT_CHARS = 32_768;
 const MAX_EXEC_BUFFER_BYTES = 1 << 20;
 const DEFAULT_EXEC_DEADLINE_MS = 120_000;
 const MAX_EXEC_DEADLINE_MS = 300_000;
-const DEFAULT_MEMORY_MIB = 48;
+const DEFAULT_MEMORY_MIB = 64;
 const TAILSCALE_KEY_MOUNT = "/mnt/host";
 const TAILSCALE_KEY_FILE = "tailscale-auth-key";
 const REX_SCRIPT_MOUNT = "/mnt/rex-script";
@@ -51,7 +53,51 @@ const REX_RELEASE_URL = "https://blob.superlogical.com/api/releases/rex/stable";
 const REX_INSTALL_SCRIPT_URL = "https://pkgs.superlogical.com/rex/install.sh";
 const REX_ARCHIVE_TIMEOUT_MS = 120_000;
 const REX_SCRIPT_TIMEOUT_MS = 30_000;
-const TAILSCALE_ADDRESS_PATTERN = /https:\/\/[a-z0-9-]+\.[a-z0-9-]+\.ts\.net/;
+const ACME_PROXY_DIR = "/data/rex-acme";
+const ACME_PROXY_ROOTS = `${ACME_PROXY_DIR}/roots.pem`;
+const ACME_PROXY_SETUP_DEADLINE_MS = 180_000;
+const REX_STATUS_DEADLINE_MS = 10_000;
+const REX_STATUS_POLL_INTERVAL_MS = 5_000;
+const REX_STATUS_POLL_MAX_MS = 300_000;
+const ACME_PROXY_SETUP = `set -eu
+dir=${ACME_PROXY_DIR}
+mkdir -p "$dir"
+if ! command -v openssl >/dev/null 2>&1 || ! command -v socat >/dev/null 2>&1; then
+  apk add --no-cache openssl socat >/dev/null
+fi
+ca_valid=0
+if [ -s "$dir/ca.crt" ] && [ -s "$dir/ca.key" ] && [ -s "$dir/roots.pem" ] && openssl x509 -checkend 604800 -noout -in "$dir/ca.crt" >/dev/null 2>&1; then
+  ca_valid=1
+fi
+if [ "$ca_valid" -eq 0 ]; then
+  rm -f "$dir/ca.key" "$dir/ca.crt" "$dir/roots.pem" "$dir/server.key" "$dir/server.crt"
+  openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -keyout "$dir/ca.key" -out "$dir/ca.crt" -days 3650 -subj "/CN=Rex ACME proxy CA" -addext "basicConstraints=critical,CA:TRUE" -addext "keyUsage=critical,keyCertSign,cRLSign" >/dev/null 2>&1
+  cat /etc/ssl/certs/ca-certificates.crt "$dir/ca.crt" > "$dir/roots.pem"
+  chmod 600 "$dir/ca.key"
+fi
+if [ ! -s "$dir/server.crt" ] || [ ! -s "$dir/server.key" ] || ! openssl x509 -checkend 604800 -noout -in "$dir/server.crt" >/dev/null 2>&1; then
+  openssl req -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -keyout "$dir/server.key" -out "$dir/server.csr" -subj "/CN=${ACME_API_HOST}" -addext "subjectAltName=DNS:${ACME_API_HOST}" >/dev/null 2>&1
+  openssl x509 -req -in "$dir/server.csr" -CA "$dir/ca.crt" -CAkey "$dir/ca.key" -CAcreateserial -out "$dir/server.crt" -days 365 -copy_extensions copy >/dev/null 2>&1
+  rm -f "$dir/server.csr" "$dir/ca.srl"
+  chmod 600 "$dir/server.key"
+fi
+if ! grep -q '${ACME_API_HOST}' /etc/hosts; then
+  echo '127.0.0.1 ${ACME_API_HOST}' >> /etc/hosts
+fi
+pkill -x socat >/dev/null 2>&1 || true
+attempt=0
+while pgrep -x socat >/dev/null 2>&1 && [ "$attempt" -lt 25 ]; do
+  sleep 0.2
+  attempt=$((attempt + 1))
+done
+if pgrep -x socat >/dev/null 2>&1; then
+  pkill -9 -x socat >/dev/null 2>&1 || true
+  sleep 0.2
+fi
+nohup socat OPENSSL-LISTEN:443,bind=127.0.0.1,reuseaddr,fork,cert="$dir/server.crt",key="$dir/server.key",verify=0 TCP:${ACME_PROXY_HOST}:${ACME_PROXY_PORT} </dev/null >"$dir/socat.log" 2>&1 &
+socat_pid=$!
+sleep 1
+kill -0 "$socat_pid"`;
 const ROUTES = new Map<string, string>([
   ["/rex/boot", "POST"],
   ["/rex/status", "GET"],
@@ -247,6 +293,8 @@ export class RexKernel extends DurableObject<RexEnv> {
   private rexInstalled: boolean | undefined;
   private rexServerStatus: string | undefined;
   private tailscaleAddress: string | undefined;
+  private statusWatcher: Promise<void> | undefined;
+  private execQueue: Promise<void> = Promise.resolve();
   private generation = 0;
 
   override async fetch(request: Request): Promise<Response> {
@@ -275,6 +323,13 @@ export class RexKernel extends DurableObject<RexEnv> {
     try {
       if (this.ensuredVm === undefined) {
         await this.ensureRex();
+      } else if (
+        this.tailscaleAddress === undefined &&
+        this.vm !== undefined &&
+        this.statusWatcher === undefined
+      ) {
+        const statusText = await this.tryReadRexServerStatus(this.vm, generation);
+        if (statusText !== undefined) this.recordRexServerStatus(statusText);
       }
     } catch (cause) {
       console.error("rex ensure failed", toErrorMessage(cause));
@@ -382,6 +437,8 @@ export class RexKernel extends DurableObject<RexEnv> {
     this.rexInstalled = undefined;
     this.rexServerStatus = undefined;
     this.tailscaleAddress = undefined;
+    this.statusWatcher = undefined;
+    this.execQueue = Promise.resolve();
   }
 
   private async state(): Promise<RexState> {
@@ -477,23 +534,31 @@ export class RexKernel extends DurableObject<RexEnv> {
     }
   }
 
-  private async execute(
+  private execute(
     vm: KernelInstance,
     file: string,
     args: ReadonlyArray<string>,
     opts: { readonly user?: string; readonly deadlineMs: number },
   ): Promise<ExecResult> {
-    try {
-      return await vm.exec(file, args, {
-        // unkernel's timeout only bounds the terminal handshake; the
-        // deadline signal is what bounds a hung guest program.
-        signal: AbortSignal.timeout(opts.deadlineMs),
-        maxBuffer: MAX_EXEC_BUFFER_BYTES,
-        ...(opts.user !== undefined && { user: opts.user }),
-      });
-    } catch (cause) {
-      throw rexError(`guest exec ${file} failed`, cause);
-    }
+    const run = async (): Promise<ExecResult> => {
+      try {
+        return await vm.exec(file, args, {
+          // unkernel's timeout only bounds the terminal handshake; the
+          // deadline signal is what bounds a hung guest program.
+          signal: AbortSignal.timeout(opts.deadlineMs),
+          maxBuffer: MAX_EXEC_BUFFER_BYTES,
+          ...(opts.user !== undefined && { user: opts.user }),
+        });
+      } catch (cause) {
+        throw rexError(`guest exec ${file} failed`, cause);
+      }
+    };
+    const next = this.execQueue.then(run, run);
+    this.execQueue = next.then(
+      () => undefined,
+      () => undefined,
+    );
+    return next;
   }
 
   private ensureRex(): Promise<void> {
@@ -529,30 +594,89 @@ export class RexKernel extends DurableObject<RexEnv> {
     this.assertCurrent(generation);
     this.rexInstalled = true;
 
+    const proxy = await this.execute(vm, "sh", ["-c", ACME_PROXY_SETUP], {
+      user: "root",
+      deadlineMs: ACME_PROXY_SETUP_DEADLINE_MS,
+    });
+    if (proxy.exitCode !== 0) throw exitFailure("acme proxy setup", proxy);
+    this.assertCurrent(generation);
+
     const keyArg = authKey
       ? ` --tailscale-auth-key-file ${TAILSCALE_KEY_MOUNT}/${TAILSCALE_KEY_FILE}`
       : "";
     const start = await this.execute(
       vm,
       "sh",
-      ["-c", `rex server start --tailscale --tailscale-hostname rex${keyArg}`],
+      [
+        "-c",
+        `rex server start --tailscale --tailscale-hostname rex${keyArg} --env SSL_CERT_FILE=${ACME_PROXY_ROOTS}`,
+      ],
       { deadlineMs: 120_000 },
     );
     if (start.exitCode !== 0) throw exitFailure("rex server start", start);
     this.assertCurrent(generation);
 
+    const statusText = await this.readRexServerStatus(vm);
+    this.assertCurrent(generation);
+    if (this.vm !== vm) {
+      throw new RexError({ message: "rex machine stopped while ensuring server" });
+    }
+    this.recordRexServerStatus(statusText);
+    this.ensuredVm = vm;
+    if (this.tailscaleAddress === undefined) this.startStatusWatcher(vm, generation);
+    console.info("rex server ensured", { tailscaleAddress: this.tailscaleAddress ?? "none" });
+  }
+
+  private async readRexServerStatus(vm: KernelInstance): Promise<string> {
     const status = await this.execute(vm, "rex", ["server", "status"], {
-      deadlineMs: 60_000,
+      deadlineMs: REX_STATUS_DEADLINE_MS,
     });
     if (status.exitCode !== 0) throw exitFailure("rex server status", status);
-    this.assertCurrent(generation);
+    return `${status.stdout}${status.stderr}`.trim();
+  }
 
-    const statusText = `${status.stdout}${status.stderr}`.trim();
+  private async tryReadRexServerStatus(
+    vm: KernelInstance,
+    generation: number,
+  ): Promise<string | undefined> {
+    try {
+      const statusText = await this.readRexServerStatus(vm);
+      return this.vm === vm && this.generation === generation ? statusText : undefined;
+    } catch (cause) {
+      if (this.vm === vm && this.generation === generation) {
+        console.error("rex server status failed", toErrorMessage(cause));
+      }
+      return undefined;
+    }
+  }
+
+  private recordRexServerStatus(statusText: string): void {
     this.rexServerStatus = statusText;
-    this.tailscaleAddress =
-      TAILSCALE_ADDRESS_PATTERN.exec(statusText)?.[0] ?? this.tailscaleAddress;
-    this.ensuredVm = vm;
-    console.info("rex server ensured", { tailscaleAddress: this.tailscaleAddress ?? "none" });
+    const address = parseTailscaleAddress(statusText);
+    if (address !== undefined) this.tailscaleAddress = address;
+  }
+
+  private startStatusWatcher(vm: KernelInstance, generation: number): void {
+    if (this.statusWatcher !== undefined) return;
+    const watcher = this.pollRexServerStatus(vm, generation).finally(() => {
+      if (this.statusWatcher === watcher) this.statusWatcher = undefined;
+    });
+    this.statusWatcher = watcher;
+    this.ctx.waitUntil(watcher);
+  }
+
+  private async pollRexServerStatus(vm: KernelInstance, generation: number): Promise<void> {
+    const deadline = Date.now() + REX_STATUS_POLL_MAX_MS;
+    while (this.vm === vm && this.generation === generation) {
+      await new Promise((resolve) => setTimeout(resolve, REX_STATUS_POLL_INTERVAL_MS));
+      if (this.vm !== vm || this.generation !== generation) return;
+      const statusText = await this.tryReadRexServerStatus(vm, generation);
+      if (statusText !== undefined) {
+        this.recordRexServerStatus(statusText);
+        if (this.tailscaleAddress !== undefined) return;
+      }
+      if (Date.now() >= deadline) return;
+    }
   }
 
   /**

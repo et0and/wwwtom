@@ -104,7 +104,12 @@ connect with `rex -S https://rex.<tailnet>.ts.net`. Guest outbound traffic
 sockets for connections, DNS-over-HTTPS for lookups. The Rex release archive
 redirects to a Cloudflare-proxied host that guest raw sockets cannot reach,
 so the Worker fetches the archive, streams it into temporary SQLite chunks,
-and mounts it read-only in the guest for installation.
+and mounts it read-only in the guest for installation. Let's Encrypt's ACME
+API is also Cloudflare-proxied: the guest installs `openssl` and `socat` on
+first boot, terminates HTTPS for `acme-v02.api.letsencrypt.org` locally with
+a guest-only CA, and the Worker forwards those HTTP requests with `fetch()`.
+The guest runs at 64 MiB so Rex, its embedded Tailscale node, and the proxy
+fit in memory.
 
 - The production worker lives at `https://rex.tom.so`; other stages get
   `{stage}-rex.tom.so`. The domain is only the control plane (below). Rex
@@ -129,7 +134,7 @@ and mounts it read-only in the guest for installation.
   guest writes them, and a DO alarm (every minute) reboots the kernel and
   re-runs the idempotent install/start when the machine is down or Rex is not
   yet ensured. A running guest process does not survive eviction; files do.
-- Guest memory is 48 MiB (`REX_MEMORY_MIB` in the stack env). The kernel
+- Guest memory is 64 MiB (`REX_MEMORY_MIB` in the stack env). The kernel
   runs interpreter-only (`jit: false`) to stay inside the isolate budget.
 
 Deploy with `pnpm deploy:rex`; the production `Deploy` workflow also runs

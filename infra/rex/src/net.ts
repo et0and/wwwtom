@@ -1,6 +1,12 @@
 import { connect } from "cloudflare:sockets";
 import { Option, Schema } from "effect";
 import type { NetBackend, NetConnection, NetConnectionEvents } from "unkernel/web";
+import {
+  ACME_API_ORIGIN,
+  ACME_PROXY_HOST,
+  ACME_PROXY_PORT,
+  AcmeProxyConnection,
+} from "./acme-proxy.ts";
 
 const DnsAnswer = Schema.Struct({
   type: Schema.Finite,
@@ -156,6 +162,9 @@ class SocketConnection implements NetConnection {
  */
 export const workersNetBackend = (): NetBackend => ({
   connect: (addr, events) => {
+    if (addr.host === ACME_PROXY_HOST && addr.port === ACME_PROXY_PORT) {
+      return new AcmeProxyConnection(ACME_API_ORIGIN, events);
+    }
     const socket = connect(
       { hostname: addr.host, port: addr.port },
       { secureTransport: "off", allowHalfOpen: true },
