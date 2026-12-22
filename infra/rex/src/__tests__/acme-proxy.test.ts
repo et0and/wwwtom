@@ -194,6 +194,90 @@ describe("AcmeProxyConnection", () => {
     expect(state.error).toBeNull();
   });
 
+  it("flushes queued responses before closing a paused connection", async () => {
+    const { state, events } = makeEvents();
+    let resolveFetch: ((response: Response) => void) | undefined;
+    const fetchImpl = vi.fn<typeof fetch>(
+      () =>
+        new Promise<Response>((resolve) => {
+          resolveFetch = resolve;
+        }),
+    );
+    const connection = new AcmeProxyConnection(ACME_API_ORIGIN, events, fetchImpl);
+    await flush();
+    connection.pause();
+    connection.write(encoded("GET / HTTP/1.1\r\nHost: acme\r\nConnection: close\r\n\r\n"));
+    await flush();
+    resolveFetch?.(new Response("final", { status: 200, statusText: "OK" }));
+    await flush();
+    expect(decoded(state.data)).toBe("");
+    expect(state.ended).toBe(false);
+    expect(state.closed).toBe(false);
+    connection.resume();
+    await flush();
+    expect(decoded(state.data)).toContain("HTTP/1.1 200 OK\r\n");
+    expect(decoded(state.data)).toContain("final");
+    expect(state.ended).toBe(true);
+    expect(state.closed).toBe(true);
+  });
+
+  it("flushes queued error responses before closing a paused connection", async () => {
+    const { state, events } = makeEvents();
+    const original = console.error;
+    console.error = () => undefined;
+    try {
+      const connection = new AcmeProxyConnection(ACME_API_ORIGIN, events, async () => {
+        throw new Error("offline");
+      });
+      await flush();
+      connection.pause();
+      connection.write(encoded("GET / HTTP/1.1\r\nHost: acme\r\n\r\n"));
+      await flush();
+      expect(decoded(state.data)).toBe("");
+      expect(state.closed).toBe(false);
+      connection.resume();
+      await flush();
+      expect(decoded(state.data)).toContain("HTTP/1.1 502 Bad Gateway\r\n");
+      expect(decoded(state.data)).toContain("Bad Gateway\n");
+      expect(state.ended).toBe(true);
+      expect(state.closed).toBe(true);
+    } finally {
+      console.error = original;
+    }
+  });
+
+  it("applies the header limit identically across chunk splits", async () => {
+    const makeHeader = (totalBytes: number): Uint8Array => {
+      const prefix = "GET / HTTP/1.1\r\nX-Fill: ";
+      const suffix = "\r\n\r\n";
+      return encoded(`${prefix}${"a".repeat(totalBytes - prefix.length - suffix.length)}${suffix}`);
+    };
+    const exact = makeHeader(32_768);
+    for (const splits of [[exact], [exact.slice(0, 10_000), exact.slice(10_000)]]) {
+      const { state, events } = makeEvents();
+      const fetchImpl = vi.fn<typeof fetch>(
+        async () => new Response(null, { status: 204, statusText: "No Content" }),
+      );
+      const connection = new AcmeProxyConnection(ACME_API_ORIGIN, events, fetchImpl);
+      await flush();
+      for (const chunk of splits) connection.write(chunk);
+      await flush();
+      expect(fetchImpl).toHaveBeenCalledTimes(1);
+      expect(decoded(state.data)).toContain("HTTP/1.1 204 No Content\r\n");
+    }
+    const over = makeHeader(32_769);
+    for (const splits of [[over], [over.slice(0, 10_000), over.slice(10_000)]]) {
+      const { state, events } = makeEvents();
+      const fetchImpl = vi.fn<typeof fetch>();
+      const connection = new AcmeProxyConnection(ACME_API_ORIGIN, events, fetchImpl);
+      await flush();
+      for (const chunk of splits) connection.write(chunk);
+      await flush();
+      expect(fetchImpl).not.toHaveBeenCalled();
+      expect(decoded(state.data)).toContain("HTTP/1.1 431 Request Header Fields Too Large\r\n");
+    }
+  });
+
   it("rejects oversized headers even when complete in one chunk", async () => {
     const { state, events } = makeEvents();
     const fetchImpl = vi.fn<typeof fetch>();

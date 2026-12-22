@@ -99,7 +99,7 @@ const parseRequest = (buffer: Uint8Array): ParsedRequest => {
       ? { type: "invalid", status: 431 }
       : { type: "incomplete" };
   }
-  if (headerEnd > MAX_HEADER_BYTES) return { type: "invalid", status: 431 };
+  if (headerEnd + 4 > MAX_HEADER_BYTES) return { type: "invalid", status: 431 };
   const lines = new TextDecoder().decode(buffer.subarray(0, headerEnd)).split("\r\n");
   const requestLine = parseRequestLine(lines[0]);
   const headers = requestLine === undefined ? undefined : parseRequestHeaders(lines.slice(1));
@@ -167,6 +167,7 @@ export class AcmeProxyConnection implements NetConnection {
   private isPaused = false;
   private isBusy = false;
   private isClosed = false;
+  private isClosePending = false;
   private isGuestEnded = false;
   private abort: AbortController | undefined;
 
@@ -199,7 +200,7 @@ export class AcmeProxyConnection implements NetConnection {
   }
 
   destroy(): void {
-    if (this.isClosed) return;
+    this.isClosePending = false;
     this.isClosed = true;
     this.abort?.abort();
     this.abort = undefined;
@@ -214,6 +215,7 @@ export class AcmeProxyConnection implements NetConnection {
   resume(): void {
     this.isPaused = false;
     this.flush();
+    if (this.isClosePending) this.emitClose();
   }
 
   private async pump(): Promise<void> {
@@ -226,22 +228,22 @@ export class AcmeProxyConnection implements NetConnection {
         if (parsed.type === "incomplete") break;
         if (parsed.type === "invalid") {
           this.sendSimple(parsed.status, invalidStatusText(parsed.status));
-          this.close(true);
+          this.close();
           return;
         }
         this.buffer = this.buffer.slice(parsed.consumed);
         if (parsed.consumed > 0) this.events.onDrain();
         const shouldClose = await this.forward(parsed.request);
         if (shouldClose) {
-          this.close(true);
+          this.close();
           return;
         }
         if (this.isGuestEnded && this.buffer.length === 0) {
-          this.close(true);
+          this.close();
           return;
         }
       }
-      if (this.isGuestEnded) this.close(true);
+      if (this.isGuestEnded) this.close();
     } finally {
       this.isBusy = false;
     }
@@ -312,20 +314,29 @@ export class AcmeProxyConnection implements NetConnection {
   }
 
   private flush(): void {
-    while (!this.isClosed && !this.isPaused && this.output.length > 0) {
+    while (!this.isPaused && this.output.length > 0) {
       const chunk = this.output.shift();
       if (chunk !== undefined) this.events.onData(chunk);
     }
   }
 
-  private close(emitEnd: boolean): void {
+  private close(): void {
     if (this.isClosed) return;
     this.isClosed = true;
     this.abort?.abort();
     this.abort = undefined;
     this.buffer = new Uint8Array(0);
+    if (this.isPaused && this.output.length > 0) {
+      this.isClosePending = true;
+      return;
+    }
+    this.emitClose();
+  }
+
+  private emitClose(): void {
+    this.isClosePending = false;
     this.output.length = 0;
-    if (emitEnd) this.events.onEnd();
+    this.events.onEnd();
     this.events.onClose(null);
   }
 }
