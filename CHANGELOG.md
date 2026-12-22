@@ -1,3 +1,10 @@
+## [5.5.3](https://github.com/et0and/wwwtom/compare/v5.5.2...v5.5.3) (2026-12-22)
+
+
+### Bug Fixes
+
+* **rex:** proxy ACME through the Worker and refresh status ([#304](https://github.com/et0and/wwwtom/issues/304)) ([759c30c](https://github.com/et0and/wwwtom/commit/759c30cf75399bbdd05ff680e18fb3707ed07e30))
+
 ## [5.5.2](https://github.com/et0and/wwwtom/compare/v5.5.1...v5.5.2) (2026-12-21)
 
 
