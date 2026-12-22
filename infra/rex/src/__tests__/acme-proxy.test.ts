@@ -100,12 +100,13 @@ describe("AcmeProxyConnection", () => {
   it("closes after a client Connection: close request", async () => {
     const { state, events } = makeEvents();
     const fetchImpl = vi.fn<typeof fetch>(
-      async () => new Response("", { status: 204, statusText: "No Content" }),
+      async () => new Response(null, { status: 204, statusText: "No Content" }),
     );
     const connection = new AcmeProxyConnection(ACME_API_ORIGIN, events, fetchImpl);
     await flush();
     connection.write(encoded("GET / HTTP/1.1\r\nHost: acme\r\nConnection: close\r\n\r\n"));
     await flush();
+    expect(decoded(state.data)).toContain("HTTP/1.1 204 No Content\r\n");
     expect(decoded(state.data)).toContain("Connection: close\r\n");
     expect(state.ended).toBe(true);
     expect(state.closed).toBe(true);
@@ -128,6 +129,18 @@ describe("AcmeProxyConnection", () => {
     } finally {
       console.error = original;
     }
+  });
+
+  it("rejects oversized headers even when complete in one chunk", async () => {
+    const { state, events } = makeEvents();
+    const fetchImpl = vi.fn<typeof fetch>();
+    const connection = new AcmeProxyConnection(ACME_API_ORIGIN, events, fetchImpl);
+    await flush();
+    connection.write(encoded(`GET / HTTP/1.1\r\nX-Fill: ${"a".repeat(33_000)}\r\n\r\n`));
+    await flush();
+    expect(fetchImpl).not.toHaveBeenCalled();
+    expect(decoded(state.data)).toContain("HTTP/1.1 431 Request Header Fields Too Large\r\n");
+    expect(state.closed).toBe(true);
   });
 
   it("rejects oversized bodies before reading them", async () => {

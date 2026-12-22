@@ -97,6 +97,7 @@ const parseRequest = (buffer: Uint8Array): ParsedRequest => {
       ? { type: "invalid", status: 431 }
       : { type: "incomplete" };
   }
+  if (headerEnd > MAX_HEADER_BYTES) return { type: "invalid", status: 431 };
   const lines = new TextDecoder().decode(buffer.subarray(0, headerEnd)).split("\r\n");
   const requestLine = parseRequestLine(lines[0]);
   const headers = requestLine === undefined ? undefined : parseRequestHeaders(lines.slice(1));
@@ -209,7 +210,11 @@ export class AcmeProxyConnection implements NetConnection {
         if (parsed.type === "invalid") {
           this.sendSimple(
             parsed.status,
-            parsed.status === 413 ? "Payload Too Large" : "Bad Request",
+            parsed.status === 413
+              ? "Payload Too Large"
+              : parsed.status === 431
+                ? "Request Header Fields Too Large"
+                : "Bad Request",
           );
           this.close(true);
           return;

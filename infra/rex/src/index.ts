@@ -583,6 +583,10 @@ export class RexKernel extends DurableObject<RexEnv> {
     this.assertCurrent(generation);
 
     const statusText = await this.rexServerStatusText(vm);
+    this.assertCurrent(generation);
+    if (this.vm !== vm) {
+      throw new RexError({ message: "rex machine stopped while ensuring server" });
+    }
     if (statusText !== undefined) this.recordRexServerStatus(statusText);
     this.ensuredVm = vm;
     if (this.tailscaleAddress === undefined) void this.watchRexServerStatus(vm, generation);
@@ -621,6 +625,7 @@ export class RexKernel extends DurableObject<RexEnv> {
     const deadline = Date.now() + REX_STATUS_POLL_MAX_MS;
     while (this.vm === vm && this.generation === generation) {
       const statusText = await this.rexServerStatusText(vm);
+      if (this.vm !== vm || this.generation !== generation) return;
       if (statusText !== undefined) {
         this.recordRexServerStatus(statusText);
         if (this.tailscaleAddress !== undefined) return;
