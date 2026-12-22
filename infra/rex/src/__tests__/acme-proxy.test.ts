@@ -131,6 +131,22 @@ describe("AcmeProxyConnection", () => {
     }
   });
 
+  it("rejects Expect requests without waiting for the body", async () => {
+    const { state, events } = makeEvents();
+    const fetchImpl = vi.fn<typeof fetch>();
+    const connection = new AcmeProxyConnection(ACME_API_ORIGIN, events, fetchImpl);
+    await flush();
+    connection.write(
+      encoded(
+        "POST /acme/new-order HTTP/1.1\r\nHost: acme\r\nExpect: 100-continue\r\nContent-Length: 16\r\n\r\n",
+      ),
+    );
+    await flush();
+    expect(fetchImpl).not.toHaveBeenCalled();
+    expect(decoded(state.data)).toContain("HTTP/1.1 417 Expectation Failed\r\n");
+    expect(state.closed).toBe(true);
+  });
+
   it("rejects oversized headers even when complete in one chunk", async () => {
     const { state, events } = makeEvents();
     const fetchImpl = vi.fn<typeof fetch>();

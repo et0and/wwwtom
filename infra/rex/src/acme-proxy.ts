@@ -104,6 +104,9 @@ const parseRequest = (buffer: Uint8Array): ParsedRequest => {
   if (requestLine === undefined || headers === undefined) {
     return { type: "invalid", status: 400 };
   }
+  if (headers.some(([name]) => name === "expect")) {
+    return { type: "invalid", status: 417 };
+  }
   if (headers.some(([name]) => name === "transfer-encoding")) {
     return { type: "invalid", status: 400 };
   }
@@ -128,6 +131,13 @@ const parseRequest = (buffer: Uint8Array): ParsedRequest => {
     },
     consumed: bodyStart + contentLength,
   };
+};
+
+const invalidStatusText = (status: number): string => {
+  if (status === 413) return "Payload Too Large";
+  if (status === 417) return "Expectation Failed";
+  if (status === 431) return "Request Header Fields Too Large";
+  return "Bad Request";
 };
 
 const encode = (text: string): Uint8Array => new TextEncoder().encode(text);
@@ -208,14 +218,7 @@ export class AcmeProxyConnection implements NetConnection {
         const parsed = parseRequest(this.buffer);
         if (parsed.type === "incomplete") break;
         if (parsed.type === "invalid") {
-          this.sendSimple(
-            parsed.status,
-            parsed.status === 413
-              ? "Payload Too Large"
-              : parsed.status === 431
-                ? "Request Header Fields Too Large"
-                : "Bad Request",
-          );
+          this.sendSimple(parsed.status, invalidStatusText(parsed.status));
           this.close(true);
           return;
         }
