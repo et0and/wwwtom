@@ -6,7 +6,9 @@ export const ACME_PROXY_HOST = "192.0.2.1";
 export const ACME_PROXY_PORT = 80;
 
 const MAX_HEADER_BYTES = 32_768;
-const MAX_BODY_BYTES = 1 << 20;
+// Keep one complete request well under unkernel's 256 KiB TCP receive window,
+// so backpressure from `buffered` cannot stall an incomplete request body.
+const MAX_BODY_BYTES = 64 * 1024;
 const FETCH_TIMEOUT_MS = 30_000;
 const DROP_REQUEST_HEADERS = new Set([
   "accept-encoding",
@@ -178,7 +180,7 @@ export class AcmeProxyConnection implements NetConnection {
   }
 
   get buffered(): number {
-    return 0;
+    return this.buffer.byteLength;
   }
 
   write(data: Uint8Array): void {
@@ -197,7 +199,12 @@ export class AcmeProxyConnection implements NetConnection {
   }
 
   destroy(): void {
-    this.close(false);
+    if (this.isClosed) return;
+    this.isClosed = true;
+    this.abort?.abort();
+    this.abort = undefined;
+    this.buffer = new Uint8Array(0);
+    this.output.length = 0;
   }
 
   pause(): void {
@@ -223,6 +230,7 @@ export class AcmeProxyConnection implements NetConnection {
           return;
         }
         this.buffer = this.buffer.slice(parsed.consumed);
+        if (parsed.consumed > 0) this.events.onDrain();
         const shouldClose = await this.forward(parsed.request);
         if (shouldClose) {
           this.close(true);
@@ -315,6 +323,7 @@ export class AcmeProxyConnection implements NetConnection {
     this.isClosed = true;
     this.abort?.abort();
     this.abort = undefined;
+    this.buffer = new Uint8Array(0);
     this.output.length = 0;
     if (emitEnd) this.events.onEnd();
     this.events.onClose(null);

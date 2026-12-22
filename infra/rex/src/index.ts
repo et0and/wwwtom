@@ -323,6 +323,13 @@ export class RexKernel extends DurableObject<RexEnv> {
     try {
       if (this.ensuredVm === undefined) {
         await this.ensureRex();
+      } else if (
+        this.tailscaleAddress === undefined &&
+        this.vm !== undefined &&
+        this.statusWatcher === undefined
+      ) {
+        const statusText = await this.tryReadRexServerStatus(this.vm, generation);
+        if (statusText !== undefined) this.recordRexServerStatus(statusText);
       }
     } catch (cause) {
       console.error("rex ensure failed", toErrorMessage(cause));
@@ -609,28 +616,38 @@ export class RexKernel extends DurableObject<RexEnv> {
     if (start.exitCode !== 0) throw exitFailure("rex server start", start);
     this.assertCurrent(generation);
 
-    const statusText = await this.rexServerStatusText(vm);
+    const statusText = await this.readRexServerStatus(vm);
     this.assertCurrent(generation);
     if (this.vm !== vm) {
       throw new RexError({ message: "rex machine stopped while ensuring server" });
     }
-    if (statusText !== undefined) this.recordRexServerStatus(statusText);
+    this.recordRexServerStatus(statusText);
     this.ensuredVm = vm;
-    if (this.tailscaleAddress === undefined) void this.watchRexServerStatus(vm, generation);
+    if (this.tailscaleAddress === undefined) this.startStatusWatcher(vm, generation);
     console.info("rex server ensured", { tailscaleAddress: this.tailscaleAddress ?? "none" });
   }
 
-  private async rexServerStatusText(vm: KernelInstance): Promise<string | undefined> {
+  private async readRexServerStatus(vm: KernelInstance): Promise<string> {
+    const status = await this.execute(vm, "rex", ["server", "status"], {
+      deadlineMs: REX_STATUS_DEADLINE_MS,
+    });
+    if (status.exitCode !== 0) throw exitFailure("rex server status", status);
+    return `${status.stdout}${status.stderr}`.trim();
+  }
+
+  private async tryReadRexServerStatus(
+    vm: KernelInstance,
+    generation: number,
+  ): Promise<string | undefined> {
     try {
-      const status = await this.execute(vm, "rex", ["server", "status"], {
-        deadlineMs: REX_STATUS_DEADLINE_MS,
-      });
-      if (status.exitCode === 0) return `${status.stdout}${status.stderr}`.trim();
-      console.error("rex server status failed", status.stderr.slice(-256));
+      const statusText = await this.readRexServerStatus(vm);
+      return this.vm === vm && this.generation === generation ? statusText : undefined;
     } catch (cause) {
-      console.error("rex server status failed", toErrorMessage(cause));
+      if (this.vm === vm && this.generation === generation) {
+        console.error("rex server status failed", toErrorMessage(cause));
+      }
+      return undefined;
     }
-    return undefined;
   }
 
   private recordRexServerStatus(statusText: string): void {
@@ -639,27 +656,26 @@ export class RexKernel extends DurableObject<RexEnv> {
     if (address !== undefined) this.tailscaleAddress = address;
   }
 
-  private watchRexServerStatus(vm: KernelInstance, generation: number): Promise<void> {
-    if (this.statusWatcher !== undefined) return this.statusWatcher;
+  private startStatusWatcher(vm: KernelInstance, generation: number): void {
+    if (this.statusWatcher !== undefined) return;
     const watcher = this.pollRexServerStatus(vm, generation).finally(() => {
       if (this.statusWatcher === watcher) this.statusWatcher = undefined;
     });
     this.statusWatcher = watcher;
-    return watcher;
+    this.ctx.waitUntil(watcher);
   }
 
   private async pollRexServerStatus(vm: KernelInstance, generation: number): Promise<void> {
     const deadline = Date.now() + REX_STATUS_POLL_MAX_MS;
-    await new Promise((resolve) => setTimeout(resolve, REX_STATUS_POLL_INTERVAL_MS));
     while (this.vm === vm && this.generation === generation) {
-      const statusText = await this.rexServerStatusText(vm);
+      await new Promise((resolve) => setTimeout(resolve, REX_STATUS_POLL_INTERVAL_MS));
       if (this.vm !== vm || this.generation !== generation) return;
+      const statusText = await this.tryReadRexServerStatus(vm, generation);
       if (statusText !== undefined) {
         this.recordRexServerStatus(statusText);
         if (this.tailscaleAddress !== undefined) return;
       }
       if (Date.now() >= deadline) return;
-      await new Promise((resolve) => setTimeout(resolve, REX_STATUS_POLL_INTERVAL_MS));
     }
   }
 

@@ -9,6 +9,7 @@ const makeEvents = () => {
     closed: false,
     error: null as Error | null,
     data: new Uint8Array(0),
+    drains: 0,
   };
   const append = (chunk: Uint8Array) => {
     const next = new Uint8Array(state.data.length + chunk.length);
@@ -24,7 +25,9 @@ const makeEvents = () => {
     onEnd: () => {
       state.ended = true;
     },
-    onDrain: () => undefined,
+    onDrain: () => {
+      state.drains += 1;
+    },
     onClose: (error) => {
       state.closed = true;
       state.error = error;
@@ -145,6 +148,50 @@ describe("AcmeProxyConnection", () => {
     expect(fetchImpl).not.toHaveBeenCalled();
     expect(decoded(state.data)).toContain("HTTP/1.1 417 Expectation Failed\r\n");
     expect(state.closed).toBe(true);
+  });
+
+  it("reports buffered request bytes and drains them when forwarded", async () => {
+    const { state, events } = makeEvents();
+    const resolvers: Array<(response: Response) => void> = [];
+    const fetchImpl = vi.fn<typeof fetch>(
+      () =>
+        new Promise<Response>((resolve) => {
+          resolvers.push(resolve);
+        }),
+    );
+    const connection = new AcmeProxyConnection(ACME_API_ORIGIN, events, fetchImpl);
+    await flush();
+    connection.write(encoded("GET /first HTTP/1.1\r\nHost: acme\r\n\r\n"));
+    await flush();
+    expect(connection.buffered).toBe(0);
+
+    const second = encoded("GET /second HTTP/1.1\r\nHost: acme\r\n\r\n");
+    connection.write(second);
+    await flush();
+    expect(connection.buffered).toBe(second.byteLength);
+    const drainsBefore = state.drains;
+    resolvers[0]?.(new Response("ok", { status: 200, statusText: "OK" }));
+    await flush();
+    expect(connection.buffered).toBe(0);
+    expect(state.drains).toBe(drainsBefore + 1);
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
+    resolvers[1]?.(new Response("ok", { status: 200, statusText: "OK" }));
+    await flush();
+    connection.destroy();
+  });
+
+  it("does not emit events after destroy", async () => {
+    const { state, events } = makeEvents();
+    const fetchImpl = vi.fn<typeof fetch>(() => new Promise<Response>(() => undefined));
+    const connection = new AcmeProxyConnection(ACME_API_ORIGIN, events, fetchImpl);
+    await flush();
+    connection.write(encoded("GET / HTTP/1.1\r\nHost: acme\r\n\r\n"));
+    await flush();
+    connection.destroy();
+    await flush();
+    expect(state.ended).toBe(false);
+    expect(state.closed).toBe(false);
+    expect(state.error).toBeNull();
   });
 
   it("rejects oversized headers even when complete in one chunk", async () => {
