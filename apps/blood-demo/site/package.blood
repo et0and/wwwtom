@@ -1,0 +1,13 @@
+/// Static site builder for the blood-demo pages (run from apps/blood-demo).
+Package {
+    name: "blood_demo_site"
+    src: "."
+    entry: "site.main"
+    deps: [
+        Dep { name: "web", caps: [] }
+        Dep { name: "web_build", caps: [.Fs, .Stdio] }
+        Dep { name: "treats", caps: [] }
+    ]
+    caps: [.Fs, .Stdio, .Env]
+    test_caps: []
+}

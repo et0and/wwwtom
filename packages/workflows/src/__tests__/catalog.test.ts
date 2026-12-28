@@ -7,6 +7,7 @@ import {
   deployStacks,
   destroyStacks,
   previewDestroyStacks,
+  previewOnlyStacks,
   previewStacks,
   sweepDestroyStacks,
 } from "../catalog/alchemy";
@@ -110,7 +111,7 @@ describe("deploy catalog", () => {
       "api",
       "shared",
     ]);
-    expect(sweepDestroyStacks).toEqual(["storybook", ...previewDestroyStacks]);
+    expect(sweepDestroyStacks).toEqual(["storybook", "blood-demo", ...previewDestroyStacks]);
   });
 
   it("keeps every catalog stack wired to root deploy and destroy scripts", () => {
@@ -139,6 +140,7 @@ describe("deploy catalog", () => {
     const knownStacks = new Set<string>([
       ...deployStacks,
       ...previewStacks,
+      ...previewOnlyStacks,
       ...auxiliaryStacks,
       "editor",
     ]);

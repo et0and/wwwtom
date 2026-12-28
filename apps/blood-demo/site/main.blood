@@ -1,0 +1,222 @@
+/// Builds the blood-demo static site into `dist/` (or the first CLI arg).
+/// Run from apps/blood-demo (see ../build.sh).
+///
+///   /        -> Tier 1 (theme toggle + copy button; blood-dom.js, 0 B WASM)
+///   /demo/   -> Tier 2 (treat counter island, hydrated from WASM)
+///   /about/  -> Tier 0 (0 B JS, 0 B WASM, no <script> tag)
+///   /404.html -> Tier 0
+namespace site
+
+priv fn header(with_theme_btn: bool, mut v: web.View<web.NoMsg>) {
+    v.header { v =>
+        v.class("header")
+        v.a("/") { v =>
+            v.class("wordmark")
+            v.text("tom.so")
+            v.span { v => v.class("wordmark__demo"); v.text(" / blood-demo") }
+        }
+        v.nav { v =>
+            v.class("nav")
+            v.a("/demo/") { v => v.text("Demo") }
+            v.a("/about/") { v => v.text("About") }
+            if with_theme_btn {
+                v.button { v =>
+                    v.type_attr("button")
+                    v.class("nav__btn")
+                    v.client_theme_toggle()
+                    v.text("Theme")
+                }
+            }
+        }
+    }
+}
+
+priv fn footer(mut v: web.View<web.NoMsg>) {
+    v.footer { v =>
+        v.class("footer")
+        v.span { v => v.text("Built with blood-web. Pages and islands in Blood, no hand-written JS.") }
+        v.a("https://github.com/anomalyco/blood-web") { v => v.text("blood-web") }
+    }
+}
+
+priv fn tier_tile(size: str, title: str, body: str, mut v: web.View<web.NoMsg>) {
+    v.div { v =>
+        v.class("tile")
+        v.span { v => v.class("tile__size"); v.text(size) }
+        v.h2 { v => v.class("tile__title"); v.text(title) }
+        v.p { v => v.class("tile__body"); v.text(body) }
+    }
+}
+
+priv fn base_head(title: str, desc: str, css_url: str) -> web.Head {
+    let h = web.Head.new(title)
+    h.description = desc.clone()
+    h.color_scheme = "dark light"
+    h.favicon_svg("/favicon.svg")
+    h.stylesheet(css_url)
+    h
+}
+
+priv fn home_page(css_url: str) -> web.Document {
+    let v = web.View.new<web.NoMsg>()
+    v.main_el { v =>
+        v.class("page")
+        header(true, mut v)
+        v.section { v =>
+            v.class("hero")
+            v.h1 { v => v.text("A wwwtom page, written in Blood.") }
+            v.p { v =>
+                v.text("This is a demo of blood-web, Anomaly's experimental web framework for the Blood language. The page you are reading is Tier 1: a theme toggle and a copy button run on one small JS runtime, with zero WebAssembly.")
+            }
+            v.div { v =>
+                v.class("command")
+                v.code { v => v.text("apps/blood-demo/build.sh") }
+                v.button { v =>
+                    v.type_attr("button")
+                    v.class("command__copy")
+                    v.client_copy("apps/blood-demo/build.sh", "Copied")
+                    v.text("Copy")
+                }
+            }
+            v.p { v =>
+                v.class("hero__cta")
+                v.a("/demo/") { v => v.text("Try the WASM island ->") }
+            }
+        }
+        v.section { v =>
+            v.class("tiers")
+            tier_tile("Tier 0", "Static HTML", "The About page ships no script tag at all: 0 B of JS, 0 B of WASM.", mut v)
+            tier_tile("Tier 1", "Declarative ops", "This page adds blood-dom.js for the theme toggle and copy button. Still no WASM.", mut v)
+            tier_tile("Tier 2", "WASM island", "The demo page hydrates a treat counter compiled from Blood to freestanding wasm32.", mut v)
+        }
+        footer(mut v)
+    }
+    let h = base_head(
+        "blood-demo - tom.so in Blood",
+        "A demo of blood-web inside wwwtom: static tiers and a WASM island, written in Blood.",
+        css_url,
+    )
+    h.theme_init = true
+    web.Document.from_view(move h, v)
+}
+
+priv fn treats_init_state(s: str) -> treats.State {
+    treats.State { count: std.num.parse_i64(s.trim()) ?? 0i64 }
+}
+
+priv fn demo_page(css_url: str, treats_wasm: str) -> web.Document {
+    let v = web.View.new<web.NoMsg>()
+    v.main_el { v =>
+        v.class("page")
+        header(true, mut v)
+        v.section { v =>
+            v.class("prose")
+            v.h1 { v => v.text("Live island") }
+            v.p { v =>
+                v.text("The counter below was rendered to HTML at build time, then hydrated in place by a zero-import Blood wasm32 module. Clicking sends a message to the Blood reducer and patches the DOM with a binary diff. Poppy and Franklin approve.")
+            }
+        }
+        v.section { v =>
+            v.class("demo-card")
+            v.island_of<web.NoMsg, treats.State, treats.Msg>(
+                web.IslandSpec { name: "treats", src: treats_wasm.clone(), trigger: .Load, state: "2" },
+                treats_init_state,
+                treats.draw,
+            )
+        }
+        footer(mut v)
+    }
+    let h = base_head("Demo - blood-demo", "A hydrated Blood WASM island.", css_url)
+    h.theme_init = true
+    web.Document.from_view(move h, v)
+}
+
+priv fn about_page(css_url: str) -> web.Document {
+    let v = web.View.new<web.NoMsg>()
+    v.main_el { v =>
+        v.class("page")
+        header(false, mut v)
+        v.article { v =>
+            v.class("prose")
+            v.h1 { v => v.text("About this demo") }
+            v.p { v =>
+                v.text("This page is Tier 0: plain static HTML with zero bytes of JavaScript or WebAssembly and no script tag. View source and check.")
+            }
+            v.p { v =>
+                v.text("blood-web is experimental and very early. This demo exists to see how it feels inside wwwtom, not to replace anything. The framework is vendored under apps/blood-demo/vendor/blood-web at a pinned commit; see the README there.")
+            }
+        }
+        footer(mut v)
+    }
+    let h = base_head("About - blood-demo", "A Tier 0 static page: no JS, no WASM.", css_url)
+    web.Document.from_view(move h, v)
+}
+
+priv fn not_found_page(css_url: str) -> web.Document {
+    let v = web.View.new<web.NoMsg>()
+    v.main_el { v =>
+        v.class("page")
+        header(false, mut v)
+        v.section { v =>
+            v.class("prose")
+            v.h1 { v => v.text("404") }
+            v.p { v => v.text("That page does not exist.") }
+            v.p { v => v.a("/") { v => v.text("Back home") } }
+        }
+        footer(mut v)
+    }
+    let h = base_head("Not found - blood-demo", "Page not found.", css_url)
+    h.robots = "noindex"
+    let d = web.Document.from_view(move h, v)
+    d.in_sitemap = false
+    d
+}
+
+priv fn require_file(path: str, hint: str) -> bool needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    if std.sys.Fs.exists(path)? {
+        return true
+    }
+    std.sys.Stdio.eprintln("blood-demo build failed: missing required file '$path'")
+    std.sys.Stdio.eprintln("  hint: $hint")
+    false
+}
+
+priv fn run_build() -> bool needs { std.sys.Fs, std.sys.Stdio, std.sys.Env } fails { std.sys.IoError } {
+    let args = std.os.args()
+    let out_dir = if args.len() > 0u64 { args[0].clone() } else { "dist" }
+
+    let has_css = require_file("site/styles.css", "run from apps/blood-demo (build.sh does this)")?
+    let has_js = require_file("vendor/blood-web/js/blood-dom.min.js", "vendored runtime is missing")?
+    let has_wasm = require_file("target/treats.wasm", "build.sh compiles the island first")?
+    if !has_css || !has_js || !has_wasm {
+        return false
+    }
+
+    let site = web_build.Site.new(out_dir)
+    site.public_dir = "site/public"
+    site.runtime_file = "vendor/blood-web/js/blood-dom.min.js"
+
+    let css_url = site.add_asset("styles.css", "site/styles.css")?
+    let treats_url = site.add_asset("treats.wasm", "target/treats.wasm")?
+
+    site.add_page("/", home_page(css_url))
+    site.add_page("/demo", demo_page(css_url, treats_url))
+    site.add_page("/about", about_page(css_url))
+    site.add_page("/404.html", not_found_page(css_url))
+
+    let rep = site.build()?
+    std.sys.Stdio.write_out(rep.format_table())?
+    true
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        let ok = try { run_build()? } catch {
+            e => {
+                std.sys.Stdio.eprintln("blood-demo build failed: $e")
+                false
+            }
+        }
+        if ok { 0u8 } else { 1u8 }
+    }
+}

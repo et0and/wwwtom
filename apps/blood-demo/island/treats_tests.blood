@@ -1,0 +1,27 @@
+namespace treats_tests
+
+test "treat counter increments, decrements, resets, and clamps" {
+    let s = treats.State { count: 2i64 }
+    let cmds = web.Cmds.new<treats.Msg>()
+
+    treats.on(mut s, .Inc, mut cmds)
+    assert s.count == 3i64
+    treats.on(mut s, .Dec, mut cmds)
+    assert s.count == 2i64
+    treats.on(mut s, .Reset, mut cmds)
+    assert s.count == 0i64
+    treats.on(mut s, .Dec, mut cmds)
+    assert s.count == 0i64
+
+    let full = treats.State { count: 99i64 }
+    treats.on(mut full, .Inc, mut cmds)
+    assert full.count == 99i64
+}
+
+test "treat counter renders its count as static HTML" {
+    let v = web.View.new<treats.Msg>()
+    treats.draw(treats.State { count: 7i64 }, mut v)
+    let html = web.Document.from_view(web.Head.new("Treats"), v).render()
+    assert html.contains("Treats for Poppy")
+    assert html.contains(">7<")
+}

@@ -10,6 +10,8 @@ export const previewConcurrencyGroup = `preview-${prNumberExpression}`;
 
 export const storybookPreviewConcurrencyGroup = `storybook-preview-${prNumberExpression}`;
 
+export const bloodDemoPreviewConcurrencyGroup = `blood-demo-preview-${prNumberExpression}`;
+
 export const notClosedAction = "github.event.action != 'closed'";
 
 export const closedAction = "github.event.action == 'closed'";
@@ -66,3 +68,9 @@ export const previewEnv = (stage: string): Env => ({
   ALCHEMY_ENV_FILE: "/dev/null",
   GITHUB_TOKEN: ex("github.token"),
 });
+
+/**
+ * Blood demo preview credentials: same shape as Storybook (Cloudflare plus
+ * the GitHub token for the preview comment), no Infisical bundle.
+ */
+export const bloodDemoPreviewEnv = storybookPreviewEnv;

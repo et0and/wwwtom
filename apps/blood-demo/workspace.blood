@@ -1,0 +1,14 @@
+Workspace {
+    members: [
+        "vendor/blood-web/pkg/web",
+        "vendor/blood-web/pkg/web_build",
+        "island",
+        "site",
+    ]
+    default: [
+        "vendor/blood-web/pkg/web",
+        "vendor/blood-web/pkg/web_build",
+        "island",
+        "site",
+    ]
+}
