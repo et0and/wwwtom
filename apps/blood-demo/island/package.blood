@@ -1,0 +1,10 @@
+/// The demo island: a freestanding, zero-import wasm32 treat counter.
+Package {
+    name: "treats"
+    src: "."
+    entry: "treats.root"
+    deps: [Dep { name: "web", caps: [] }]
+    caps: []
+    test_caps: []
+    ffi: Ffi { symbols: ["bw_*"] }
+}

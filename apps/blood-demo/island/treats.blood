@@ -1,0 +1,145 @@
+/// Treat counter island for Poppy and Franklin.
+///
+/// The same `draw` renders the server HTML at build time and the hydrated
+/// view in the browser; `on` is the whole state machine. The `bw_*` exports
+/// are the island ABI the blood-dom runtime drives (same shape as
+/// blood-web's counter example).
+namespace treats
+
+@derive(Copy, Eq, Show)
+pub enum Msg {
+    Dec
+    Inc
+    Reset
+}
+
+@derive(Copy)
+pub struct State {
+    pub count: i64
+}
+
+pub fn on(mut s: State, move msg: Msg, mut _cmds: web.Cmds<Msg>) {
+    match msg {
+        .Dec => s.count = if s.count > 0i64 { s.count - 1i64 } else { 0i64 },
+        .Inc => s.count = if s.count < 99i64 { s.count + 1i64 } else { 99i64 },
+        .Reset => s.count = 0i64,
+    }
+}
+
+pub fn draw(s: State, mut v: web.View<Msg>) {
+    v.div { v =>
+        v.class("treats")
+        v.p { v =>
+            v.class("treats__label")
+            v.text("Treats for Poppy & Franklin")
+        }
+        v.div { v =>
+            v.class("treats__row")
+            v.button { v =>
+                v.type_attr("button")
+                v.class("treats__btn")
+                v.aria_label("One fewer treat")
+                v.on_click(.Dec)
+                v.text("-")
+            }
+            v.span { v =>
+                v.class("treats__val")
+                v.text("${s.count}")
+            }
+            v.button { v =>
+                v.type_attr("button")
+                v.class("treats__btn treats__btn--inc")
+                v.aria_label("One more treat")
+                v.on_click(.Inc)
+                v.text("+")
+            }
+        }
+        v.button { v =>
+            v.type_attr("button")
+            v.class("treats__reset")
+            v.on_click(.Reset)
+            v.text("Reset")
+        }
+        v.p { v =>
+            v.class("treats__note")
+            v.text(if s.count == 0i64 {
+                "No treats yet. The cats are unimpressed."
+            } else if s.count < 5i64 {
+                "A reasonable number of treats."
+            } else {
+                "That is a lot of treats. No judgement."
+            })
+        }
+    }
+}
+
+@export("bw_open")
+pub fn bw_open(init_bytes: [u8]) -> u64 {
+    let raw = std.text.from_utf8_lossy(init_bytes)
+    let initial: i64 = std.num.parse_i64(raw.trim()) ?? 0i64
+    std.hot.box_new(web.IslandHost.new<State, Msg>(State { count: initial }))
+}
+
+@export("bw_close")
+pub fn bw_close(handle: u64) -> u32 {
+    if std.hot.try_box_drop<web.IslandHost<State, Msg>>(handle) { 1u32 } else { 0u32 }
+}
+
+@export("bw_mount")
+pub fn bw_mount(handle: u64, mut out: [u8]) -> u32 {
+    let .Some(h) = std.hot.try_box_take<web.IslandHost<State, Msg>>(handle) else { return 0u32 }
+    let v = web.View.new<Msg>()
+    draw(h.state, mut v)
+    let n = h.mount(move v, mut out)
+    let _ = std.hot.try_box_put<web.IslandHost<State, Msg>>(handle, move h)
+    n
+}
+
+@export("bw_resume")
+pub fn bw_resume(handle: u64, mut out: [u8]) -> u32 {
+    let .Some(h) = std.hot.try_box_take<web.IslandHost<State, Msg>>(handle) else { return 0u32 }
+    let v = web.View.new<Msg>()
+    draw(h.state, mut v)
+    let n = h.resume(move v, mut out)
+    let _ = std.hot.try_box_put<web.IslandHost<State, Msg>>(handle, move h)
+    n
+}
+
+@export("bw_event")
+pub fn bw_event(handle: u64, slot: u32, _payload: [u8], mut out: [u8]) -> u32 {
+    let .Some(h) = std.hot.try_box_take<web.IslandHost<State, Msg>>(handle) else { return 0u32 }
+    let .Some((msg, _kind)) = h.binding_at(slot) else {
+        let _ = std.hot.try_box_put<web.IslandHost<State, Msg>>(handle, move h)
+        return 0u32
+    }
+    h.cmds.clear()
+    on(mut h.state, move msg, mut h.cmds)
+    let next = web.View.new<Msg>()
+    draw(h.state, mut next)
+    let n = h.commit(move next, mut out)
+    let _ = std.hot.try_box_put<web.IslandHost<State, Msg>>(handle, move h)
+    n
+}
+
+@export("bw_flush")
+pub fn bw_flush(handle: u64, mut out: [u8]) -> u32 {
+    let .Some(h) = std.hot.try_box_take<web.IslandHost<State, Msg>>(handle) else { return 0u32 }
+    let n = h.flush(mut out)
+    let _ = std.hot.try_box_put<web.IslandHost<State, Msg>>(handle, move h)
+    n
+}
+
+@export("bw_root")
+pub fn root(flag: u32) -> u32 {
+    if flag == 0x4257_4f50u32 {
+        let empty: [u8; 1] = ['0']
+        let scratch: [u8; 64] = [0u8; 64]
+        let h = bw_open(empty)
+        let _ = bw_mount(h, mut scratch)
+        let _ = bw_resume(h, mut scratch)
+        let _ = bw_event(h, 0u32, empty, mut scratch)
+        let _ = bw_flush(h, mut scratch)
+        let _ = bw_close(h)
+    }
+    0x4257_4f50u32
+}

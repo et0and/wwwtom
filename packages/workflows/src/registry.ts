@@ -9,6 +9,7 @@ import { opencode } from "./definitions/opencode";
 import { prComments } from "./definitions/pr-comments";
 import { prReview } from "./definitions/pr-review";
 import { preview } from "./definitions/preview";
+import { previewBloodDemo } from "./definitions/preview-blood-demo";
 import { previewStorybook } from "./definitions/preview-storybook";
 import { previewSweep } from "./definitions/preview-sweep";
 import { purgeCache } from "./definitions/purge-cache";
@@ -27,6 +28,7 @@ export const definitions: ReadonlyArray<Definition> = [
   release,
   srht,
   preview,
+  previewBloodDemo,
   previewStorybook,
   previewSweep,
   purgeCache,

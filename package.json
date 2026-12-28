@@ -34,6 +34,7 @@
     "deploy:rex": "pnpm --filter @tom/infra run deploy:rex",
     "deploy:preview": "pnpm --filter @tom/infra run deploy:preview",
     "deploy:storybook": "pnpm --filter @tom/infra run deploy:storybook",
+    "deploy:blood-demo": "pnpm --filter @tom/infra run deploy:blood-demo",
     "deploy:turbo": "pnpm --filter @tom/infra run deploy:turbo",
     "destroy": "pnpm run destroy:yufu && pnpm run destroy:storybook && pnpm run destroy:sophie && pnpm run destroy:web && pnpm run destroy:editor && pnpm run destroy:adapter && pnpm run destroy:api && pnpm run destroy:turbo && pnpm run destroy:shared",
     "destroy:shared": "pnpm --filter @tom/infra run destroy",
@@ -51,6 +52,7 @@
     "release": "turbo run build && changeset publish --no-git",
     "destroy:editor": "pnpm --filter @tom/infra run destroy:editor",
     "destroy:sophie": "pnpm --filter @tom/infra run destroy:sophie",
+    "destroy:blood-demo": "pnpm --filter @tom/infra run destroy:blood-demo",
     "test:tear": "tear test apps/api/src/__tests__/error-contract.tear.ts --runs 200",
     "test:tear:stack": "tear test apps/e2e/tests/stack.tear.ts --runs 100"
   },

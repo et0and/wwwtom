@@ -34,6 +34,7 @@ describe("renderDefinition", () => {
       ".github/workflows/release.yml",
       ".github/workflows/srht.yml",
       ".github/workflows/preview.yml",
+      ".github/workflows/preview-blood-demo.yml",
       ".github/workflows/preview-storybook.yml",
       ".github/workflows/preview-sweep.yml",
       ".github/workflows/purge-cache.yml",

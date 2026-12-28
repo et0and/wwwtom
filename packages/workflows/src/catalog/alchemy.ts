@@ -46,6 +46,14 @@ const zoneStacks = ["edge"] as const;
 const onDemandStacks = ["runner", "rex"] as const;
 
 /**
+ * Preview-only stacks. `blood-demo` is an experiment on an early framework:
+ * it ships only to PR preview stages from its own path-filtered workflow
+ * (`preview-blood-demo.yml`), never in a staging or production chain, and
+ * its stack refuses the production stage outright.
+ */
+export const previewOnlyStacks = ["blood-demo"] as const;
+
+/**
  * Stacks that never run in an automatic stage chain. Every one has an
  * explicit `deploy:<stack>` root script; none may leak into `deploy` or
  * `preview`.
@@ -84,7 +92,11 @@ export type DeployStack = (typeof deployStacks)[number];
 export type PreviewStack = (typeof previewStacks)[number];
 export type EdgeStack = (typeof edgeStacks)[number];
 export type AuxiliaryStack = (typeof auxiliaryStacks)[number];
-export type DestroyStack = DeployStack | PreviewStack | (typeof destroyOnlyStacks)[number];
+export type DestroyStack =
+  | DeployStack
+  | PreviewStack
+  | (typeof previewOnlyStacks)[number]
+  | (typeof destroyOnlyStacks)[number];
 
 /**
  * Chain the per-stack Alchemy deploy scripts. Later stacks depend on earlier
@@ -141,7 +153,7 @@ export const previewDestroyStacks = [
  * Storybook previews, whose own workflow destroy job can be skipped on a
  * plain PR close.
  */
-export const sweepDestroyStacks = ["storybook", ...previewDestroyStacks] as const;
+export const sweepDestroyStacks = ["storybook", "blood-demo", ...previewDestroyStacks] as const;
 
 /**
  * One step per stack, every step after the first marked `if: always()` so a
