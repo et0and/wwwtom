@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import { Predicate } from "effect";
 import type { CmsD1Binding, CmsD1Statement, CmsR2Binding, CmsR2Object } from "@tom/utils/config";
@@ -9,10 +9,13 @@ import type { CmsD1Binding, CmsD1Statement, CmsR2Binding, CmsR2Object } from "@t
  * `batch` runs in a transaction and rolls back on failure, like D1.
  */
 
-const migrationSql = readFileSync(
-  new URL("../../../../infra/archive/migrations/0001_documents.sql", import.meta.url),
-  "utf8",
-);
+/** Every Alchemy migration, in filename order, so tests run the real schema. */
+const migrationsDir = new URL("../../../../infra/archive/migrations/", import.meta.url);
+const migrationSql = readdirSync(migrationsDir)
+  .filter((name) => name.endsWith(".sql"))
+  .sort()
+  .map((name) => readFileSync(new URL(name, migrationsDir), "utf8"))
+  .join("\n");
 
 export type FakeArchiveStorage = {
   readonly db: CmsD1Binding;

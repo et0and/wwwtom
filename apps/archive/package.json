@@ -16,7 +16,8 @@
     "@tom/schemas": "workspace:*",
     "@tom/types": "workspace:*",
     "@tom/utils": "workspace:*",
-    "effect": "catalog:"
+    "effect": "catalog:",
+    "unpdf": "3.1.1"
   },
   "devDependencies": {
     "@types/node": "catalog:",

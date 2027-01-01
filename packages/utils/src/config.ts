@@ -57,6 +57,20 @@ export interface CmsR2Object {
   readonly body?: ReadableStream;
 }
 
+// Minimal Worker-safe Workers AI surface used by the archive OCR path.
+// The real Ai binding satisfies this structurally; tests fake it. Inputs
+// are the vision-chat shape the OCR call sends; the response is decoded
+// by the caller.
+export interface WorkersAiBinding {
+  readonly run: (
+    model: string,
+    inputs: {
+      readonly messages: ReadonlyArray<{ readonly role: string; readonly content: string }>;
+      readonly image: ReadonlyArray<number>;
+    },
+  ) => Promise<unknown>;
+}
+
 export interface CmsR2Binding {
   readonly put: (
     key: string,
@@ -166,6 +180,10 @@ export type CloudflareEnv = {
   // Worker binds them; the adapter reaches it over ARCHIVE/ARCHIVE_URL.
   ARCHIVE_D1?: CmsD1Binding;
   ARCHIVE_FILES?: CmsR2Binding;
+  // Workers AI binding for archive OCR (scanned PDFs and images). Bound
+  // only on the archive Worker; absent in tests/local dev, where OCR is
+  // skipped and documents search by metadata only.
+  AI?: WorkersAiBinding;
   // Frame control state (mode/channel/stream URL), owned by the adapter stack.
   // Minimal Worker-safe shape: the real KVNamespace binding satisfies it
   // structurally, and tests use an in-memory map.

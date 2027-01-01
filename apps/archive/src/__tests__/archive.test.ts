@@ -171,6 +171,116 @@ describe("document archive", () => {
     expect(((await missing.json()) as { totalDocs: number }).totalDocs).toBe(0);
   });
 
+  it("searches with FTS5: multi-term AND, prefix, fields, tag names", async () => {
+    const { fetch: fetchArchive } = makeArchive();
+    const search = async (q: string) => {
+      const response = await fetchArchive(
+        new Request(`http://localhost/documents?q=${encodeURIComponent(q)}`, authed()),
+      );
+      expect(response.status).toBe(200);
+      return (await response.json()) as { docs: Array<{ id: string; title: string }> };
+    };
+
+    await upload(
+      fetchArchive,
+      { title: "Tax return 2026", correspondent: "Inland Revenue", tags: "finance" },
+      new File(["salary and wages summary"], "return.txt", { type: "text/plain" }),
+    );
+    await upload(
+      fetchArchive,
+      { title: "Tax invoice", correspondent: "Contact Energy" },
+      new File(["power charges"], "invoice.txt", { type: "text/plain" }),
+    );
+
+    // Multi-term AND across fields: only the return has both terms.
+    expect((await search("tax 2026")).docs.map((doc) => doc.title)).toEqual(["Tax return 2026"]);
+    expect((await search("tax salary")).docs).toHaveLength(1);
+    expect((await search("tax zebra")).docs).toHaveLength(0);
+    // Prefix match on a partial word.
+    expect((await search("invo")).docs.map((doc) => doc.title)).toEqual(["Tax invoice"]);
+    // Correspondent and extracted text are indexed.
+    expect((await search("inland")).docs).toHaveLength(1);
+    expect((await search("wages")).docs).toHaveLength(1);
+    // Tag names still match even though tags are not in the FTS index.
+    expect((await search("finance")).docs.map((doc) => doc.title)).toEqual(["Tax return 2026"]);
+    // FTS5 syntax and punctuation in the query cannot break the search.
+    expect((await search('"tax"*')).docs).toHaveLength(2);
+    expect((await search('tax" OR "zebra')).docs).toHaveLength(0);
+    expect((await search("!!!")).docs).toHaveLength(0);
+    expect((await search("100%")).docs).toHaveLength(0);
+  });
+
+  it("orders search results by relevance when asked", async () => {
+    const { fetch: fetchArchive } = makeArchive();
+    await upload(
+      fetchArchive,
+      { title: "Miscellaneous" },
+      new File(["one mention of kiwifruit here"], "a.txt", { type: "text/plain" }),
+    );
+    await upload(
+      fetchArchive,
+      { title: "Kiwifruit kiwifruit kiwifruit" },
+      new File(["kiwifruit kiwifruit kiwifruit"], "b.txt", { type: "text/plain" }),
+    );
+
+    const ranked = await fetchArchive(
+      new Request("http://localhost/documents?q=kiwifruit&sort=relevance", authed()),
+    );
+    const rankedBody = (await ranked.json()) as { docs: Array<{ title: string }> };
+    expect(rankedBody.docs.map((doc) => doc.title)).toEqual([
+      "Kiwifruit kiwifruit kiwifruit",
+      "Miscellaneous",
+    ]);
+
+    // Relevance without a query falls back to newest-first, not an error.
+    const unranked = await fetchArchive(
+      new Request("http://localhost/documents?sort=relevance", authed()),
+    );
+    expect(unranked.status).toBe(200);
+    expect(((await unranked.json()) as { totalDocs: number }).totalDocs).toBe(2);
+  });
+
+  it("keeps the FTS index in sync on patch and delete", async () => {
+    const { fetch: fetchArchive } = makeArchive();
+    const created = await upload(
+      fetchArchive,
+      { title: "Passport scan" },
+      new File(["travel document"], "passport.txt", { type: "text/plain" }),
+    );
+    const document = (await created.json()) as { id: string };
+    const totalFor = async (q: string) => {
+      const response = await fetchArchive(
+        new Request(`http://localhost/documents?q=${q}`, authed()),
+      );
+      return ((await response.json()) as { totalDocs: number }).totalDocs;
+    };
+    expect(await totalFor("passport")).toBe(1);
+
+    const patched = await fetchArchive(
+      new Request(
+        `http://localhost/documents/${document.id}`,
+        authed({
+          method: "PUT",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ title: "Driver licence" }),
+        }),
+      ),
+    );
+    expect(patched.status).toBe(200);
+    expect(await totalFor("licence")).toBe(1);
+    // Filename still contains passport, so search the old title word only
+    // via a term unique to it after renaming the file's title away:
+    // "scan" was title-only and must no longer match.
+    expect(await totalFor("scan")).toBe(0);
+
+    const deleted = await fetchArchive(
+      new Request(`http://localhost/documents/${document.id}`, authed({ method: "DELETE" })),
+    );
+    expect(deleted.status).toBe(204);
+    expect(await totalFor("licence")).toBe(0);
+    expect(await totalFor("travel")).toBe(0);
+  });
+
   it("rejects empty files, bad dates, and invalid tags", async () => {
     const { fetch: fetchArchive } = makeArchive();
 

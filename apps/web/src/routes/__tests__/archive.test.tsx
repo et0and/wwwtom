@@ -109,7 +109,9 @@ describe("archive page", () => {
 
     await waitFor(() =>
       expect(
-        fetchMock.mock.calls.some(([url]) => String(url).includes("/archive/documents?q=tax")),
+        fetchMock.mock.calls.some(([url]) =>
+          String(url).includes("/archive/documents?q=tax&sort=relevance"),
+        ),
       ).toBe(true),
     );
   });

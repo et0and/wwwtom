@@ -1,7 +1,12 @@
 import { DateTime, Effect } from "effect";
 import type { ArchiveDocument, ArchiveDocumentPatch } from "@tom/schemas/archive";
 import { HttpStatus } from "@tom/constants/http";
-import type { CmsD1Binding, CmsD1Statement, CmsR2Binding } from "@tom/utils/config";
+import type {
+  CmsD1Binding,
+  CmsD1Statement,
+  CmsR2Binding,
+  WorkersAiBinding,
+} from "@tom/utils/config";
 import {
   archiveFailure,
   documentById,
@@ -11,7 +16,7 @@ import {
   writeBatch,
 } from "./records";
 import { getDocument } from "./operations";
-import { sha256Hex, type DocumentUpload } from "./shared";
+import { extractDocumentText, sha256Hex, type DocumentUpload } from "./shared";
 
 /**
  * Archive writes. Bytes land in R2 before the D1 row (a failed insert
@@ -42,11 +47,14 @@ export const createDocument = Effect.fn("Archive.createDocument")(function* (
   db: CmsD1Binding,
   r2: CmsR2Binding,
   upload: DocumentUpload,
+  ai?: WorkersAiBinding,
 ) {
   const id = crypto.randomUUID();
   const key = `documents/${id}/${upload.filename}`;
   const now = DateTime.formatIso(yield* DateTime.now);
   const sha256 = yield* sha256Hex(upload.bytes);
+  // Best-effort: extraction/OCR never fails the upload (see shared.ts).
+  const extractedText = yield* extractDocumentText(upload.bytes, upload.mime, ai);
 
   yield* Effect.tryPromise({
     try: () => r2.put(key, upload.bytes, { httpMetadata: { contentType: upload.mime } }),
@@ -76,7 +84,7 @@ export const createDocument = Effect.fn("Archive.createDocument")(function* (
           upload.correspondent,
           upload.documentDate,
           upload.notes,
-          upload.extractedText,
+          extractedText,
           now,
           now,
         ],

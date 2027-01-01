@@ -76,7 +76,11 @@ export interface ListDocumentsOptions {
 
 export const listDocuments = (options: ListDocumentsOptions = {}): Promise<ArchiveDocumentList> => {
   const params = new URLSearchParams();
-  if (options.q !== undefined && options.q !== "") params.set("q", options.q);
+  if (options.q !== undefined && options.q !== "") {
+    params.set("q", options.q);
+    // Search results rank by relevance; browsing stays newest-first.
+    params.set("sort", "relevance");
+  }
   if (options.tag !== undefined && options.tag !== "") params.set("tag", options.tag);
   if (options.page !== undefined) params.set("page", String(options.page));
   const query = params.toString();

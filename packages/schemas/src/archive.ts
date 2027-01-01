@@ -68,5 +68,5 @@ export const ArchiveDocumentPatchSchema = Schema.Struct({
 });
 export type ArchiveDocumentPatch = typeof ArchiveDocumentPatchSchema.Type;
 
-export const ArchiveSortSchema = Schema.Literals(["created", "documentDate", "title"]);
+export const ArchiveSortSchema = Schema.Literals(["created", "documentDate", "title", "relevance"]);
 export type ArchiveSort = typeof ArchiveSortSchema.Type;

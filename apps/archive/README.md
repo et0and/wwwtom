@@ -12,8 +12,18 @@ Alchemy (`infra/apps/archive.run.ts`).
   and proxies `/archive/*` here; the frontend is the protected
   `tom.so/archive` route in `apps/web`.
 - Search covers title, filename, correspondent, notes, tags, and extracted
-  text. Plain-text formats (txt/md/csv/json/html) extract at upload; PDF
-  and image OCR is not wired up yet, so those search by metadata only.
+  text. Extraction runs at upload and is best-effort: it never fails the
+  upload, it just leaves the document searching by metadata only.
+  - Plain-text formats (txt/md/csv/json/html/rtf) extract as-is.
+  - PDFs extract their embedded text layer with unpdf. A near-empty layer
+    means a scan, so the largest embedded image on each of the first 5
+    pages is OCR'd instead.
+  - Images (png/jpeg/gif/webp up to 8 MiB) are OCR'd directly.
+  - OCR uses the Workers AI binding (`AI`) with
+    `@cf/meta/llama-3.2-11b-vision-instruct`. First use of this Meta model
+    on the Cloudflare account requires agreeing to Meta's licence once
+    (dashboard or cf CLI); until then OCR calls fail soft and uploads
+    still succeed. Extracted text is capped at 200k characters.
 
 Routes: `GET/POST /documents`, `GET/PUT/DELETE /documents/:id`,
 `GET /documents/:id/file` (`?inline=1` for pdf/image/text), `GET /tags`,

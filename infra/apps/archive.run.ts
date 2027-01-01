@@ -84,6 +84,10 @@ export const archive = Effect.gen(function* () {
       ...(axiomToken && { AXIOM_TOKEN: axiomToken }),
       ARCHIVE_D1: documents,
       ARCHIVE_FILES: files,
+      // Workers AI for OCR of scanned PDFs and images (best-effort in the
+      // Worker: uploads succeed without it, e.g. under `alchemy dev`
+      // before the Meta model licence is agreed on the account).
+      AI: Cloudflare.Workers.AI(),
     },
   });
 

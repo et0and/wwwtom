@@ -13,7 +13,7 @@ import { HttpStatus } from "@tom/constants/http";
 import { ProblemType } from "@tom/constants/problem";
 import { INTERNAL_TOKEN_HEADER } from "@tom/constants/headers";
 import { timingSafeEqual } from "@tom/utils/auth";
-import type { CloudflareEnv } from "@tom/utils/config";
+import type { CloudflareEnv, WorkersAiBinding } from "@tom/utils/config";
 import { Env } from "@tom/utils/env";
 import { ArchiveD1BindingPort } from "@tom/utils/archive-d1-binding-port";
 import { ArchiveR2BindingPort } from "@tom/utils/archive-r2-binding-port";
@@ -73,7 +73,12 @@ const pageParam = (url: URL, name: string, fallback: number, max: number): numbe
 
 type ArchiveDb = NonNullable<CloudflareEnv["ARCHIVE_D1"]>;
 
-const collectionRoute = (request: Request, url: URL, db: ArchiveDb) =>
+const collectionRoute = (
+  request: Request,
+  url: URL,
+  db: ArchiveDb,
+  ai: WorkersAiBinding | undefined,
+) =>
   Effect.gen(function* () {
     if (request.method === "GET") {
       const sort = yield* Schema.decodeUnknownEffect(ArchiveSortSchema)(
@@ -95,7 +100,7 @@ const collectionRoute = (request: Request, url: URL, db: ArchiveDb) =>
     if (request.method === "POST") {
       const r2 = yield* requireArchiveR2;
       const upload = yield* decodeUpload(request);
-      const document = yield* createDocument(db, r2, upload);
+      const document = yield* createDocument(db, r2, upload, ai);
       return jsonResponse(ArchiveDocumentSchema, document, HttpStatus.Created);
     }
     return yield* archiveFailure("Not found", HttpStatus.NotFound, "route");
@@ -159,7 +164,7 @@ const fileRoute = (url: URL, db: ArchiveDb, id: string) =>
     });
   });
 
-const route = (request: Request) =>
+const route = (request: Request, ai: WorkersAiBinding | undefined) =>
   Effect.gen(function* () {
     const url = new URL(request.url);
     const segments = url.pathname.split("/").filter((segment) => segment !== "");
@@ -175,7 +180,7 @@ const route = (request: Request) =>
     const db = yield* requireArchiveD1;
 
     if (segments[0] === "documents" && segments.length === 1) {
-      return yield* collectionRoute(request, url, db);
+      return yield* collectionRoute(request, url, db, ai);
     }
     if (segments[0] === "documents" && segments.length === 2) {
       return yield* itemRoute(request, db, decodeURIComponent(segments[1] ?? ""));
@@ -219,7 +224,7 @@ export const makeArchiveHandler =
       ...(otel && { otel }),
     });
     const response = await runEffect(
-      route(request).pipe(
+      route(request, env.AI).pipe(
         Effect.provide(
           Layer.mergeAll(
             ArchiveD1BindingPort.layer(env),

@@ -33,11 +33,25 @@ const ORDER_BY = {
   created: "created_at DESC, id DESC",
   documentDate: "document_date IS NULL, document_date DESC, created_at DESC",
   title: "title COLLATE NOCASE ASC, created_at DESC",
+  // Relevance needs a MATCH to rank against; without search terms it
+  // falls back to newest-first (see listDocuments).
+  relevance: "created_at DESC, id DESC",
 } satisfies Record<ArchiveSort, string>;
 
 /** Escape LIKE wildcards so a search for `100%` means the literal text. */
 const likePattern = (query: string): string =>
   `%${query.replaceAll("\\", "\\\\").replaceAll("%", "\\%").replaceAll("_", "\\_")}%`;
+
+/**
+ * Searchable terms from raw user text: unicode letter/number runs only.
+ * Nothing else ever reaches the FTS5 MATCH expression, so FTS5 syntax
+ * in the query (`"`, `*`, `NEAR`, column filters) cannot break out.
+ */
+const searchTerms = (query: string): ReadonlyArray<string> => query.match(/[\p{L}\p{N}]+/gu) ?? [];
+
+/** `"tax"* AND "2026"*` — every term must prefix-match somewhere. */
+const matchExpression = (terms: ReadonlyArray<string>): string =>
+  terms.map((term) => `"${term}"*`).join(" AND ");
 
 export const listDocuments = Effect.fn("Archive.listDocuments")(function* (
   db: CmsD1Binding,
@@ -45,7 +59,16 @@ export const listDocuments = Effect.fn("Archive.listDocuments")(function* (
 ) {
   const clauses: Array<string> = [];
   const params: Array<string | number> = [];
-  if (input.query !== "") {
+  const terms = searchTerms(input.query);
+  if (terms.length > 0) {
+    // FTS5 over title/filename/correspondent/notes/extracted_text, ORed
+    // with tag names (tags are not in the FTS index).
+    clauses.push(
+      "(documents.rowid IN (SELECT rowid FROM documents_fts WHERE documents_fts MATCH ?) OR id IN (SELECT document_id FROM document_tags WHERE tag_name LIKE ? ESCAPE '\\'))",
+    );
+    params.push(matchExpression(terms), likePattern(input.query));
+  } else if (input.query !== "") {
+    // Punctuation-only query: no FTS terms, keep the literal LIKE search.
     clauses.push(
       "(title LIKE ? ESCAPE '\\' OR filename LIKE ? ESCAPE '\\' OR correspondent LIKE ? ESCAPE '\\' OR notes LIKE ? ESCAPE '\\' OR extracted_text LIKE ? ESCAPE '\\' OR id IN (SELECT document_id FROM document_tags WHERE tag_name LIKE ? ESCAPE '\\'))",
     );
@@ -67,10 +90,20 @@ export const listDocuments = Effect.fn("Archive.listDocuments")(function* (
   );
   const totalDocs = countRow?.total ?? 0;
   const offset = (input.page - 1) * input.limit;
+  // bm25 rank only exists alongside a MATCH, so relevance ordering joins
+  // the ranked FTS rows back on rowid. Tag-only matches have no rank and
+  // sort after every FTS match.
+  const ranked = input.sort === "relevance" && terms.length > 0;
+  const join = ranked
+    ? " LEFT JOIN (SELECT rowid AS fts_rowid, rank AS fts_rank FROM documents_fts WHERE documents_fts MATCH ?) ON fts_rowid = documents.rowid"
+    : "";
+  const orderBy = ranked
+    ? "fts_rank IS NULL, fts_rank ASC, created_at DESC, id DESC"
+    : ORDER_BY[input.sort];
   const rows = yield* queryAll<unknown>(
     db,
-    `SELECT ${DOCUMENT_COLUMNS} FROM documents${where} ORDER BY ${ORDER_BY[input.sort]} LIMIT ? OFFSET ?`,
-    [...params, input.limit, offset],
+    `SELECT ${DOCUMENT_COLUMNS} FROM documents${join}${where} ORDER BY ${orderBy} LIMIT ? OFFSET ?`,
+    [...(ranked ? [matchExpression(terms)] : []), ...params, input.limit, offset],
     operation,
   );
   const decoded = yield* Effect.all(

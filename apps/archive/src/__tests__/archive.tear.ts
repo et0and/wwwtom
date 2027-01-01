@@ -78,7 +78,9 @@ const requestFor = (action: Act): Request => {
     case "list":
       return new Request("http://localhost/documents?limit=200", { headers });
     case "search":
-      return new Request(`http://localhost/documents?q=${action.q}&limit=200`, { headers });
+      return new Request(`http://localhost/documents?q=${encodeURIComponent(action.q)}&limit=200`, {
+        headers,
+      });
     case "get":
       return new Request(`http://localhost/documents/${action.id}`, { headers });
     case "retag":
@@ -129,6 +131,15 @@ const liveIds = (state: State): ReadonlyArray<string> =>
 const sameIds = (a: ReadonlyArray<string>, b: ReadonlyArray<string>): boolean =>
   JSON.stringify([...a].sort()) === JSON.stringify([...b].sort());
 
+/**
+ * FTS5 prefix-term semantics: the query term must prefix-match an indexed
+ * word (title, filename "<title>.txt", extracted text "body of <title>"),
+ * or substring-match a tag name (tags search via LIKE, not FTS).
+ */
+const searchMatches = (doc: ModelDoc, q: string): boolean =>
+  [doc.title, "txt", "body", "of", doc.title].some((word) => word.startsWith(q)) ||
+  doc.tags.some((tag) => tag.includes(q));
+
 type CollectionAct = Exclude<Act, { readonly id: string }>;
 type ItemAct = Extract<Act, { readonly id: string }>;
 
@@ -160,14 +171,7 @@ const assertCollectionReply = (
     }
     case "search": {
       const want = Object.entries(state.docs)
-        .filter(
-          ([, doc]) =>
-            !doc.deleted &&
-            (doc.title.includes(action.q) ||
-              doc.tags.includes(action.q) ||
-              // Extracted text is "body of <title>".
-              `body of ${doc.title}`.includes(action.q)),
-        )
+        .filter(([, doc]) => !doc.deleted && searchMatches(doc, action.q))
         .map(([id]) => id);
       const got = (result.body?.docs ?? []).map((doc) => doc.id);
       assert(
@@ -249,7 +253,10 @@ export default test<Act, State, { archive: typeof archive }>({
       choice<Act>({ op: "list" }, 2),
       generated(
         "search",
-        g.object({ op: "search", q: g.element([...TITLES, ...TAGS, "absent", "body"]) }),
+        g.object({
+          op: "search",
+          q: g.element([...TITLES, ...TAGS, "absent", "body", "inv", "pass", "ta", "txt"]),
+        }),
         2,
       ),
       choice<Act>({ op: "unauthorised" }),

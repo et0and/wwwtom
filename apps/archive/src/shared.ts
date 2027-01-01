@@ -1,7 +1,8 @@
 import { Effect, Option, Schema } from "effect";
+import { extractImages, extractText as extractPdfText, getDocumentProxy } from "unpdf";
 import type { ArchiveError } from "@tom/types/errors";
 import { HttpStatus } from "@tom/constants/http";
-import type { CmsD1Binding, CmsR2Binding } from "@tom/utils/config";
+import type { CmsD1Binding, CmsR2Binding, WorkersAiBinding } from "@tom/utils/config";
 import { ArchiveD1BindingPort } from "@tom/utils/archive-d1-binding-port";
 import { ArchiveR2BindingPort } from "@tom/utils/archive-r2-binding-port";
 import { archiveFailure, normaliseTags } from "./records";
@@ -52,7 +53,6 @@ export type DocumentUpload = {
   readonly documentDate: string | null;
   readonly notes: string | null;
   readonly tags: ReadonlyArray<ArchiveTagName>;
-  readonly extractedText: string | null;
 };
 
 const UploadFieldsSchema = Schema.Struct({
@@ -112,15 +112,158 @@ export const detectMime = (filename: string, bytes: Uint8Array): string => {
   return byExtension.get(extension) ?? "application/octet-stream";
 };
 
-/** Plain-text formats are searchable as-is; binary formats wait for OCR. */
-export const extractText = (mime: string, bytes: Uint8Array): string | null => {
+/** Plain-text formats are searchable as-is. */
+const extractPlainText = (mime: string, bytes: Uint8Array): string | null => {
   const searchable =
     mime.startsWith("text/") || mime === "application/json" || mime === "application/rtf";
   if (!searchable) return null;
   const text = new TextDecoder("utf-8", { fatal: false }).decode(bytes);
   const cleaned = mime === "text/html" ? text.replaceAll(/<[^>]+>/g, " ") : text;
-  const trimmed = cleaned.trim();
+  return capExtracted(cleaned);
+};
+
+const capExtracted = (text: string): string | null => {
+  const trimmed = text.trim();
   return trimmed === "" ? null : trimmed.slice(0, MAX_EXTRACTED_CHARS);
+};
+
+/** Workers AI vision model used for OCR; see README for the licence note. */
+const OCR_MODEL = "@cf/meta/llama-3.2-11b-vision-instruct";
+const OCR_PROMPT =
+  "Perform OCR on this document image. Return only the raw text you can read, " +
+  "preserving line breaks. Do not summarise, explain, or add anything.";
+/** The vision model rejects very large images; skip OCR past this size. */
+const MAX_OCR_IMAGE_BYTES = 8 * 1024 * 1024;
+const OCR_TIMEOUT_MS = 60_000;
+const PDF_TIMEOUT_MS = 20_000;
+/** Below this many non-space chars a PDF counts as scanned, not born-digital. */
+const SCANNED_PDF_MAX_CHARS = 20;
+const MAX_OCR_PDF_PAGES = 5;
+
+const OcrResponseSchema = Schema.Struct({ response: Schema.String });
+
+/**
+ * OCR one image through Workers AI. Best-effort: any failure (no binding,
+ * oversize, model error, licence not yet agreed, timeout) logs and yields
+ * null, so an upload never fails because OCR did.
+ */
+const ocrImage = (
+  ai: WorkersAiBinding | undefined,
+  bytes: Uint8Array,
+): Effect.Effect<string | null> => {
+  if (ai === undefined || bytes.byteLength > MAX_OCR_IMAGE_BYTES) {
+    return Effect.succeed(null);
+  }
+  return Effect.tryPromise({
+    try: () =>
+      ai.run(OCR_MODEL, {
+        messages: [{ role: "user", content: OCR_PROMPT }],
+        image: [...bytes],
+      }),
+    catch: (cause) => cause,
+  }).pipe(
+    Effect.timeoutOrElse({
+      duration: OCR_TIMEOUT_MS,
+      orElse: () => Effect.fail(new Error(`OCR timed out after ${OCR_TIMEOUT_MS}ms`)),
+    }),
+    Effect.flatMap((result) =>
+      Schema.decodeUnknownEffect(OcrResponseSchema)(result).pipe(
+        Effect.map((decoded) => capExtracted(decoded.response)),
+      ),
+    ),
+    Effect.catch((cause) =>
+      Effect.logWarning("archive:ocr-failed", { cause }).pipe(Effect.as(null)),
+    ),
+  );
+};
+
+type PdfProxy = Awaited<ReturnType<typeof getDocumentProxy>>;
+
+/** OCR the largest embedded image on one scanned page, if it has one. */
+const ocrScannedPage = (
+  pdf: PdfProxy,
+  page: number,
+  ai: WorkersAiBinding,
+): Effect.Effect<string | null> =>
+  Effect.tryPromise({
+    try: () => extractImages(pdf, page, { format: "png" }),
+    catch: (cause) => cause,
+  }).pipe(
+    Effect.catch((cause) =>
+      Effect.logWarning("archive:pdf-image-extract-failed", { page, cause }).pipe(Effect.as([])),
+    ),
+    Effect.flatMap((images) => {
+      const largest = [...images].sort((a, b) => b.data.byteLength - a.data.byteLength)[0];
+      return largest === undefined ? Effect.succeed(null) : ocrImage(ai, largest.data);
+    }),
+  );
+
+/** OCR the largest embedded image on each of the first few scanned pages. */
+const ocrScannedPdf = (
+  pdf: PdfProxy,
+  totalPages: number,
+  ai: WorkersAiBinding,
+): Effect.Effect<string | null> =>
+  Effect.forEach(
+    Array.from({ length: Math.min(totalPages, MAX_OCR_PDF_PAGES) }, (_, index) => index + 1),
+    (page) => ocrScannedPage(pdf, page, ai),
+    { concurrency: 1 },
+  ).pipe(
+    Effect.map((texts) =>
+      capExtracted(texts.filter((text): text is string => text !== null).join("\n\n")),
+    ),
+  );
+
+/**
+ * PDF text: the embedded text layer via unpdf; a near-empty layer means a
+ * scanned PDF, so fall back to OCR of its page images when AI is bound.
+ * Best-effort throughout — failures log and yield whatever text exists.
+ */
+const extractPdf = (
+  bytes: Uint8Array,
+  ai: WorkersAiBinding | undefined,
+): Effect.Effect<string | null> =>
+  Effect.gen(function* () {
+    const pdf = yield* Effect.tryPromise({
+      // unpdf/pdf.js may detach the buffer; hand it a copy so the upload
+      // bytes stay intact for hashing and the R2 put.
+      try: () => getDocumentProxy(new Uint8Array(bytes)),
+      catch: (cause) => cause,
+    });
+    const { totalPages, text } = yield* Effect.tryPromise({
+      try: () => extractPdfText(pdf, { mergePages: true }),
+      catch: (cause) => cause,
+    });
+    const embedded = capExtracted(text);
+    const nonSpaceChars = text.replaceAll(/\s/g, "").length;
+    if (nonSpaceChars >= SCANNED_PDF_MAX_CHARS || ai === undefined) return embedded;
+    const ocr = yield* ocrScannedPdf(pdf, totalPages, ai);
+    return ocr ?? embedded;
+  }).pipe(
+    Effect.timeoutOrElse({
+      duration: PDF_TIMEOUT_MS + MAX_OCR_PDF_PAGES * OCR_TIMEOUT_MS,
+      orElse: () => Effect.fail(new Error("PDF extraction timed out")),
+    }),
+    Effect.catch((cause) =>
+      Effect.logWarning("archive:pdf-extract-failed", { cause }).pipe(Effect.as(null)),
+    ),
+  );
+
+const IMAGE_MIMES = new Set(["image/png", "image/jpeg", "image/gif", "image/webp"]);
+
+/**
+ * Searchable text for an upload: plain-text formats as-is, PDF text layer
+ * (OCR for scans), OCR for images. Never fails — extraction problems log
+ * and the document simply searches by metadata only.
+ */
+export const extractDocumentText = (
+  bytes: Uint8Array,
+  mime: string,
+  ai: WorkersAiBinding | undefined,
+): Effect.Effect<string | null> => {
+  if (mime === "application/pdf") return extractPdf(bytes, ai);
+  if (IMAGE_MIMES.has(mime)) return ocrImage(ai, bytes);
+  return Effect.succeed(extractPlainText(mime, bytes));
 };
 
 export const sanitiseFilename = (name: string): string => {
@@ -193,7 +336,6 @@ export const decodeUpload = (request: Request): Effect.Effect<DocumentUpload, Ar
       documentDate,
       notes: blankToNull(fields.notes),
       tags,
-      extractedText: extractText(mime, bytes),
     };
   });
 
