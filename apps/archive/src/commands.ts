@@ -34,6 +34,10 @@ const tagStatements = (
     ]),
   ]);
 
+/** Tags exist only while a document uses them; prune orphans in-batch. */
+const pruneTagsStatement = (db: CmsD1Binding) =>
+  statement(db, "DELETE FROM tags WHERE name NOT IN (SELECT tag_name FROM document_tags)", []);
+
 export const createDocument = Effect.fn("Archive.createDocument")(function* (
   db: CmsD1Binding,
   r2: CmsR2Binding,
@@ -127,6 +131,7 @@ export const updateDocument = Effect.fn("Archive.updateDocument")(function* (
     statements.push(
       statement(db, "DELETE FROM document_tags WHERE document_id = ?", [id]),
       ...tagStatements(db, id, tags, now),
+      pruneTagsStatement(db),
     );
   }
   yield* writeBatch(db, statements, "update_document");
@@ -144,6 +149,7 @@ export const deleteDocument = Effect.fn("Archive.deleteDocument")(function* (
     [
       statement(db, "DELETE FROM document_tags WHERE document_id = ?", [id]),
       statement(db, "DELETE FROM documents WHERE id = ?", [id]),
+      pruneTagsStatement(db),
     ],
     "delete_document",
   );

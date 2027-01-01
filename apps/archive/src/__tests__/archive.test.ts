@@ -124,7 +124,8 @@ describe("document archive", () => {
     expect(patchedDoc.correspondent).toBeNull();
 
     const tags = await fetchArchive(new Request("http://localhost/tags", authed()));
-    expect(await tags.json()).toContainEqual({ name: "legal", count: 1 });
+    // Retagging pruned the now-unused tax/utilities tags.
+    expect(await tags.json()).toEqual([{ name: "legal", count: 1 }]);
 
     const stats = await fetchArchive(new Request("http://localhost/stats", authed()));
     const statsBody = (await stats.json()) as { documents: number; totalBytes: number };
@@ -142,6 +143,12 @@ describe("document archive", () => {
       new Request(`http://localhost/documents/${document.id}`, authed()),
     );
     expect(gone.status).toBe(404);
+
+    // Deleting the last document using a tag prunes the tag too.
+    const tagsAfterDelete = await fetchArchive(new Request("http://localhost/tags", authed()));
+    expect(await tagsAfterDelete.json()).toEqual([]);
+    const statsAfterDelete = await fetchArchive(new Request("http://localhost/stats", authed()));
+    expect(((await statsAfterDelete.json()) as { tags: number }).tags).toBe(0);
   });
 
   it("extracts text from plain-text uploads so content is searchable", async () => {

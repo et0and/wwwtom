@@ -110,7 +110,7 @@ const TagSummaryRowSchema = Schema.Struct({
 export const listTags = Effect.fn("Archive.listTags")(function* (db: CmsD1Binding) {
   const rows = yield* queryAll<unknown>(
     db,
-    "SELECT t.name AS name, COUNT(dt.document_id) AS count FROM tags t LEFT JOIN document_tags dt ON dt.tag_name = t.name GROUP BY t.name ORDER BY t.name",
+    "SELECT t.name AS name, COUNT(dt.document_id) AS count FROM tags t JOIN document_tags dt ON dt.tag_name = t.name GROUP BY t.name ORDER BY t.name",
     [],
     "list_tags",
   );
@@ -138,7 +138,7 @@ const StatsRowSchema = Schema.Struct({
 export const archiveStats = Effect.fn("Archive.stats")(function* (db: CmsD1Binding) {
   const row = yield* queryFirst<unknown>(
     db,
-    "SELECT (SELECT COUNT(*) FROM documents) AS documents, (SELECT COUNT(*) FROM tags) AS tags, (SELECT COALESCE(SUM(size), 0) FROM documents) AS totalBytes",
+    "SELECT (SELECT COUNT(*) FROM documents) AS documents, (SELECT COUNT(DISTINCT tag_name) FROM document_tags) AS tags, (SELECT COALESCE(SUM(size), 0) FROM documents) AS totalBytes",
     [],
     "archive_stats",
   );
