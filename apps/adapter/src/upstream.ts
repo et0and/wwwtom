@@ -4,7 +4,7 @@ import type { LogContext } from "@tom/utils/logging";
 import { AdapterError, runAdapter } from "./runtime";
 import { forwardHeaders, toProxiedResponse } from "./auth/forward";
 
-type BodyMode = "none" | "buffer" | "text";
+type BodyMode = "none" | "buffer" | "text" | "stream";
 
 export type ProxyUpstreamOptions = {
   readonly request: Request;
@@ -18,6 +18,11 @@ export type ProxyUpstreamOptions = {
   readonly gate?: Effect.Effect<void, AdapterError>;
   /** Override the body reader, e.g. when a gate already read the body. */
   readonly bodyReader?: (request: Request) => Effect.Effect<BodyInit | undefined, AdapterError>;
+  /**
+   * Override the transport, e.g. a Cloudflare service binding's `fetch`.
+   * Defaults to the global fetch against `apiUrl`.
+   */
+  readonly fetcher?: (url: string, init: RequestInit) => Promise<Response>;
 };
 
 const readBody = (
@@ -26,6 +31,12 @@ const readBody = (
   message: string,
 ): Effect.Effect<BodyInit | undefined, AdapterError> => {
   if (mode === "none") return Effect.succeed(undefined);
+  if (mode === "stream") {
+    // Pass the body through untouched so a large upload never buffers whole
+    // in the adapter. GET/HEAD never carry a body upstream.
+    if (request.method === "GET" || request.method === "HEAD") return Effect.succeed(undefined);
+    return Effect.succeed(request.body ?? undefined);
+  }
 
   const failure = () => new AdapterError({ status: HttpStatus.BadRequest, message });
 
@@ -51,14 +62,20 @@ export const proxyUpstream = (options: ProxyUpstreamOptions): Promise<Response> 
           ? yield* options.bodyReader(options.request)
           : yield* readBody(options.request, options.bodyMode, "Unreadable request body");
 
+      const fetcher = options.fetcher ?? ((target, init) => fetch(target, init));
+      // Node/undici requires `duplex: "half"` for a stream body; Workers
+      // accepts the member too, so set it whenever the body is a stream
+      // (the e2e/simulator harnesses do the same for inbound streams).
+      const init: RequestInit & { duplex?: "half" } = {
+        method: options.request.method,
+        headers: forwardHeaders(options.request.headers, options.token),
+        ...(body !== undefined && { body }),
+        ...(body instanceof ReadableStream && { duplex: "half" as const }),
+        redirect: "manual",
+      };
+
       const upstream = yield* Effect.tryPromise({
-        try: () =>
-          fetch(`${options.apiUrl}${options.path}${url.search}`, {
-            method: options.request.method,
-            headers: forwardHeaders(options.request.headers, options.token),
-            ...(body !== undefined && { body }),
-            redirect: "manual",
-          }),
+        try: () => fetcher(`${options.apiUrl}${options.path}${url.search}`, init),
         catch: () =>
           new AdapterError({
             status: HttpStatus.BadGateway,

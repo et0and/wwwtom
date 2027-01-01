@@ -52,6 +52,23 @@ export interface CmsR2Object {
   readonly key: string;
   readonly size: number;
   readonly arrayBuffer: () => Promise<ArrayBuffer>;
+  // Real R2 objects stream; the archive download path uses this so a large
+  // PDF never buffers whole in the Worker. Fakes may omit it.
+  readonly body?: ReadableStream;
+}
+
+// Minimal Worker-safe Workers AI surface used by the archive OCR path.
+// The real Ai binding satisfies this structurally; tests fake it. Inputs
+// are the vision-chat shape the OCR call sends; the response is decoded
+// by the caller.
+export interface WorkersAiBinding {
+  readonly run: (
+    model: string,
+    inputs: {
+      readonly messages: ReadonlyArray<{ readonly role: string; readonly content: string }>;
+      readonly image: ReadonlyArray<number>;
+    },
+  ) => Promise<unknown>;
 }
 
 export interface CmsR2Binding {
@@ -119,6 +136,13 @@ export type CloudflareEnv = {
   // Service binding to the api Worker. Present on deployed stages; absent
   // under `alchemy dev` and in the e2e harness, which use API_URL instead.
   API?: { fetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response> };
+  // Document archive origin the adapter proxies `/archive/*` to. Set per
+  // stage in infra/apps/adapter.run.ts; local dev falls back to
+  // LOCAL_SERVICE_URLS.archive.
+  ARCHIVE_URL?: string;
+  // Service binding to the archive Worker. Present on deployed stages;
+  // absent under `alchemy dev`, which uses ARCHIVE_URL instead.
+  ARCHIVE?: { fetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response> };
   // Public origin of the CMS editor SPA; trusted for OAuth callbacks.
   EDITOR_URL?: string;
   // Public origin of the web app; trusted for OAuth callbacks from the frame UI.
@@ -151,6 +175,15 @@ export type CloudflareEnv = {
   // api stack (infra/cms/cms.storage.ts). Only the API binds them.
   CMS_D1?: CmsD1Binding;
   CMS_MEDIA?: CmsR2Binding;
+  // Document archive storage (D1 metadata + R2 bytes), owned by the
+  // archive stack (infra/archive/archive.storage.ts). Only the archive
+  // Worker binds them; the adapter reaches it over ARCHIVE/ARCHIVE_URL.
+  ARCHIVE_D1?: CmsD1Binding;
+  ARCHIVE_FILES?: CmsR2Binding;
+  // Workers AI binding for archive OCR (scanned PDFs and images). Bound
+  // only on the archive Worker; absent in tests/local dev, where OCR is
+  // skipped and documents search by metadata only.
+  AI?: WorkersAiBinding;
   // Frame control state (mode/channel/stream URL), owned by the adapter stack.
   // Minimal Worker-safe shape: the real KVNamespace binding satisfies it
   // structurally, and tests use an in-memory map.

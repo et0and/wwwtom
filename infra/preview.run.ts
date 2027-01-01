@@ -37,6 +37,7 @@ export default Stack(
         { name: "Web", url: `https://${stageWebHost(stage)}` },
         { name: "Sophie", url: `https://${sophieWebHost(stage)}` },
         { name: "Yufu", url: `https://${stageHost(stage, "yufu")}` },
+        { name: "Archive", url: `https://${stageWebHost(stage)}/archive` },
       ],
       status,
       ...(runUrl && { runUrl }),

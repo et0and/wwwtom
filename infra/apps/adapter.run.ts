@@ -57,6 +57,13 @@ const stripKeys = (
 const devSecretOverride = (name: string, value: string | undefined): Record<string, string> =>
   value === undefined ? {} : { [name]: value };
 
+/**
+ * Service binding to a sibling stack's Worker. Local workerd dev has no
+ * binding; callers fall back to the sibling's `*_URL` env var instead.
+ */
+const workerServiceBinding = (isAlchemyDev: boolean, logicalId: string, stack: string) =>
+  isAlchemyDev ? Effect.succeed(undefined) : Cloudflare.Worker.ref(logicalId, { stack });
+
 export const adapter = Effect.gen(function* () {
   const stage = yield* Stage;
   const isAlchemyDev = yield* ALCHEMY_DEV;
@@ -97,12 +104,18 @@ export const adapter = Effect.gen(function* () {
       ? yield* Cloudflare.SecretsStore.Secret.ref("AXIOM_TOKEN", { stack: "wwwtom" })
       : undefined;
 
-  // Service binding to the api Worker: the adapter's are.na proxy reads it in
-  // the same colo instead of dialling the public api.tom.so hostname. Local
-  // workerd dev and the e2e harness have no binding and use API_URL.
-  const apiWorker = isAlchemyDev
-    ? undefined
-    : yield* Cloudflare.Worker.ref("wwwtom-api", { stack: "wwwtom-api" });
+  // Service bindings to the api and archive Workers: the adapter's are.na
+  // proxy reads the api in the same colo instead of dialling the public
+  // api.tom.so hostname, and `/archive/*` proxies to the archive the same
+  // way once the adapter has authorised the admin session. Local workerd
+  // dev and the e2e harness have no bindings and use API_URL/ARCHIVE_URL.
+  // Tom only: Sophie has no archive.
+  const apiWorker = yield* workerServiceBinding(isAlchemyDev, "wwwtom-api", "wwwtom-api");
+  const archiveWorker = yield* workerServiceBinding(
+    isAlchemyDev,
+    "wwwtom-archive",
+    "wwwtom-archive",
+  );
 
   const worker = yield* Cloudflare.Worker("wwwtom-adapter", {
     main: `${rootDir}/apps/adapter/src/index.ts`,
@@ -129,6 +142,7 @@ export const adapter = Effect.gen(function* () {
       WORK_QUEUE: tomQueue.pipe(retain()),
       FRAME_KV: frameKv,
       ...(apiWorker && { API: apiWorker }),
+      ...(archiveWorker && { ARCHIVE: archiveWorker }),
       ...(isAlchemyDev
         ? undefined
         : {
@@ -142,11 +156,13 @@ export const adapter = Effect.gen(function* () {
         ? {
             ADAPTER_URL: "http://localhost:8788",
             API_URL: "http://localhost:8787",
+            ARCHIVE_URL: "http://localhost:8792",
             GUESTBOOK_RETURN_URL: "http://localhost:3000/guestbook",
           }
         : {
             ADAPTER_URL: `https://${stageHost(stage, "adapter")}`,
             API_URL: `https://${stageHost(stage, "api")}`,
+            ARCHIVE_URL: `https://${stageHost(stage, "archive")}`,
             GUESTBOOK_RETURN_URL: `https://${stageWebHost(stage)}/guestbook`,
           }),
     },

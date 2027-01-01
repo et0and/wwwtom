@@ -264,6 +264,7 @@ jobs:
           pnpm deploy:shared --yes &&
           pnpm deploy:turbo --yes &&
           pnpm deploy:api --yes &&
+          pnpm deploy:archive --yes &&
           pnpm deploy:adapter --yes &&
           pnpm deploy:web --yes &&
           pnpm deploy:sophie --yes &&
@@ -778,6 +779,7 @@ jobs:
         run: |-
           pnpm deploy:shared --yes &&
           pnpm deploy:api --yes &&
+          pnpm deploy:archive --yes &&
           pnpm deploy:adapter --yes &&
           pnpm deploy:web --yes &&
           pnpm deploy:sophie --yes &&
@@ -831,6 +833,9 @@ jobs:
       - name: Destroy adapter preview stage
         if: always()
         run: pnpm destroy:adapter --yes
+      - name: Destroy archive preview stage
+        if: always()
+        run: pnpm destroy:archive --yes
       - name: Destroy api preview stage
         if: always()
         run: pnpm destroy:api --yes
@@ -964,6 +969,7 @@ jobs:
             pnpm destroy:editor --yes || true
             pnpm destroy:sophie --yes || true
             pnpm destroy:adapter --yes || true
+            pnpm destroy:archive --yes || true
             pnpm destroy:api --yes || true
             pnpm destroy:shared --yes || true
           done

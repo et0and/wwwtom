@@ -123,7 +123,7 @@ export const askGavin = (transcript: string): Promise<GavinReply> =>
     "The adapter returned an invalid Gavin reply",
   );
 
-export const startSignIn = async (): Promise<void> => {
+export const startSignIn = async (callbackPath = "/frame"): Promise<void> => {
   const result = await fetchJson(
     "/auth/sign-in/social",
     {
@@ -131,7 +131,7 @@ export const startSignIn = async (): Promise<void> => {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         provider: "github",
-        callbackURL: `${window.location.origin}/frame`,
+        callbackURL: `${window.location.origin}${callbackPath}`,
         disableRedirect: true,
       }),
     },

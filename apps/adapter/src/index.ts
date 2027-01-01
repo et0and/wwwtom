@@ -11,6 +11,7 @@ import type { CloudflareEnv } from "@tom/utils/config";
 import { HttpStatus } from "@tom/constants/http";
 import { AdapterError } from "./runtime";
 import { allowLocalOriginsForAdapter, isTrustedWebOrigin, tenantFromValue } from "./origins";
+import { archiveIntegration } from "./archive";
 import { arenaIntegration } from "./arena";
 import { authIntegration } from "./auth";
 import { cmsIntegration } from "./cms";
@@ -67,6 +68,9 @@ export const app = new Elysia({
       credentials: true,
       methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
       allowedHeaders: ["Content-Type", "x-use-simulator"],
+      // Archive downloads carry their filename here; without exposing it a
+      // cross-origin fetch cannot read it (anchor downloads still work).
+      exposeHeaders: ["Content-Disposition"],
     }),
   )
   .derive(async ({ set, request, cookie }) => {
@@ -123,11 +127,16 @@ export const app = new Elysia({
   .use(imageIntegration)
   .use(ogIntegration)
   .use(weatherIntegration)
-  // are.na content, the guestbook and the desk frame are Tom-only: Sophie's
-  // blog reads its CMS and its adapter binds no database to hold guestbook
-  // entries.
+  // are.na content, the guestbook, the desk frame and the document archive
+  // are Tom-only: Sophie's blog reads its CMS and its adapter binds no
+  // database to hold guestbook entries.
   .guard({ transform: requireTomTenant(tenantNotFound) }, (app) =>
-    app.use(arenaIntegration).use(guestbookIntegration).use(frameIntegration).use(gavinIntegration),
+    app
+      .use(arenaIntegration)
+      .use(guestbookIntegration)
+      .use(frameIntegration)
+      .use(gavinIntegration)
+      .use(archiveIntegration),
   )
   // The CMS is Sophie-only. Tom's editor is retired and its site reads
   // are.na, so no CMS read or write route exists on the Tom adapter.
