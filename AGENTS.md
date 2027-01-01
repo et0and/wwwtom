@@ -8,7 +8,9 @@ Improve existing files; do not rewrite patterns or add abstractions.
 
 `apps/web` tom.so, `apps/sophie` sophie.st, `apps/editor` the Camus CMS,
 `apps/yufu` an Effect UI SPA, `apps/api` and `apps/adapter` Elysia + Effect
-Workers (one codebase, two tenants via `TENANT`), `apps/simulator` and
+Workers (one codebase, two tenants via `TENANT`), `apps/archive` the
+Effect-only document archive Worker (D1 + R2, internal-only, proxied by the
+adapter for the protected tom.so `/archive` route), `apps/simulator` and
 `apps/e2e` dev and test tooling. Shared code is in `packages/*`; infrastructure
 is Alchemy in `infra`.
 

@@ -97,6 +97,7 @@ describe("deploy catalog", () => {
       "web",
       "editor",
       "adapter",
+      "archive",
       "api",
       "turbo",
       "shared",
@@ -107,6 +108,7 @@ describe("deploy catalog", () => {
       "editor",
       "sophie",
       "adapter",
+      "archive",
       "api",
       "shared",
     ]);

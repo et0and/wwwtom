@@ -4,13 +4,15 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./archive": "./src/archive.ts",
     "./arena": "./src/arena.ts",
     "./arena-content": "./src/arena-content.ts",
     "./arena-frame": "./src/arena-frame.ts",
     "./cms": "./src/cms.ts",
+    "./env": "./src/env.ts",
+    "./error": "./src/error.ts",
     "./frame-state": "./src/frame-state.ts",
     "./gavin": "./src/gavin.ts",
-    "./error": "./src/error.ts",
     "./guestbook": "./src/guestbook.ts",
     "./health": "./src/health.ts",
     "./jsonld": "./src/jsonld.ts",
@@ -21,8 +23,7 @@
     "./secrets": "./src/secrets.ts",
     "./telegram": "./src/telegram.ts",
     "./timestamp": "./src/timestamp.ts",
-    "./weather": "./src/weather.ts",
-    "./env": "./src/env.ts"
+    "./weather": "./src/weather.ts"
   },
   "scripts": {
     "lint": "oxlint",

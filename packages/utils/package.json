@@ -27,7 +27,9 @@
     "./testing": "./src/testing.ts",
     "./tiptap-html": "./src/tiptap-html.ts",
     "./slug": "./src/slug.ts",
-    "./worker": "./src/worker.ts"
+    "./worker": "./src/worker.ts",
+    "./archive-d1-binding-port": "./src/archive-d1-binding-port.ts",
+    "./archive-r2-binding-port": "./src/archive-r2-binding-port.ts"
   },
   "scripts": {
     "test": "vitest run",

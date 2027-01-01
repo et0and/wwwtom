@@ -20,6 +20,13 @@ export class CmsError extends Schema.TaggedError<CmsError>()("CmsError", {
   cause: Schema.optional(Schema.Defect()),
 }) {}
 
+export class ArchiveError extends Schema.TaggedError<ArchiveError>()("ArchiveError", {
+  message: Schema.String,
+  status: Schema.Finite,
+  operation: Schema.String,
+  cause: Schema.optional(Schema.Defect()),
+}) {}
+
 export class ArenaConfigError extends Schema.TaggedError<ArenaConfigError>()("ArenaConfigError", {
   message: Schema.String,
 }) {}

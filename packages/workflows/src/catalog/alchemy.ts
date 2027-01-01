@@ -19,10 +19,19 @@ export const stageConcurrencyGroup = `deploy-${stageExpression}`;
  * The stage pipeline, in dependency order: later stacks depend on earlier
  * ones. `turbo` is the shared Turborepo remote cache; it reads the shared
  * secret bundle but no application stack depends on it, so it stays directly
- * after `shared`. `api` precedes `adapter` because the adapter binds the api
- * Worker as a service.
+ * after `shared`. `api` and `archive` precede `adapter` because the adapter
+ * binds both Workers as services.
  */
-const pipelineStacks = ["shared", "turbo", "api", "adapter", "web", "sophie", "yufu"] as const;
+const pipelineStacks = [
+  "shared",
+  "turbo",
+  "api",
+  "archive",
+  "adapter",
+  "web",
+  "sophie",
+  "yufu",
+] as const;
 
 /**
  * Static Storybook site. A full stage ships it; PR previews leave it to
@@ -116,6 +125,7 @@ export const destroyStacks = [
   "web",
   "editor",
   "adapter",
+  "archive",
   "api",
   "turbo",
   "shared",
@@ -132,6 +142,7 @@ export const previewDestroyStacks = [
   "editor",
   "sophie",
   "adapter",
+  "archive",
   "api",
   "shared",
 ] as const;

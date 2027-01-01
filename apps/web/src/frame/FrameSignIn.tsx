@@ -8,12 +8,21 @@ import { errorMessage } from "@tom/utils/http";
 import { startSignIn } from "./api";
 import { styles } from "./frame.stylex";
 
-export function FrameSignIn() {
-  const signInMutation = useMutation(() => ({ mutationFn: startSignIn }));
+export interface FrameSignInProps {
+  /** Where GitHub sign-in returns to. Defaults to the frame page. */
+  readonly callbackPath?: string;
+  /** Explanatory line above the button. Defaults to the frame wording. */
+  readonly label?: string;
+}
+
+export function FrameSignIn(props: FrameSignInProps = {}) {
+  const signInMutation = useMutation(() => ({
+    mutationFn: () => startSignIn(props.callbackPath),
+  }));
 
   return (
     <div {...stylex.attrs(styles.stack)}>
-      <Text>Sign in with GitHub to change what the desk frame shows.</Text>
+      <Text>{props.label ?? "Sign in with GitHub to change what the desk frame shows."}</Text>
       <Show when={signInMutation.error}>
         {(error) => (
           <Banner variant="error" title="Sign-in failed" description={errorMessage(error())} />

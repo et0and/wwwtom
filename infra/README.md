@@ -10,7 +10,8 @@ Effect V4.
 - `apps/yufu`: Effect UI SPA, built by `Cloudflare.Website.Vite`
 - `apps/editor`: Camus CMS SPA for Sophie, built by `Cloudflare.Website.Vite` (Tom's instance is retired)
 - `apps/api`: Elysia Worker (Tom + Sophie tenants via `TENANT`; isolated per stage: Tom D1 for Better Auth sessions, Sophie D1+R2 for CMS; CMS routes are Sophie-only)
-- `apps/adapter`: Elysia BFF Worker (integrations: arena, auth, cms, guestbook, github, image, og; arena + guestbook are Tom-only, cms is Sophie-only)
+- `apps/adapter`: Elysia BFF Worker (integrations: arena, archive, auth, cms, guestbook, github, image, og; arena, archive + guestbook are Tom-only, cms is Sophie-only)
+- `apps/archive`: document archive Worker (Tom only, internal: the adapter authorises the admin session and proxies `/archive/*`; D1 metadata + R2 document bytes, isolated per stage)
 - `turbo`: KV-backed Turborepo remote cache (`turbo.infra.tom.so`) for CI/CD
 - `storybook`: static TomUI component catalog, built from `packages/ui`
 - `runner`: ephemeral GitHub Actions runners on Cloudflare Sandboxes (container-backed DO; source + image live in `infra/runner`)
@@ -42,6 +43,7 @@ ALCHEMY_STAGE=staging pnpm deploy
 pnpm deploy:shared
 pnpm deploy:turbo
 pnpm deploy:api
+pnpm deploy:archive
 pnpm deploy:adapter
 pnpm deploy:web
 pnpm deploy:sophie
@@ -55,7 +57,7 @@ pnpm deploy:preview
 ```
 
 Deployment order is
-`shared -> turbo -> api -> adapter -> web -> sophie -> yufu -> storybook`;
+`shared -> turbo -> api -> archive -> adapter -> web -> sophie -> yufu -> storybook`;
 `pnpm deploy` runs exactly that chain. `yufu` is a client-only Effect UI SPA:
 production is `yufu.tom.so`; other stages get `{stage}-yufu.tom.so`. The zone-level
 `edge` stack deploys separately, from
@@ -77,7 +79,7 @@ registers with GitHub, accepts one job, then calls back to destroy its own
 sandbox.
 
 `pnpm destroy` tears down the current stage in reverse order
-(`yufu -> storybook -> sophie -> web -> editor -> adapter -> api -> turbo -> shared`).
+(`yufu -> storybook -> sophie -> web -> editor -> adapter -> archive -> api -> turbo -> shared`).
 `editor` is destroy-only: Tom's editor stack is retired, but a stage may still
 own its old Worker, so teardown removes it after `web`.
 
@@ -397,7 +399,7 @@ web code prefers the `HYPERDRIVE` binding’s connection string.
 ## Previews
 
 When `PULL_REQUEST` is set, the `preview` stack posts or updates the single
-consolidated GitHub comment (Web, Sophie, Yufu). It runs last in the preview chain,
+consolidated GitHub comment (Web, Sophie, Yufu, Archive). It runs last in the preview chain,
 so every link is live when it posts, and `ALCHEMY_STAGE=pr-<number>` names the
 stage.
 
@@ -411,8 +413,12 @@ Preview stages own their Tom database. `wwwtom-cms-d1-pr-<n>` is created and
 migrated with the stage and deleted by `destroy:api` when the PR closes; it
 never reads or writes the shared dev database. It binds only Better Auth: Tom
 CMS is retired, Tom R2 is dead, and no media bucket is declared. Dev and staging
-keep Alchemy's generated names, and production keeps `tom-cms-v2`. The
-`preview` stack itself owns only the GitHub comment and no Cloudflare resource;
+keep Alchemy's generated names, and production keeps `tom-cms-v2`. Preview
+stages likewise own their archive storage: `wwwtom-archive-d1-pr-<n>` and
+`wwwtom-archive-documents-pr-<n>`, deleted by `destroy:archive` when the PR
+closes; production keeps `tom-archive` and `tom-archive-documents`, retained
+on teardown. The `preview` stack itself owns only the GitHub comment and no
+Cloudflare resource;
 the nightly sweep drops its comment-only state row for closed PRs.
 
 Preview editors authenticate through the dev adapters: OAuth redirect

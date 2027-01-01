@@ -52,6 +52,9 @@ export interface CmsR2Object {
   readonly key: string;
   readonly size: number;
   readonly arrayBuffer: () => Promise<ArrayBuffer>;
+  // Real R2 objects stream; the archive download path uses this so a large
+  // PDF never buffers whole in the Worker. Fakes may omit it.
+  readonly body?: ReadableStream;
 }
 
 export interface CmsR2Binding {
@@ -119,6 +122,13 @@ export type CloudflareEnv = {
   // Service binding to the api Worker. Present on deployed stages; absent
   // under `alchemy dev` and in the e2e harness, which use API_URL instead.
   API?: { fetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response> };
+  // Document archive origin the adapter proxies `/archive/*` to. Set per
+  // stage in infra/apps/adapter.run.ts; local dev falls back to
+  // LOCAL_SERVICE_URLS.archive.
+  ARCHIVE_URL?: string;
+  // Service binding to the archive Worker. Present on deployed stages;
+  // absent under `alchemy dev`, which uses ARCHIVE_URL instead.
+  ARCHIVE?: { fetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response> };
   // Public origin of the CMS editor SPA; trusted for OAuth callbacks.
   EDITOR_URL?: string;
   // Public origin of the web app; trusted for OAuth callbacks from the frame UI.
@@ -151,6 +161,11 @@ export type CloudflareEnv = {
   // api stack (infra/cms/cms.storage.ts). Only the API binds them.
   CMS_D1?: CmsD1Binding;
   CMS_MEDIA?: CmsR2Binding;
+  // Document archive storage (D1 metadata + R2 bytes), owned by the
+  // archive stack (infra/archive/archive.storage.ts). Only the archive
+  // Worker binds them; the adapter reaches it over ARCHIVE/ARCHIVE_URL.
+  ARCHIVE_D1?: CmsD1Binding;
+  ARCHIVE_FILES?: CmsR2Binding;
   // Frame control state (mode/channel/stream URL), owned by the adapter stack.
   // Minimal Worker-safe shape: the real KVNamespace binding satisfies it
   // structurally, and tests use an in-memory map.

@@ -11,6 +11,7 @@ import {
 import NotFound from "~/routes/[...404]";
 import About from "~/routes/about";
 import Accessibility from "~/routes/accessibility";
+import Archive from "~/routes/archive";
 import FrameControl from "~/routes/frame";
 import Guestbook, { fetchEntries } from "~/routes/guestbook";
 import Home from "~/routes/index";
@@ -34,6 +35,9 @@ export const Router = createRouter({
     { path: "/", component: Home },
     { path: "/about", component: About },
     { path: "/accessibility", component: Accessibility },
+    // Protected document archive; no preload (session-gated, client-only)
+    // and no nav entry.
+    { path: "/archive", component: Archive },
     { path: "/frame", component: FrameControl },
     {
       path: "/guestbook",
